@@ -358,3 +358,100 @@
 table.sr-only {
   display: block;
 }
+
+/* Compact Overview phone layouts; desktop metrics and tables retain their styles. */
+@media (max-width: 639px) {
+  .overview-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .overview-summary > article {
+    min-height: 118px;
+    padding: 12px;
+    border-radius: 16px;
+  }
+  .overview-summary > article > div > p {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+  .overview-summary [data-testid] {
+    margin-top: 10px;
+    font-size: clamp(12px, 3.45vw, 18px);
+    line-height: 1.35;
+    letter-spacing: -0.04em;
+    overflow-wrap: anywhere;
+  }
+  .overview-summary [data-testid] > span {
+    max-width: 100%;
+  }
+  .overview-summary [data-testid] > span[aria-label] {
+    font-size: 11px;
+    letter-spacing: normal;
+  }
+  .overview-summary > article > p:last-child {
+    font-size: 10px;
+    line-height: 1.5;
+  }
+  .overview-market-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 8px;
+    overflow: visible;
+  }
+  .overview-market-strip > div {
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .overview-market-strip > div > div > p:first-child {
+    font-size: 9px;
+    letter-spacing: 0.03em;
+  }
+  .overview-market-strip > div > div > p:nth-child(2) {
+    font-size: clamp(9px, 2.5vw, 12px);
+    letter-spacing: -0.04em;
+  }
+  .portfolio-chart-modes {
+    display: grid;
+    width: 100%;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 2px;
+  }
+  .portfolio-chart-modes > button {
+    min-width: 0;
+    min-height: 40px;
+    padding: 6px;
+    font-size: clamp(9px, 2.5vw, 12px);
+    white-space: nowrap;
+  }
+  .portfolio-chart-periods > button {
+    min-width: 0;
+    min-height: 56px;
+    padding: 8px 2px;
+  }
+  .portfolio-chart-periods > button > span:last-child {
+    white-space: nowrap;
+    font-size: clamp(10px, 2.7vw, 12px);
+    letter-spacing: -0.035em;
+  }
+  .distribution-record-table > tbody > tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 8px;
+    padding: 14px 8px;
+  }
+  .distribution-record-table > tbody > tr > th button {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+  }
+  .distribution-record-table > tbody > tr > td {
+    font-size: clamp(10px, 2.7vw, 12px);
+    letter-spacing: -0.035em;
+  }
+  .distribution-record-table [data-label]::before {
+    font-size: 9px;
+    letter-spacing: normal;
+    white-space: nowrap;
+  }
+}

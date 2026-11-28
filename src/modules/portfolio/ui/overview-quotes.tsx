@@ -9,7 +9,7 @@ import { describeSelic, formatSelic } from "@/modules/quotes/presentation/selic-
 export function OverviewQuotes({ overview, selic, market }: { overview: OverviewData; selic: SelicMonthView | null; market:OverviewMarketStrip }) {
  const btcUsd=overview.btcRate!==null&&overview.usdRate!==null&&overview.usdRate>0?overview.btcRate/overview.usdRate:null;
  const index=(value:number|null)=>value===null?"—":new Intl.NumberFormat("en-GB",{maximumFractionDigits:2,minimumFractionDigits:2}).format(value);
- return <div className="metric-card rounded-2xl px-3 py-3 sm:px-4"><div className="flex items-center justify-between gap-5 overflow-x-auto">
+ return <div className="metric-card rounded-2xl px-3 py-3 sm:px-4"><div className="overview-market-strip flex items-center justify-between gap-5 overflow-x-auto">
   <QuoteBadge icon={<CurrencyDollarIcon aria-hidden size={16} weight="duotone"/>} label="US Dollar" value={overview.usdRate===null?"—":formatBrl(overview.usdRate)} change={market.USD}/>
   <QuoteBadge icon={<CurrencyEurIcon aria-hidden size={16} weight="duotone"/>} label="Euro" testId="eur-month" value={overview.eurRate===null?"—":formatBrl(overview.eurRate)} change={market.EUR}/>
   <QuoteBadge icon={<CurrencyBtcIcon aria-hidden size={16} weight="duotone"/>} label="Bitcoin" testId="btc-usd-month" value={btcUsd===null?"—":formatCurrency(btcUsd,"USD")} change={market.BTC}/>

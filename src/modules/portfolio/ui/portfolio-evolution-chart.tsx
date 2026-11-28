@@ -71,7 +71,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
   const format=(value:number)=>isPerformance?`${value.toLocaleString("en-GB",{maximumFractionDigits:2})}%`:formatCurrency(value,"USD");
   return <div data-testid="portfolio-change-chart">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div role="group" aria-label="Portfolio chart view" className="flex max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card/60 p-1">
+      <div role="group" aria-label="Portfolio chart view" className="portfolio-chart-modes flex max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card/60 p-1">
         {MODES.map(m=><button key={m.key} type="button" aria-pressed={mode===m.key} onClick={()=>setMode(m.key)} className={cn("rounded-lg px-3 py-1.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",mode===m.key?"bg-primary text-primary-foreground":"text-muted-foreground hover:text-foreground")}>{m.label}</button>)}
       </div>
 
@@ -102,12 +102,12 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
         </ComposedChart>
       </ResponsiveContainer>
     </div>
-    <div role="group" aria-label="Chart period" className="mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
+    <div role="group" aria-label="Chart period" className="portfolio-chart-periods mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
       {CHART_PERIODS.map(p=>{
         const through=new Date(end).toISOString().slice(0,10);
         const change=chartPeriodChange(returnObservations,through,p.key,eurUsd);
         const result=isPerformance?change.percent:change.usd;
-        return <button key={p.key} type="button" aria-pressed={period===p.key} onClick={()=>setPeriod(p.key)} className={cn("rounded-xl px-2 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",period===p.key?"bg-white/10 text-foreground":"text-muted-foreground hover:bg-white/5 hover:text-foreground")}><span>{p.label}</span>{isLine?<span className={cn("mt-1 block font-mono",result===null?"text-muted-foreground":result<0?"text-destructive":"text-primary")}>{result===null?"—":isPerformance?`${result>0?"+":""}${result.toFixed(2)}%`:formatCurrency(result,"USD",true)}</span>:null}</button>;
+        return <button key={p.key} type="button" aria-pressed={period===p.key} onClick={()=>setPeriod(p.key)} className={cn("rounded-xl px-2 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",period===p.key?"bg-white/10 text-foreground":"text-muted-foreground hover:bg-white/5 hover:text-foreground")}><span>{p.label}</span>{isLine?<span className={cn("mt-1 block font-mono",result===null?"text-muted-foreground":result<0?"text-destructive":"text-primary")}>{result===null?"—":isPerformance?`${result>0?"+":""}${result.toFixed(2)}%`:<><span className="hidden sm:inline">{formatCurrency(result,"USD",true)}</span><span className="sm:hidden" title={formatCurrency(result,"USD",true)}>{new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",signDisplay:"exceptZero",minimumFractionDigits:2,maximumFractionDigits:2}).format(result)}</span></>}</span>:null}</button>;
       })}
     </div>
     {unavailable?<p role="status" className="mt-2 text-xs text-muted-foreground">Portfolio TWR requires complete valuations on transaction dates. Missing periods are not estimated.</p>:null}

@@ -51,9 +51,13 @@ Keep database category keys separate from translated labels and free-form user n
 
 Overview summary cards share the same content bounds as the heading, reference
 strip and charts, including ultrawide monitors. Do not add viewport-width breakout
-wrappers around individual sections. Summary cards use one column below 520px, two columns from 520px and four
+wrappers around individual sections. Summary cards use two compact columns on phones, two columns from 640px and four
 columns from 960px to preserve the desktop row for as long as readable. Values wrap
 rather than shrinking abruptly on wider monitors. Below 360px the header quote
 status is hidden so all three navigation tabs and the account control fit. Full
 quote status remains available on the Quotes screen. Verify loaded content, not
 loading placeholders, at phone and desktop widths when changing layout.
+
+Overview phone layouts use a three-by-two market strip, single-row chart view controls,
+three-by-two period controls with compact USD amounts, and compact distribution
+records with a full-width name and three labeled metrics. Desktop styles are unchanged.
