@@ -14,7 +14,7 @@ type PositionScope = { assetId: string; accountId?: string; valuations: MonthPos
 /** Read only the selected user's ledger, including closed holdings, through the selected month. */
 export async function getPortfolioGains(referenceDate: Date, currentUsdRate: number | null, currency: "USD" | "EUR" = "USD", scope?: PositionScope, nativeValuations?: MonthPosition[]) {
   const db = await getUserDb();
-  if (!db) return { ...unavailableGains(), composition: null, byHolding: new Map<string, ReturnType<typeof portfolioGains>>(), byHoldingNative: new Map<string, ReturnType<typeof portfolioGains>>(), remainingCosts: new Map<string, number>(), nativeRemainingCosts: new Map<string, number>(), fxHistory: [] as {day:string;currency:string;usdPerUnit:number}[], byAsset: [], realizedHistory: [] as {day:string;value:number}[] };
+  if (!db) return { ...unavailableGains(), composition: null, byHolding: new Map<string, ReturnType<typeof portfolioGains>>(), byHoldingNative: new Map<string, ReturnType<typeof portfolioGains>>(), fundedCosts: new Map<string, number>(), nativeFundedCosts: new Map<string, number>(), remainingCosts: new Map<string, number>(), nativeRemainingCosts: new Map<string, number>(), fxHistory: [] as {day:string;currency:string;usdPerUnit:number}[], byAsset: [], realizedHistory: [] as {day:string;value:number}[] };
   const filter = scope ? { assetId: scope.assetId } : {};
   const end = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth() + 1, 1));
   const [transactions, positions, rates, bondAssets] = await Promise.all([
@@ -108,6 +108,8 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
     const identity=bondAssets.find(a=>a.id===assetId);
     return {assetId,name:identity?.name??"",ticker:identity?.ticker??null,assetType:identity?.assetType??null,quoteSymbol:identity?.quoteSymbol??null, sold:!positions.some(p=>p.assetId===assetId), principal, ...portfolioGains(movements.filter(m=>keys.has(m.holding)),snapshots.filter(p=>keys.has(p.holding)))};
   });
+  const fundedCosts = new Map<string,number>();
+  const nativeFundedCosts = new Map<string,number>();
   const remainingCosts = new Map<string,number>();
   const nativeRemainingCosts = new Map<string,number>();
   const byHolding = new Map<string, ReturnType<typeof portfolioGains>>();
@@ -127,10 +129,10 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
         byHolding.set(key, portfolioGains(
           movements.filter(entry => entry.assetId === assetId),
           snapshots.filter(row => row.holding.endsWith(`:${assetId}`)),
-          undefined, undefined, undefined, key, cost=>remainingCosts.set(key,cost),
+          undefined, undefined, undefined, key, (cost,funded)=>{remainingCosts.set(key,cost);fundedCosts.set(key,funded);},
         ));
       } else {
-        byHolding.set(key, portfolioGains(entries, snapshot ? [snapshot] : [],undefined,undefined,undefined,undefined,cost=>remainingCosts.set(key,cost)));
+        byHolding.set(key, portfolioGains(entries, snapshot ? [snapshot] : [],undefined,undefined,undefined,undefined,(cost,funded)=>{remainingCosts.set(key,cost);fundedCosts.set(key,funded);}));
       }
     }
   }
@@ -149,7 +151,7 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
         byHoldingNative.set(key, portfolioGains(
           transfer ? nativeMovements.filter(m => m.assetId === position.assetId) : own,
           nativeSnapshots.filter(p => transfer ? p.holding.endsWith(`:${position.assetId}`) : p.holding === key),
-          undefined, undefined, undefined, transfer ? key : undefined, cost=>nativeRemainingCosts.set(key,cost),
+          undefined, undefined, undefined, transfer ? key : undefined, (cost,funded)=>{nativeRemainingCosts.set(key,cost);nativeFundedCosts.set(key,funded);},
         ));
       }
     }
@@ -161,5 +163,5 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
     return [{day:usd.day,currency:"BRL",usdPerUnit:new Prisma.Decimal(1).div(usd.rate).toNumber()},
       ...(eur ? [{day:usd.day,currency:"EUR",usdPerUnit:eur.rate.div(usd.rate).toNumber()}] : [])];
   }) : [];
-  return {...gains, ...breakdown, byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fxHistory,...(issue?{issue}: {}),byAsset,realizedHistory:issue?[]:realizedHistory};
+  return {...gains, ...breakdown, byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fundedCosts, nativeFundedCosts, fxHistory,...(issue?{issue}: {}),byAsset,realizedHistory:issue?[]:realizedHistory};
 }

@@ -1,4 +1,4 @@
-import { timeWeightedReturns, type TwrObservation } from './time-weighted-return';
+import { type TwrObservation } from './time-weighted-return';
 import { xirr } from './overview-performance-metrics';
 import type { PortfolioGains } from './portfolio-gains';
 
@@ -24,7 +24,7 @@ export function holdingObservationFlows(day: string, flows: HoldingFlow[]) {
 /** Both value and percent use the same currency, dated cash flows and average-cost basis. */
 export function holdingCurrencyMetrics(input: {
  currency: PositionMoneyMetrics['currency']; value: number | null; last: number | null;
- units: number | null; cost?: number; gains?: PortfolioGains; observations: TwrObservation[];
+ units: number | null; cost?: number; funded?: number; gains?: PortfolioGains; observations: TwrObservation[];
  flows: HoldingFlow[]; asOf: string; complete: boolean; dailyObservations?: TwrObservation[];
 }): PositionMoneyMetrics {
  const {currency,value,last,units,gains,observations,flows,asOf,complete} = input;
@@ -38,10 +38,12 @@ export function holdingCurrencyMetrics(input: {
  const rawDaily = complete && dailyBase !== null && after?.value != null && outflow != null
   ? after.value+outflow-dailyBase : null;
  const daily=rawDaily!==null&&Math.abs(rawDaily)<0.005?0:rawDaily;
+ const purchases=flows.filter(flow=>['OPENING','CONTRIBUTION'].includes(flow.kind));
+ const funded=input.funded??(purchases.every(flow=>flow.amount!==null)?purchases.reduce((sum,flow)=>sum+flow.amount!,0):null);
  const annualFlows = flows.filter(flow => ['OPENING','CONTRIBUTION','WITHDRAWAL'].includes(flow.kind) || flow.kind === 'INCOME' && flow.quantity===0);
  return {currency,value,last,invested,average:invested!==null&&units!==null&&units>0?invested/units:null,
   unrealized,unrealizedPercent:gains?.unrealizedPercent??null,totalGain:gains?.totalUsd??null,
-  totalPercent:complete&&unrealized!==null&&observations.length>1?timeWeightedReturns(observations).at(-1)?.percent??null:null,
+  totalPercent:gains?.totalUsd!=null&&funded!==null&&funded>0?gains.totalUsd/funded*100:null,
   daily,dailyPercent:daily!==null&&dailyBase!==null&&dailyBase>0?daily/dailyBase*100:null,dailyDate:after?.day,
   annualized:complete&&unrealized!==null&&value!==null&&annualFlows.length&&annualFlows.every(flow=>flow.amount!==null)
    ? xirr([...annualFlows.map(flow=>({day:flow.day,amount:['WITHDRAWAL','INCOME'].includes(flow.kind)?flow.amount!:-flow.amount!})),{day:asOf,amount:value}]) : null};

@@ -69,4 +69,10 @@ metric grid (two below 360px), retaining the selected columns. Holding rows open
 expansion is not offered. Asset Class is an optional Position column alongside valuation and maturity.
 Product Type, Market and Currency remain in the asset subtitle. Only Position has
 a USD / Asset Currency selector; USD is the default. Price, Performance and Risk
-keep fixed native columns. Return · TWR % is distinct from Total Gain money.
+keep fixed native columns. Total Gain % uses total P&L divided by all purchase costs, including closed lots.
+Column choices persist per account; the seven existing columns remain the default.
+
+On phones, Holdings controls use full-width ordered rows: view tabs, Position
+currency, sold/columns controls, then sorting. Quick class filters form two columns;
+metric labels reserve equal height so money values share baselines. Desktop keeps
+its existing flex toolbar.

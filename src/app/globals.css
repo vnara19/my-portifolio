@@ -529,3 +529,75 @@ table.sr-only {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Phone controls form deliberate full-width rows, independent of desktop wrapping. */
+@media (max-width: 639px) {
+  .holdings-quick-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .holdings-quick-filters > button {
+    justify-content: flex-start;
+    min-height: 38px;
+    padding: 8px 12px;
+  }
+  .holdings-panel > .holdings-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+  .holdings-toolbar [role="tablist"] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .holdings-toolbar [role="tab"] {
+    min-height: 40px;
+  }
+  .holdings-toolbar [aria-label="Position currency"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .holdings-toolbar [aria-label="Position currency"] > button {
+    min-height: 36px;
+  }
+  .holdings-secondary-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+  }
+  .holdings-secondary-controls > label {
+    justify-content: space-between;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 11px;
+  }
+  .holdings-secondary-controls summary {
+    justify-content: center;
+    min-height: 40px;
+    padding: 8px;
+  }
+  .holdings-secondary-controls fieldset {
+    width: min(280px, calc(100vw - 48px));
+  }
+  .holdings-panel > .holdings-sort-controls {
+    padding: 10px 12px;
+  }
+  .holdings-sort-controls > select {
+    min-height: 40px;
+  }
+  .holdings-record-table > tbody > tr:not([data-record-details]) {
+    gap: 12px 8px;
+    padding: 14px 12px;
+  }
+  .holdings-record-table td[data-label]::before {
+    min-height: 25px;
+    display: flex;
+    align-items: flex-end;
+  }
+}

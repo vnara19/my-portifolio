@@ -864,9 +864,11 @@ no separate Unit Price column is introduced.
 ### Position table currency
 
 Only Position offers USD (default per page load) and Asset Currency. Its money
-columns, cost-return percentages, daily result, TWR and XIRR use the selected
+columns, cost-return percentages, daily result, Total Gain % and XIRR use the selected
 currency together. Price, Performance and Risk retain native market semantics.
-TWR is explicitly named Return · TWR %, separate from Total Gain money.
+Position Total Gain % divides total realized plus unrealized P&L by all acquisition
+costs in the selected currency, including purchases of subsequently closed lots.
+Portfolio-level TWR charts and other return calculations remain unchanged.
 Native P&L reuses the canonical average-cost ledger, exact recorded trade amounts,
 fees, coupon cost recovery and custody-transfer handling. USD costs use dated trade
 FX, never current FX applied to old cost. Average prices retain unrounded remaining
@@ -877,3 +879,9 @@ to the recorded terminal balance. Daily results compare the latest two available
 valuations and include distributions and dated movements in the selected currency.
 Changing display currency is read-only. Asset Class remains optional; Product Type,
 Market, Currency and Exchange are not optional Position columns.
+
+Position column selection is stored in the authenticated user's `position_columns`
+preference. Null uses the seven default columns; an empty array is a deliberate
+choice. Only validated column IDs can be saved. The mutation derives the user ID
+from the server session and accepts no target account ID. Saves are serialized to
+avoid rapid clicks being persisted out of order; failures expose a retry control.

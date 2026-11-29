@@ -1,3 +1,4 @@
+export { DEFAULT_POSITION_COLUMNS } from '../domain/position-column-preferences';
 import type { PositionCurrency, PositionMoneyMetrics } from '../domain/holding-currency-metrics';
 import { englishLabel } from '@/lib/english-labels';
 import { primaryClassOf } from '../presentation/position-filters';
@@ -17,10 +18,9 @@ export const POSITION_COLUMNS:HoldingColumn[]=[
  {id:'totalBrl',label:'Value',format:'money',get:p=>p.nativeValue},
  metric('unrealized','Unrealized Gain (USD)','unrealized'),metric('unrealizedPercent','Unrealized Gain %','unrealizedPercent','percent'),
  metric('daily','Daily Gain','daily'),metric('dailyPercent','Daily Gain %','dailyPercent','percent'),
- metric('totalGain','Total Gain (USD)','totalGain'),metric('totalPercent','Return · TWR %','totalPercent','percent','Time-weighted return from your recorded investments; external flows excluded.'),metric('annualized','Annualized Yield','annualized','percent','XIRR from dated investments and redemptions.'),
+ metric('totalGain','Total Gain (USD)','totalGain'),metric('totalPercent','Total Gain %','totalPercent','percent','Total gain divided by all recorded investment costs, including closed purchases.'),metric('annualized','Annualized Yield','annualized','percent','XIRR from dated investments and redemptions.'),
  {id:'maturityDate',label:'Maturity Date',format:'text',get:p=>p.maturityDate},
 ];
-export const DEFAULT_POSITION_COLUMNS=['share','quantity','totalBrl','unrealized','unrealizedPercent','daily','dailyPercent'];
 export const VIEW_COLUMNS:Record<HoldingView,HoldingColumn[]>={
  position:POSITION_COLUMNS,
  price:[{id:'last',label:'Last Price',format:'money',get:(p,m)=>p.bondAtCost?null:p.liquidated?m?.last??null:p.unitPriceNative??null},metric('changePercent','Price Change %','changePercent','percent'),metric('change','Price Change','change'),metric('volume','Volume','volume','number'),metric('averageVolume','Average Volume (10 Days)','averageVolume','number'),metric('marketCap','Market Capitalization','marketCap','money')],
@@ -91,7 +91,7 @@ export function positionColumns(currency:PositionCurrency):HoldingColumn[]{
   const field=POSITION_MONEY_FIELDS[column.id];
   const label=column.label.replace(' (USD)','');
   return {...column,label,description:column.id==='totalPercent'
-   ? `Time-weighted return in ${currency==='USD'?'USD, including currency movements':'the asset currency'}; external flows excluded. This is not gain divided by invested cost.`
+   ? `Total gain divided by all investment costs, including closed purchases, in ${currency==='USD'?'USD':'the asset currency'}.`
    : column.description,get:field?(_p,m)=>{
     const value=m?.positionMoney?.[currency]?.[field];
     return typeof value==='number'?value:null;

@@ -1,3 +1,4 @@
+import {getPositionColumns} from "@/modules/portfolio/application/get-position-columns";
 import { getHoldingsAnalytics } from "@/modules/portfolio/application/get-holdings-analytics";
 import { getPortfolioLedger } from "@/modules/portfolio/application/get-portfolio-ledger";
 import type { Metadata } from "next";
@@ -21,10 +22,11 @@ export default async function PositionsPage({
 }) {
   const { mes } = await searchParams;
   const context = getMonthContext(mes);
-  const [{ months, selected }, month, catalog] = await Promise.all([
+  const [{ months, selected }, month, catalog, savedColumns] = await Promise.all([
     context,
     context.then(({ selected }) => getMonthPositions(selected?.referenceDate)),
     getEditingCatalog(),
+    getPositionColumns(),
   ]);
 
   const ledger = month ? await getPortfolioLedger(months) : null;
@@ -33,7 +35,7 @@ export default async function PositionsPage({
 
   return (
     <AppShell active="positions" months={months} selectedMonth={selected?.month ?? null}>
-      <PositionsWorkspace month={month && holdings ? {...month,positions:holdings.positions} : month} catalog={catalog} ledger={ledger} analytics={holdings?.data} />
+      <PositionsWorkspace initialColumns={savedColumns} month={month && holdings ? {...month,positions:holdings.positions} : month} catalog={catalog} ledger={ledger} analytics={holdings?.data} />
     </AppShell>
   );
 }

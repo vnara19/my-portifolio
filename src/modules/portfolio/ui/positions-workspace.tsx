@@ -1,4 +1,5 @@
 "use client";
+import {savePositionColumnsAction} from "@/app/actions/position-columns";
 import { VIEW_COLUMNS, POSITION_COLUMNS, DEFAULT_POSITION_COLUMNS, positionColumns, positionCellText, holdingCellText, holdingDisplayValue, holdingMetricDescription, type HoldingColumn, type HoldingView } from "./holding-table-columns";
 import type { PositionCurrency } from "../domain/holding-currency-metrics";
 import type { HoldingAnalytics } from "../application/get-holdings-analytics";
@@ -83,7 +84,9 @@ export function PositionsWorkspace({
   catalog,
   ledger,
   analytics = {},
+  initialColumns = DEFAULT_POSITION_COLUMNS,
 }: {
+  initialColumns?: string[];
   month: MonthPositions | null;
   catalog: EditingCatalog;
   ledger?: PortfolioLedger | null;
@@ -113,7 +116,24 @@ export function PositionsWorkspace({
   const [positionCurrency,setPositionCurrency]=useState<PositionCurrency>("USD");
   const currencyColumns=positionColumns(positionCurrency);
   const [displaySold,setDisplaySold]=useState(false);
-  const [visibleColumns,setVisibleColumns]=useState<string[]>(DEFAULT_POSITION_COLUMNS);
+  const [visibleColumns,setVisibleColumns]=useState<string[]>(initialColumns);
+  const [columnsSaveError,setColumnsSaveError]=useState<string|null>(null);
+  const [columnsSaving,setColumnsSaving]=useState(false);
+  const columnSaveQueue=useRef(Promise.resolve());
+  const latestColumnSave=useRef(0);
+  const changeColumns=(columns:string[])=>{
+    setVisibleColumns(columns);
+    setColumnsSaveError(null);
+    setColumnsSaving(true);
+    const request=++latestColumnSave.current;
+    columnSaveQueue.current=columnSaveQueue.current.catch(()=>{}).then(async()=>{
+      try{
+        const result=await savePositionColumnsAction(columns);
+        if(request===latestColumnSave.current&&!result.ok)setColumnsSaveError(result.message);
+      }catch{if(request===latestColumnSave.current)setColumnsSaveError('Could not save columns. Please try again.');}
+      finally{if(request===latestColumnSave.current)setColumnsSaving(false);}
+    });
+  };
   const shownColumns=view==="position"?currencyColumns.filter(column=>visibleColumns.includes(column.id)):VIEW_COLUMNS[view];
   const columnCount=shownColumns.length+1;
   const router = useRouter();
@@ -301,7 +321,7 @@ export function PositionsWorkspace({
 
 
       <section aria-label="Filters" className="mt-6 space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="holdings-quick-filters flex flex-wrap items-center gap-2">
           {QUICK_CLASSES.filter((assetClass) => options.classes.includes(assetClass)).map((assetClass) => {
             const active = filters.classes.includes(assetClass);
 
@@ -372,12 +392,14 @@ export function PositionsWorkspace({
       </section>
 
       <section className="holdings-panel premium-panel mt-5 rounded-[24px]" aria-label="Positions for the reporting month">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+        <div className="holdings-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
           <div role="tablist" aria-label="Holdings view" className="flex flex-wrap gap-1">{(['position','price','performance','risk'] as const).map(item=><button key={item} type="button" role="tab" aria-selected={view===item} onClick={()=>setView(item)} className={cn("rounded-lg px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary",view===item?"bg-primary/15 text-primary":"text-muted-foreground hover:text-foreground")}>{item[0].toUpperCase()+item.slice(1)}</button>)}</div>
           {view==='position'?<div role="group" aria-label="Position currency" className="flex items-center rounded-lg border border-border p-1">{([{value:'USD',label:'USD'},{value:'native',label:'Asset Currency'}] as const).map(item=><button key={item.value} type="button" aria-pressed={positionCurrency===item.value} onClick={()=>setPositionCurrency(item.value)} className={cn("min-h-8 rounded-md px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary",positionCurrency===item.value?"bg-primary/15 text-primary":"text-muted-foreground")}>{item.label}</button>)}</div>:null}
-          <div className="flex items-center gap-4"><label className="flex items-center gap-2 text-xs text-muted-foreground">Display Sold<button type="button" role="switch" aria-label="Display Sold" aria-checked={displaySold} onClick={()=>setDisplaySold(old=>!old)} className={cn("relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",displaySold?"bg-primary":"bg-muted")}><span className={cn("inline-block size-3.5 rounded-full transition-transform",displaySold?"translate-x-[18px] bg-primary-foreground":"translate-x-0.5 bg-muted-foreground")}/></button></label>{view==='position'?<details ref={columnsMenuRef} className="relative"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"><TableIcon aria-hidden size={13}/>Columns</summary><fieldset className="absolute right-0 top-full z-30 mt-2 max-h-96 w-64 space-y-2 overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xl"><legend className="sr-only">Customize Position Columns</legend>{currencyColumns.map(column=><label key={column.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={visibleColumns.includes(column.id)} onChange={e=>setVisibleColumns(old=>e.target.checked?[...old,column.id]:old.filter(id=>id!==column.id))} className="accent-primary"/>{column.label}</label>)}</fieldset></details>:null}</div>
+          <div className="holdings-secondary-controls flex items-center gap-4"><label className="flex items-center gap-2 text-xs text-muted-foreground">Display Sold<button type="button" role="switch" aria-label="Display Sold" aria-checked={displaySold} onClick={()=>setDisplaySold(old=>!old)} className={cn("relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",displaySold?"bg-primary":"bg-muted")}><span className={cn("inline-block size-3.5 rounded-full transition-transform",displaySold?"translate-x-[18px] bg-primary-foreground":"translate-x-0.5 bg-muted-foreground")}/></button></label>{view==='position'?<details ref={columnsMenuRef} className="relative"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"><TableIcon aria-hidden size={13}/>Columns</summary><fieldset className="absolute right-0 top-full z-30 mt-2 max-h-96 w-64 space-y-2 overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xl"><legend className="sr-only">Customize Position Columns</legend>{currencyColumns.map(column=><label key={column.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={visibleColumns.includes(column.id)} onChange={e=>changeColumns(e.target.checked?[...visibleColumns,column.id]:visibleColumns.filter(id=>id!==column.id))} className="accent-primary"/>{column.label}</label>)}</fieldset></details>:null}</div>
         </div>
-        <div className="flex items-center gap-2 border-b border-border px-4 py-3 sm:hidden">
+        {view==='position'&&columnsSaving?<p role="status" className="px-4 py-1 text-[10px] text-muted-foreground">Saving columns…</p>:null}
+        {view==='position'&&columnsSaveError?<p role="alert" className="px-4 py-2 text-xs text-destructive">{columnsSaveError} <button type="button" className="underline" onClick={()=>changeColumns(visibleColumns)}>Retry</button></p>:null}
+        <div className="holdings-sort-controls flex items-center gap-2 border-b border-border px-4 py-3 sm:hidden">
           <label htmlFor="mobile-holdings-sort" className="shrink-0 text-xs text-muted-foreground">Sort by</label>
           <select id="mobile-holdings-sort" aria-label="Sort holdings" value={sort?.id ?? "totalBrl"} onChange={event => void setQuery({ ordem: `${event.target.value}.${sort?.desc ? "desc" : "asc"}` })} className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-2 text-xs">
             {mobileSortColumns.map(column => <option key={column.id} value={column.id}>{column.label}</option>)}

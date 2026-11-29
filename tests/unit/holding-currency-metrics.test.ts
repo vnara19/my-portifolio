@@ -17,11 +17,11 @@ test('one EUR purchase: native price return and USD FX-inclusive return use matc
  close(native.unrealized,10);close(native.unrealizedPercent,10);close(native.totalPercent,10);close(native.daily,10);close(native.dailyPercent,10);
  close(usd.unrealized,1);close(usd.unrealizedPercent,100/120);close(usd.totalPercent,100/120);close(usd.daily,1);close(usd.dailyPercent,100/120);close(usd.average,120);
 });
-test('multiple purchases distinguish average-cost gain from TWR even in a single currency',()=>{
+test('multiple purchases use total invested cost rather than time-weighted return',()=>{
  const movements=[{holding:'a',kind:'CONTRIBUTION' as const,quantity:1,amountBrl:100,usdRate:1,transferId:null},{holding:'a',kind:'CONTRIBUTION' as const,quantity:9,amountBrl:990,usdRate:1,transferId:null}];
- const metric=holdingCurrencyMetrics({currency:'USD',value:1100,last:110,units:10,gains:portfolioGains(movements,[{holding:'a',quantity:10,valueUsd:1100}]),flows:[],asOf:'2026-01-03',complete:true,
+ const metric=holdingCurrencyMetrics({currency:'USD',value:1100,last:110,units:10,gains:portfolioGains(movements,[{holding:'a',quantity:10,valueUsd:1100}]),funded:1090,flows:[],asOf:'2026-01-03',complete:true,
   observations:[{day:'2026-01-01',value:100,flow:100},{day:'2026-01-02',value:110,flow:0},{day:'2026-01-03',value:1100,flow:990}]});
- close(metric.unrealizedPercent,10/1090*100);close(metric.totalPercent,10);close(metric.daily,0);close(metric.average,109);
+ close(metric.unrealizedPercent,10/1090*100);close(metric.totalPercent,10/1090*100);close(metric.daily,0);close(metric.average,109);
 });
 test('cash payouts and partial sales are outflows; realized results stay in total gain',()=>{
  const flows=[{day:'2026-01-01',kind:'CONTRIBUTION',quantity:10,amount:1000},{day:'2026-01-02',kind:'WITHDRAWAL',quantity:5,amount:600},{day:'2026-01-02',kind:'INCOME',quantity:0,amount:20}];
@@ -43,7 +43,7 @@ test('Position projection changes all money fields together and preserves fixed 
  const m={positionMoney:{native,USD:usd}} as unknown as HoldingAnalytics;
  for(const mode of ['USD','native'] as const){const columns=positionColumns(mode);for(const id of ['productType','market','currency','exchange'])assert.equal(columns.some(c=>c.id===id),false);
   const value=columns.find(c=>c.id==='totalBrl')!;assert.equal(value.get(p,m),mode==='USD'?121:110);assert.match(positionCellText(value,p,m,mode),new RegExp(mode==='USD'?'USD':'EUR'));
-  assert.equal(columns.find(c=>c.id==='totalPercent')?.label,'Return · TWR %');}
+  assert.equal(columns.find(c=>c.id==='totalPercent')?.label,'Total Gain %');}
  assert.equal(VIEW_COLUMNS.price.find(c=>c.id==='last')?.get(p,m),110);
 });
 
@@ -53,4 +53,13 @@ test('average price retains unrounded acquisition cost instead of reconstructing
   [{holding:'a',quantity:'0.12345678',valueUsd:110}],undefined,undefined,undefined,undefined,value=>{cost=value;});
  const metric=holdingCurrencyMetrics({currency:'USD',value:110,last:891,units:0.12345678,cost,gains:g,observations:[],flows:[],asOf:'2026-01-02',complete:true});
  close(metric.average,100.12345678/0.12345678);
+});
+
+test('total gain percentage includes purchase costs of closed lots, while unrealized uses remaining cost',()=>{
+ let cost=0,funded=0;
+ const g=portfolioGains([{holding:'a',kind:'CONTRIBUTION',quantity:10,amountBrl:1000,usdRate:1,transferId:null},
+  {holding:'a',kind:'WITHDRAWAL',quantity:5,amountBrl:600,usdRate:1,transferId:null}],
+  [{holding:'a',quantity:5,valueUsd:550}],undefined,undefined,undefined,undefined,(c,f)=>{cost=c;funded=f;});
+ const m=holdingCurrencyMetrics({currency:'USD',value:550,last:110,units:5,cost,funded,gains:g,observations:[],flows:[],asOf:'2026-01-02',complete:true});
+ close(m.unrealized,50);close(m.unrealizedPercent,10);close(m.totalGain,150);close(m.totalPercent,15);
 });
