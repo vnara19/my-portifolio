@@ -1,7 +1,6 @@
 "use client";
 import { VIEW_COLUMNS, POSITION_COLUMNS, DEFAULT_POSITION_COLUMNS, holdingCellText, holdingDisplayValue, holdingMetricDescription, type HoldingColumn, type HoldingView } from "./holding-table-columns";
 import type { HoldingAnalytics } from "../application/get-holdings-analytics";
-import { SavingsMovementButton } from "./savings-movement-dialog";
 import { PortfolioLedgerPanel } from "./portfolio-ledger";
 import type { PortfolioLedger } from "../application/get-portfolio-ledger";
 import { positionTitle, showPositionTicker } from "../presentation/position-display";
@@ -16,7 +15,6 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   ArrowsDownUpIcon,
-  CaretRightIcon,
   CurrencyCircleDollarIcon,
   MagnifyingGlassIcon,
   PlusIcon,
@@ -51,7 +49,6 @@ import {
 import {
   formatCurrency,
   formatMonthCompact,
-  formatUnitPrice,
   formatSharePercent,
 } from "@/modules/portfolio/presentation/portfolio-format";
 import { positionHref } from "@/modules/portfolio/presentation/position-page";
@@ -95,7 +92,7 @@ export function PositionsWorkspace({
   const [displaySold,setDisplaySold]=useState(false);
   const [visibleColumns,setVisibleColumns]=useState<string[]>(DEFAULT_POSITION_COLUMNS);
   const shownColumns=view==="position"?POSITION_COLUMNS.filter(column=>visibleColumns.includes(column.id)):VIEW_COLUMNS[view];
-  const columnCount=shownColumns.length+2;
+  const columnCount=shownColumns.length+1;
   const router = useRouter();
   const searchParams = useSearchParams();
   const [query, setQuery] = useQueryStates(
@@ -113,7 +110,6 @@ export function PositionsWorkspace({
   );
 
   const [form, setForm] = useState<FormState>({ open: false, target: null, key: 0 });
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [toast, setToast] = useState<EditToastState | null>(null);
   const [isUndoing, startUndo] = useTransition();
   const [isOpening, startOpening] = useTransition();
@@ -211,19 +207,6 @@ export function PositionsWorkspace({
   const openForm = (target: PositionFormTarget) =>
     setForm((current) => ({ open: true, target, key: current.key + 1 }));
 
-  const toggleExpanded = (position: MonthPosition) =>
-    setExpanded((current) => {
-      const next = new Set(current);
-
-      if (next.has(position.id)) {
-        next.delete(position.id);
-      } else {
-        next.add(position.id);
-      }
-
-      return next;
-    });
-
   const toggleQuickClass = (assetClass: string) =>
     void setQuery({
       classe: filters.classes.includes(assetClass)
@@ -245,10 +228,8 @@ export function PositionsWorkspace({
       key={rowKey}
       position={position}
       href={positionHref(position.accountId, position.assetId, searchParams)}
-      expanded={expanded.has(position.id)}
       opening={isOpening && openingId === position.id}
       onOpen={openPosition}
-      onToggle={toggleExpanded}
       shownColumns={shownColumns}
       analytics={analytics[position.id]}
     />
@@ -381,7 +362,7 @@ export function PositionsWorkspace({
         <div className="overflow-x-auto">
           <table className="mobile-record-table holdings-record-table w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-border/60 text-[10px] font-semibold text-muted-foreground"><th className="w-9"><span className="sr-only">Expand</span></th>{[{id:'assetName',label:'Asset'},...shownColumns].map(column=><th key={column.id} className={cn("px-4 py-3 whitespace-nowrap",column.id!=='assetName'&&"text-right")} aria-sort={sort?.id===column.id?(sort.desc?'descending':'ascending'):'none'}><button type="button" onClick={()=>void setQuery({ordem:`${column.id}.${sort?.id===column.id&&!sort.desc?'desc':'asc'}`})} className="inline-flex items-center gap-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">{column.label}{sort?.id===column.id?(sort.desc?<ArrowDownIcon size={10}/>:<ArrowUpIcon size={10}/>):<ArrowsDownUpIcon size={10} className="opacity-50"/>}</button></th>)}</tr>
+              <tr className="border-b border-border/60 text-[10px] font-semibold text-muted-foreground">{[{id:'assetName',label:'Asset'},...shownColumns].map(column=><th key={column.id} className={cn("px-4 py-3 whitespace-nowrap",column.id!=='assetName'&&"text-right")} aria-sort={sort?.id===column.id?(sort.desc?'descending':'ascending'):'none'}><button type="button" onClick={()=>void setQuery({ordem:`${column.id}.${sort?.id===column.id&&!sort.desc?'desc':'asc'}`})} className="inline-flex items-center gap-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">{column.label}{sort?.id===column.id?(sort.desc?<ArrowDownIcon size={10}/>:<ArrowUpIcon size={10}/>):<ArrowsDownUpIcon size={10} className="opacity-50"/>}</button></th>)}</tr>
             </thead>
             <tbody className="divide-y divide-border/55">
               {sortedPositions.length === 0 ? (
@@ -439,10 +420,8 @@ export function PositionsWorkspace({
 function PositionRow({
   position,
   href,
-  expanded,
   opening,
   onOpen,
-  onToggle,
   shownColumns,
   analytics,
 }: {
@@ -450,12 +429,9 @@ function PositionRow({
   shownColumns: HoldingColumn[];
   analytics?: HoldingAnalytics;
   href: string;
-  expanded: boolean;
   opening: boolean;
   onOpen: (position: MonthPosition, href: string) => void;
-  onToggle: (position: MonthPosition) => void;
 }) {
-  const detailsId = `detalhes-${position.id}`;
 
 
   const openFromRow = (event: MouseEvent<HTMLTableRowElement>) => {
@@ -487,28 +463,10 @@ function PositionRow({
         aria-busy={opening || undefined}
         className={cn(
           "group cursor-pointer transition-[background-color,opacity] duration-150 hover:bg-white/[0.018]",
-          expanded && "bg-white/[0.018]",
           position.liquidated && "text-muted-foreground opacity-60 hover:opacity-90",
           opening && "bg-primary/[0.04] opacity-70",
         )}
       >
-        <td data-record-toggle className="py-4 pr-0 pl-3 align-top sm:pl-4">
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={detailsId}
-            aria-label={`${expanded ? "Collapse" : "Expand"} ${position.assetName}`}
-            onClick={() => onToggle(position)}
-            className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-          >
-            <CaretRightIcon
-              aria-hidden="true"
-              size={12}
-              weight="bold"
-              className={cn("transition-transform duration-200", expanded && "rotate-90")}
-            />
-          </button>
-        </td>
         <Cell id="assetName">
           <Link
             href={href}
@@ -542,69 +500,10 @@ function PositionRow({
         </Cell>
         {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={column.label} title={holdingMetricDescription(column,position,value,analytics)} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{holdingCellText(column,position,analytics)}</td>;})}
       </tr>
-      {expanded ? (
-        <tr id={detailsId} data-record-details data-testid="position-details" className="bg-white/[0.012]">
-          <td colSpan={shownColumns.length+2} className="px-5 pt-1 pb-5 sm:pl-[3.25rem] sm:pr-6">
-            <PositionDetails position={position} />
-            {position.assetType === "savings" ? <div className="mt-4"><SavingsMovementButton assetId={position.assetId} name={position.assetName} /></div> : null}
-          </td>
-        </tr>
-      ) : null}
     </>
   );
 }
 
-
-function PositionDetails({
-  position,
-}: {
-  position: MonthPosition;
-}) {
-  const details: { label: string; value: ReactNode }[] = [
-    { label: "Product Type", value: typeOf(position) || "Review Product Type" },
-    { label: "Asset Class", value: <span className="inline-flex items-center gap-2"><AssetClassDot position={position} />{englishLabel(primaryClassOf(position))}</span> },
-    { label: "Market", value: marketOf(position) },
-    { label: "Currency", value: <span className="font-mono">{position.valueCurrency}</span> },
-    ...(position.securityQuantity !== null && position.unitPriceNative != null && !position.bondAtCost ? [{
-      label: "Unit Price",
-      value: <span className="font-mono">{position.unitPriceNative == null ? "Not Specified" : formatUnitPrice(position.unitPriceNative, position.valueCurrency)}</span>,
-    }] : []),
-    ...(position.securityQuantity !== null ? [{ label: "Quantity", value: <QuantityText position={position} /> }] : []),
-    {
-      label: "Maturity",
-      value: position.maturityDate ? (
-        <span className="inline-flex flex-wrap items-center gap-2">
-          <span className="font-mono">{formatDay(parseDay(position.maturityDate))}</span>
-        </span>
-      ) : (
-        "No Maturity Date"
-      ),
-    },
-    {
-      label: "Value",
-      value: <span className="font-mono">{position.nativeValue === null ? "Not Specified" : formatCurrency(position.nativeValue, position.valueCurrency)}</span>,
-    },
-  ];
-
-  return (
-    <div className="space-y-5 rounded-2xl border border-border/60 bg-background/30 p-4">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-xs md:grid-cols-3 xl:grid-cols-4">
-        {details.map((detail) => (
-          <div key={detail.label} className={cn("min-w-0", detail.label === "Unit Price" && "col-span-2 md:col-span-1")}>
-            <dt className="text-[10px] tracking-[0.08em] text-muted-foreground uppercase">{englishLabel(detail.label)}</dt>
-            <dd className="mt-1 [overflow-wrap:anywhere] text-foreground/85">{detail.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
-function QuantityText({ position }: { position: MonthPosition }) {
-  if (position.securityQuantity === null) return <span className="text-xs text-muted-foreground">—</span>;
-  const unit = position.assetType === "crypto" ? position.ticker : position.assetType === "international-bond" || position.assetType === "treasury" ? "bonds" : "units";
-  return <span className="font-mono text-xs text-foreground/85">{Number(position.securityQuantity).toLocaleString("en-GB", { maximumFractionDigits: 8 })}{unit ? ` ${unit}` : ""}</span>;
-}
 
 function Cell({ id, children }: { id: string; children: ReactNode }) {
   const meta = COLUMN_META[id];

@@ -854,3 +854,9 @@ schedules remain enabled; hidden tabs do not poll. Provider TTLs and history are
 unchanged. Portfolio performance uses request-local indexed dated-price/FX lookups
 with the same seven-day freshness rule, avoiding repeated linear history scans.
 No private valuation cache is shared across users.
+
+Positions has no inline row expansion on phones or desktop. Selecting a holding opens
+its asset detail page. Product Type, Asset Class, Market and Currency are optional
+Position columns, using the same display resolvers as filters and the former details.
+Quantity, Value, Maturity Date and Last Price retain their existing column definitions;
+no separate Unit Price column is introduced.

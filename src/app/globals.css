@@ -340,7 +340,7 @@
   }
 
   .holdings-record-table [data-record-heading] {
-    padding-right: 36px;
+    padding-right: 0;
   }
 
   .mobile-record-table > tbody > tr[data-record-details] {

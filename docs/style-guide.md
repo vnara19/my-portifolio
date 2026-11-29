@@ -65,4 +65,6 @@ records with a full-width name and three labeled metrics. Desktop styles are unc
 Phone navigation is centered on the viewport, with the profile control on the right;
 quote status is available on Quotes. Chart mode buttons use intrinsic widths without
 stretching. Risk gauges share equal compact row heights. Holdings use a three-column
-metric grid (two below 360px), retaining the selected columns and expansion controls.
+metric grid (two below 360px), retaining the selected columns. Holding rows open the asset detail page; inline
+expansion is not offered. Product Type, Asset Class, Market and Currency are
+optional Position columns alongside the existing valuation and maturity columns.

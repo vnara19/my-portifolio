@@ -1,3 +1,5 @@
+import { englishLabel } from '@/lib/english-labels';
+import { primaryClassOf, typeOf, marketOf } from '../presentation/position-filters';
 import type { MonthPosition } from '../application/get-month-positions';
 import type { HoldingAnalytics } from '../application/get-holdings-analytics';
 import { formatCurrency } from '../presentation/portfolio-format';
@@ -5,6 +7,10 @@ export type HoldingView='position'|'price'|'performance'|'risk';
 export type HoldingColumn={id:string;label:string;format:'money'|'percent'|'number'|'text';get:(p:MonthPosition,m:HoldingAnalytics|undefined)=>number|string|null;description?:string};
 const metric=(id:string,label:string,field:keyof HoldingAnalytics,format:HoldingColumn['format']='money',description?:string):HoldingColumn=>({id,label,format,get:(_p,m)=>typeof m?.[field]==='number'||typeof m?.[field]==='string'?m[field] as number|string:null,description});
 export const POSITION_COLUMNS:HoldingColumn[]=[
+ {id:'productType',label:'Product Type',format:'text',get:p=>typeOf(p)||null},
+ {id:'assetClass',label:'Asset Class',format:'text',get:p=>englishLabel(primaryClassOf(p))},
+ {id:'market',label:'Market',format:'text',get:p=>marketOf(p)},
+ {id:'currency',label:'Currency',format:'text',get:p=>p.valueCurrency},
  metric('exchange','Exchange','exchange','text'),
  {id:'share',label:'Allocation',format:'percent',get:p=>p.share},
  {id:'quantity',label:'Quantity',format:'number',get:p=>p.securityQuantity===null?null:Number(p.securityQuantity)},
