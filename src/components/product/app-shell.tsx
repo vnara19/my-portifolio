@@ -39,7 +39,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
         <header className="sticky top-0 z-30 border-b border-border/70 bg-background/88 backdrop-blur-xl">
 
 
-          <div className="flex h-16 items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <div className="app-header-row grid h-16 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-4 sm:gap-3 sm:px-6">
             {menu ?? (
               <Link
                 href="/"
@@ -61,13 +61,13 @@ export async function AppShell({ active, months, selectedMonth, context, perform
               </Link>
             )}
 
-            <div className="min-w-0 overflow-x-auto [scrollbar-width:none] lg:col-start-2 lg:row-start-1 lg:justify-self-center [&::-webkit-scrollbar]:hidden">
+            <div className="min-w-0 overflow-x-auto [scrollbar-width:none] col-start-2 row-start-1 justify-self-center [&::-webkit-scrollbar]:hidden">
               <MainTabs active={active} />
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 lg:col-start-3 lg:row-start-1 lg:justify-self-end">
+            <div className="flex shrink-0 items-center gap-2 col-start-3 row-start-1 justify-self-end">
 
-              <span className="contents max-[359px]:hidden">
+              <span className="contents max-sm:hidden">
                 <Suspense fallback={<span role="status" className="flex h-9 items-center rounded-xl border border-border px-3 text-xs text-muted-foreground">Checking quotes…</span>}>
                   <QuoteStatus />
                 </Suspense>

@@ -61,3 +61,8 @@ loading placeholders, at phone and desktop widths when changing layout.
 Overview phone layouts use a three-by-two market strip, single-row chart view controls,
 three-by-two period controls with compact USD amounts, and compact distribution
 records with a full-width name and three labeled metrics. Desktop styles are unchanged.
+
+Phone navigation is centered on the viewport, with the profile control on the right;
+quote status is available on Quotes. Chart mode buttons use intrinsic widths without
+stretching. Risk gauges share equal compact row heights. Holdings use a three-column
+metric grid (two below 360px), retaining the selected columns and expansion controls.

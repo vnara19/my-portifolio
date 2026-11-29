@@ -6,7 +6,7 @@ export function RiskGauge({name,value,market}:{name:string;value:number|null;mar
  const left=(n:number)=>(n-minimum)/(maximum-minimum)*100;
  const overlap=value!==null&&market!==null&&Math.abs(left(value)-left(market))<3;
  const labelPosition=(n:number)=>({left:`${left(n)}%`,transform:"translateX(-50%)"});
- return <div className="relative mt-5 pt-12 pb-12" role="img" aria-label={`${name}: Portfolio ${value?.toFixed(3)??"unavailable"}; SPX ${market?.toFixed(3)??"unavailable"}`}>
+ return <div className="risk-gauge relative mt-5 pt-12 pb-12" role="img" aria-label={`${name}: Portfolio ${value?.toFixed(3)??"unavailable"}; SPX ${market?.toFixed(3)??"unavailable"}`}>
   <div className="absolute inset-x-0 top-0 h-12">
    {value!==null?<span data-risk-label="portfolio" className="absolute bottom-2 rounded-md border border-white/15 bg-white/[0.08] px-2 py-1 font-mono text-xs font-medium leading-none text-foreground" style={labelPosition(value)}>{value.toFixed(3)}</span>:<span className="font-mono text-lg text-muted-foreground">—</span>}
   </div>
