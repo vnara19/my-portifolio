@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { requireMutationUser } from '@/modules/auth/session';
 import { getPrismaClient } from '@/lib/prisma';
@@ -11,6 +12,7 @@ export async function savePositionColumnsAction(input:unknown){
  try{
   const db=getPrismaClient();if(!db)throw Error('Database unavailable');
   await db.user.update({where:{id:user.id},data:{positionColumns:columns}});
+  revalidatePath('/posicoes');
   return {ok:true,message:'Columns saved.'};
  }catch(error){unstable_rethrow(error);return {ok:false,message:'Could not save columns. Please try again.'};}
 }
