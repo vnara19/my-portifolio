@@ -1,5 +1,6 @@
+import type { PositionCurrency, PositionMoneyMetrics } from '../domain/holding-currency-metrics';
 import { englishLabel } from '@/lib/english-labels';
-import { primaryClassOf, typeOf, marketOf } from '../presentation/position-filters';
+import { primaryClassOf } from '../presentation/position-filters';
 import type { MonthPosition } from '../application/get-month-positions';
 import type { HoldingAnalytics } from '../application/get-holdings-analytics';
 import { formatCurrency } from '../presentation/portfolio-format';
@@ -7,11 +8,7 @@ export type HoldingView='position'|'price'|'performance'|'risk';
 export type HoldingColumn={id:string;label:string;format:'money'|'percent'|'number'|'text';get:(p:MonthPosition,m:HoldingAnalytics|undefined)=>number|string|null;description?:string};
 const metric=(id:string,label:string,field:keyof HoldingAnalytics,format:HoldingColumn['format']='money',description?:string):HoldingColumn=>({id,label,format,get:(_p,m)=>typeof m?.[field]==='number'||typeof m?.[field]==='string'?m[field] as number|string:null,description});
 export const POSITION_COLUMNS:HoldingColumn[]=[
- {id:'productType',label:'Product Type',format:'text',get:p=>typeOf(p)||null},
  {id:'assetClass',label:'Asset Class',format:'text',get:p=>englishLabel(primaryClassOf(p))},
- {id:'market',label:'Market',format:'text',get:p=>marketOf(p)},
- {id:'currency',label:'Currency',format:'text',get:p=>p.valueCurrency},
- metric('exchange','Exchange','exchange','text'),
  {id:'share',label:'Allocation',format:'percent',get:p=>p.share},
  {id:'quantity',label:'Quantity',format:'number',get:p=>p.securityQuantity===null?null:Number(p.securityQuantity)},
  metric('average','Average Price','average'),
@@ -20,7 +17,7 @@ export const POSITION_COLUMNS:HoldingColumn[]=[
  {id:'totalBrl',label:'Value',format:'money',get:p=>p.nativeValue},
  metric('unrealized','Unrealized Gain (USD)','unrealized'),metric('unrealizedPercent','Unrealized Gain %','unrealizedPercent','percent'),
  metric('daily','Daily Gain','daily'),metric('dailyPercent','Daily Gain %','dailyPercent','percent'),
- metric('totalGain','Total Gain (USD)','totalGain'),metric('totalPercent','Total Gain %','totalPercent','percent','Time-weighted return from your recorded investments; external flows excluded.'),metric('annualized','Annualized Yield','annualized','percent','XIRR from dated investments and redemptions.'),
+ metric('totalGain','Total Gain (USD)','totalGain'),metric('totalPercent','Return · TWR %','totalPercent','percent','Time-weighted return from your recorded investments; external flows excluded.'),metric('annualized','Annualized Yield','annualized','percent','XIRR from dated investments and redemptions.'),
  {id:'maturityDate',label:'Maturity Date',format:'text',get:p=>p.maturityDate},
 ];
 export const DEFAULT_POSITION_COLUMNS=['share','quantity','totalBrl','unrealized','unrealizedPercent','daily','dailyPercent'];
@@ -85,4 +82,26 @@ export function holdingDisplayValue(column: HoldingColumn, position: MonthPositi
  const value = column.get(position, analytics);
  return typeof value === "number" && (column.id === "unrealized" || column.id === "unrealizedPercent")
   && Math.abs(value) < 0.005 ? 0 : value;
+}
+
+const POSITION_MONEY_FIELDS:Record<string,keyof PositionMoneyMetrics>={totalBrl:'value',last:'last',invested:'invested',average:'average',unrealized:'unrealized',unrealizedPercent:'unrealizedPercent',totalGain:'totalGain',totalPercent:'totalPercent',daily:'daily',dailyPercent:'dailyPercent',annualized:'annualized'};
+/** Position-only projection: other views retain native market data and their existing semantics. */
+export function positionColumns(currency:PositionCurrency):HoldingColumn[]{
+ return POSITION_COLUMNS.map(column=>{
+  const field=POSITION_MONEY_FIELDS[column.id];
+  const label=column.label.replace(' (USD)','');
+  return {...column,label,description:column.id==='totalPercent'
+   ? `Time-weighted return in ${currency==='USD'?'USD, including currency movements':'the asset currency'}; external flows excluded. This is not gain divided by invested cost.`
+   : column.description,get:field?(_p,m)=>{
+    const value=m?.positionMoney?.[currency]?.[field];
+    return typeof value==='number'?value:null;
+   }:column.get};
+ });
+}
+export function positionColumnCurrency(mode:PositionCurrency,p:MonthPosition){return mode==='USD'?'USD':p.valueCurrency;}
+export function positionCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined,mode:PositionCurrency){
+ const value=holdingDisplayValue(column,p,m);
+ if(value===null)return '—';
+ if(column.format==='money'&&typeof value==='number')return formatCurrency(value,positionColumnCurrency(mode,p),['unrealized','daily','totalGain'].includes(column.id));
+ return holdingCellText(column,p,m);
 }

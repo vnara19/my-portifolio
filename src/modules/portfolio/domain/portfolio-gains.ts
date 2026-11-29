@@ -50,7 +50,7 @@ export type GainSnapshot = {
 export const unavailableGains = (): PortfolioGains => ({ unrealizedUsd: null, unrealizedPercent: null, realizedUsd: null, realizedPercent: null, totalUsd: null });
 
 /** USD average cost uses FX at acquisition, not today's FX. Incomplete ledgers are not estimates. */
-export function portfolioGains(movements: GainMovement[], snapshots: GainSnapshot[], onIssue?: (issue: GainIssue) => void, onStep?: (index: number, realized: number) => void, onComposition?: (result: GainComposition) => void, selectedHolding?: string): PortfolioGains {
+export function portfolioGains(movements: GainMovement[], snapshots: GainSnapshot[], onIssue?: (issue: GainIssue) => void, onStep?: (index: number, realized: number) => void, onComposition?: (result: GainComposition) => void, selectedHolding?: string, onRemainingCost?: (cost: number) => void): PortfolioGains {
   const missing=(issue:GainIssue)=>{onIssue?.(issue);return unavailableGains();};
   const costs = new Map<string, { units: Prisma.Decimal; cost: Prisma.Decimal; lots: OpenLot[] }>();
   let realized = new Prisma.Decimal(0);
@@ -171,6 +171,7 @@ export function portfolioGains(movements: GainMovement[], snapshots: GainSnapsho
   // Include fully sold holdings in realized gains, and reject missing open positions.
   for (const [key, state] of costs) if (!seen.has(key) && state.units.abs().gt("0.00000001")) return missing("ledger-mismatch");
   const unrealized = value.minus(invested);
+  onRemainingCost?.(invested.toNumber());
   if (onComposition && compositionAvailable) {
     const total = unrealized.toDecimalPlaces(2);
     const price = priceEffect.toDecimalPlaces(2);

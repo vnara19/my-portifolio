@@ -856,7 +856,24 @@ with the same seven-day freshness rule, avoiding repeated linear history scans.
 No private valuation cache is shared across users.
 
 Positions has no inline row expansion on phones or desktop. Selecting a holding opens
-its asset detail page. Product Type, Asset Class, Market and Currency are optional
-Position columns, using the same display resolvers as filters and the former details.
+its asset detail page. Asset Class is an optional Position column using the same display resolver as
+filters and the former details. Product Type, Market and Currency stay in the subtitle.
 Quantity, Value, Maturity Date and Last Price retain their existing column definitions;
 no separate Unit Price column is introduced.
+
+### Position table currency
+
+Only Position offers USD (default per page load) and Asset Currency. Its money
+columns, cost-return percentages, daily result, TWR and XIRR use the selected
+currency together. Price, Performance and Risk retain native market semantics.
+TWR is explicitly named Return · TWR %, separate from Total Gain money.
+Native P&L reuses the canonical average-cost ledger, exact recorded trade amounts,
+fees, coupon cost recovery and custody-transfer handling. USD costs use dated trade
+FX, never current FX applied to old cost. Average prices retain unrounded remaining
+cost. Dated USD valuation series require matching same-day/provider FX legs, with
+the existing seven-day limit. Missing coverage is unavailable, not filled from
+today's rate. Contract balances reuse verified accrual replay and must reconcile
+to the recorded terminal balance. Daily results compare the latest two available
+valuations and include distributions and dated movements in the selected currency.
+Changing display currency is read-only. Asset Class remains optional; Product Type,
+Market, Currency and Exchange are not optional Position columns.

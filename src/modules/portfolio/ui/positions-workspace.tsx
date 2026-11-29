@@ -1,5 +1,6 @@
 "use client";
-import { VIEW_COLUMNS, POSITION_COLUMNS, DEFAULT_POSITION_COLUMNS, holdingCellText, holdingDisplayValue, holdingMetricDescription, type HoldingColumn, type HoldingView } from "./holding-table-columns";
+import { VIEW_COLUMNS, POSITION_COLUMNS, DEFAULT_POSITION_COLUMNS, positionColumns, positionCellText, holdingCellText, holdingDisplayValue, holdingMetricDescription, type HoldingColumn, type HoldingView } from "./holding-table-columns";
+import type { PositionCurrency } from "../domain/holding-currency-metrics";
 import type { HoldingAnalytics } from "../application/get-holdings-analytics";
 import { PortfolioLedgerPanel } from "./portfolio-ledger";
 import type { PortfolioLedger } from "../application/get-portfolio-ledger";
@@ -109,9 +110,11 @@ export function PositionsWorkspace({
     };
   }, []);
   const [view,setView]=useState<HoldingView>("position");
+  const [positionCurrency,setPositionCurrency]=useState<PositionCurrency>("USD");
+  const currencyColumns=positionColumns(positionCurrency);
   const [displaySold,setDisplaySold]=useState(false);
   const [visibleColumns,setVisibleColumns]=useState<string[]>(DEFAULT_POSITION_COLUMNS);
-  const shownColumns=view==="position"?POSITION_COLUMNS.filter(column=>visibleColumns.includes(column.id)):VIEW_COLUMNS[view];
+  const shownColumns=view==="position"?currencyColumns.filter(column=>visibleColumns.includes(column.id)):VIEW_COLUMNS[view];
   const columnCount=shownColumns.length+1;
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -195,14 +198,14 @@ export function PositionsWorkspace({
   const monthLabel = formatMonthCompact(month.referenceDate);
   const sort=sorting[0];
   const mobileSortColumns = [{ id: "assetName", label: "Asset" }, ...shownColumns];
-  const currentSortColumn = POSITION_COLUMNS.find(column => column.id === (sort?.id ?? "totalBrl"));
+  const currentSortColumn = (view==="position"?currencyColumns:POSITION_COLUMNS).find(column => column.id === (sort?.id ?? "totalBrl"));
   if (currentSortColumn && !mobileSortColumns.some(column => column.id === currentSortColumn.id)) {
     mobileSortColumns.push(currentSortColumn);
   }
   const sortedPositions = [...filtered].sort((a,b)=>{
-    const column=[...POSITION_COLUMNS,...VIEW_COLUMNS.price,...VIEW_COLUMNS.performance,...VIEW_COLUMNS.risk].find(c=>c.id===sort?.id);
-    const left=sort?.id==='assetName'?positionTitle(a.assetName,a.ticker,a.bondIssuer):sort?.id==='totalBrl'?a.totalBrl:column?.get(a,analytics[a.id]);
-    const right=sort?.id==='assetName'?positionTitle(b.assetName,b.ticker,b.bondIssuer):sort?.id==='totalBrl'?b.totalBrl:column?.get(b,analytics[b.id]);
+    const column=[...(view==='position'?currencyColumns:POSITION_COLUMNS),...VIEW_COLUMNS.price,...VIEW_COLUMNS.performance,...VIEW_COLUMNS.risk].find(c=>c.id===sort?.id);
+    const left=sort?.id==='assetName'?positionTitle(a.assetName,a.ticker,a.bondIssuer):sort?.id==='totalBrl'&&view!=='position'?a.totalBrl:column?.get(a,analytics[a.id]);
+    const right=sort?.id==='assetName'?positionTitle(b.assetName,b.ticker,b.bondIssuer):sort?.id==='totalBrl'&&view!=='position'?b.totalBrl:column?.get(b,analytics[b.id]);
     if(left==null)return right==null?0:1;if(right==null)return -1;
     return (typeof left==='number'&&typeof right==='number'?left-right:String(left).localeCompare(String(right)))*(sort?.desc?-1:1);
   });
@@ -250,6 +253,7 @@ export function PositionsWorkspace({
       href={positionHref(position.accountId, position.assetId, searchParams)}
       opening={isOpening && openingId === position.id}
       onOpen={openPosition}
+      currency={view==="position"?positionCurrency:undefined}
       shownColumns={shownColumns}
       analytics={analytics[position.id]}
     />
@@ -370,7 +374,8 @@ export function PositionsWorkspace({
       <section className="holdings-panel premium-panel mt-5 rounded-[24px]" aria-label="Positions for the reporting month">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
           <div role="tablist" aria-label="Holdings view" className="flex flex-wrap gap-1">{(['position','price','performance','risk'] as const).map(item=><button key={item} type="button" role="tab" aria-selected={view===item} onClick={()=>setView(item)} className={cn("rounded-lg px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary",view===item?"bg-primary/15 text-primary":"text-muted-foreground hover:text-foreground")}>{item[0].toUpperCase()+item.slice(1)}</button>)}</div>
-          <div className="flex items-center gap-4"><label className="flex items-center gap-2 text-xs text-muted-foreground">Display Sold<button type="button" role="switch" aria-label="Display Sold" aria-checked={displaySold} onClick={()=>setDisplaySold(old=>!old)} className={cn("relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",displaySold?"bg-primary":"bg-muted")}><span className={cn("inline-block size-3.5 rounded-full transition-transform",displaySold?"translate-x-[18px] bg-primary-foreground":"translate-x-0.5 bg-muted-foreground")}/></button></label>{view==='position'?<details ref={columnsMenuRef} className="relative"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"><TableIcon aria-hidden size={13}/>Columns</summary><fieldset className="absolute right-0 top-full z-30 mt-2 max-h-96 w-64 space-y-2 overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xl"><legend className="sr-only">Customize Position Columns</legend>{POSITION_COLUMNS.map(column=><label key={column.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={visibleColumns.includes(column.id)} onChange={e=>setVisibleColumns(old=>e.target.checked?[...old,column.id]:old.filter(id=>id!==column.id))} className="accent-primary"/>{column.label}</label>)}</fieldset></details>:null}</div>
+          {view==='position'?<div role="group" aria-label="Position currency" className="flex items-center rounded-lg border border-border p-1">{([{value:'USD',label:'USD'},{value:'native',label:'Asset Currency'}] as const).map(item=><button key={item.value} type="button" aria-pressed={positionCurrency===item.value} onClick={()=>setPositionCurrency(item.value)} className={cn("min-h-8 rounded-md px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary",positionCurrency===item.value?"bg-primary/15 text-primary":"text-muted-foreground")}>{item.label}</button>)}</div>:null}
+          <div className="flex items-center gap-4"><label className="flex items-center gap-2 text-xs text-muted-foreground">Display Sold<button type="button" role="switch" aria-label="Display Sold" aria-checked={displaySold} onClick={()=>setDisplaySold(old=>!old)} className={cn("relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",displaySold?"bg-primary":"bg-muted")}><span className={cn("inline-block size-3.5 rounded-full transition-transform",displaySold?"translate-x-[18px] bg-primary-foreground":"translate-x-0.5 bg-muted-foreground")}/></button></label>{view==='position'?<details ref={columnsMenuRef} className="relative"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"><TableIcon aria-hidden size={13}/>Columns</summary><fieldset className="absolute right-0 top-full z-30 mt-2 max-h-96 w-64 space-y-2 overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xl"><legend className="sr-only">Customize Position Columns</legend>{currencyColumns.map(column=><label key={column.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={visibleColumns.includes(column.id)} onChange={e=>setVisibleColumns(old=>e.target.checked?[...old,column.id]:old.filter(id=>id!==column.id))} className="accent-primary"/>{column.label}</label>)}</fieldset></details>:null}</div>
         </div>
         <div className="flex items-center gap-2 border-b border-border px-4 py-3 sm:hidden">
           <label htmlFor="mobile-holdings-sort" className="shrink-0 text-xs text-muted-foreground">Sort by</label>
@@ -443,10 +448,12 @@ function PositionRow({
   opening,
   onOpen,
   shownColumns,
+  currency,
   analytics,
 }: {
   position: MonthPosition;
   shownColumns: HoldingColumn[];
+  currency?: PositionCurrency;
   analytics?: HoldingAnalytics;
   href: string;
   opening: boolean;
@@ -518,7 +525,7 @@ function PositionRow({
           </p>
           {position.maturityDate ? <p className={cn("mt-1.5 font-mono text-[10px] text-muted-foreground", position.assetType !== "international-bond" && !["CDB", "LCI", "LCA"].includes(typeOf(position) ?? "") && "xl:hidden")}>{formatDay(parseDay(position.maturityDate))}</p> : null}
         </Cell>
-        {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={column.label} title={holdingMetricDescription(column,position,value,analytics)} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{holdingCellText(column,position,analytics)}</td>;})}
+        {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={column.label} title={currency && ["daily","dailyPercent"].includes(column.id)?`Change in ${currency==="USD"?"USD, including FX":"asset currency"} between the latest two available valuations. ${analytics?.positionMoney?.[currency].dailyDate??""}`:holdingMetricDescription(column,position,value,analytics)} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{currency?positionCellText(column,position,analytics,currency):holdingCellText(column,position,analytics)}</td>;})}
       </tr>
     </>
   );

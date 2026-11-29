@@ -66,5 +66,7 @@ Phone navigation is centered on the viewport, with the profile control on the ri
 quote status is available on Quotes. Chart mode buttons use intrinsic widths without
 stretching. Risk gauges share equal compact row heights. Holdings use a three-column
 metric grid (two below 360px), retaining the selected columns. Holding rows open the asset detail page; inline
-expansion is not offered. Product Type, Asset Class, Market and Currency are
-optional Position columns alongside the existing valuation and maturity columns.
+expansion is not offered. Asset Class is an optional Position column alongside valuation and maturity.
+Product Type, Market and Currency remain in the asset subtitle. Only Position has
+a USD / Asset Currency selector; USD is the default. Price, Performance and Risk
+keep fixed native columns. Return · TWR % is distinct from Total Gain money.
