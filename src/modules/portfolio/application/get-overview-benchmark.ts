@@ -2,11 +2,12 @@ import { fetchReferenceFxHistory } from "@/modules/quotes/infrastructure/frankfu
 import { datedFx } from "../domain/position-money";
 import { getUserDb } from "@/lib/user-db";
 import type { Sp500Benchmark } from "@/modules/quotes/application/sp500-benchmark";
-import { benchmarkInEur } from "../domain/benchmark-reporting";
+import { benchmarkInReference } from "../domain/benchmark-reporting";
+import type { ReportingCurrency } from "../domain/reporting-preference";
 
-/** Match the portfolio's selected accounting reference; no user holdings are sent to the index provider. */
-export async function getOverviewBenchmark(benchmark: Sp500Benchmark, from?: string, through?: string, currency: "USD" | "EUR" = "EUR"): Promise<Sp500Benchmark> {
-  const unavailable = { points: [], source: `${benchmark.source} · EUR reference unavailable`, available: false };
+/** Index and portfolio returns must use the same dated currency before comparison. */
+export async function getOverviewBenchmark(benchmark: Sp500Benchmark, from?: string, through?: string, currency: ReportingCurrency = "EUR"): Promise<Sp500Benchmark> {
+  const unavailable = { points: [], source: `${benchmark.source} · ${currency} reference unavailable`, available: false };
   const db = await getUserDb();
   if (!db || !benchmark.available || !from || !through) return unavailable;
   const baseline = benchmark.points.filter(p => p.day <= from).at(-1);
@@ -14,23 +15,28 @@ export async function getOverviewBenchmark(benchmark: Sp500Benchmark, from?: str
   const points = benchmark.points.filter(p => p.day >= baseline.day && p.day <= through);
   if (currency === "USD") return { points, source: `${benchmark.source} · USD`, available: points.length > 0 };
   const rates = await db.dailyQuote.findMany({
-    where: { symbol: { in: ["USD", "EUR"] }, quoteDate: {
+    where: { symbol: { in: currency === "BRL" ? ["USD"] : ["USD", "EUR"] }, quoteDate: {
       gte: new Date(Date.parse(baseline.day) - 7 * 86400000), lte: new Date(through),
     } },
-    orderBy: { quoteDate: "asc" }, select: { symbol: true, quoteDate: true, valueBrl: true },
+    orderBy: { quoteDate: "asc" }, select: { symbol: true, quoteDate: true, valueBrl: true, provider: true },
   });
-  const fx = (symbol: string) => rates.filter(r => r.symbol === symbol).map(r => ({ day: r.quoteDate.toISOString().slice(0, 10), rate: r.valueBrl.toNumber() }));
+  const fx = (symbol: string) => rates.filter(r => r.symbol === symbol).map(r => ({ day: r.quoteDate.toISOString().slice(0, 10), rate: r.valueBrl.toNumber(), provider: r.provider }));
   const [usd, eur] = [fx("USD"), fx("EUR")];
-  // The benchmark starts before the first purchase; its FX boundary may precede stored trade FX.
-  for (const [currency, observations] of [["USD",usd],["EUR",eur]] as const) {
-    if (datedFx(baseline.day,null,currency,observations,new Map())) continue;
+  // The funded baseline may precede stored trade FX; fetch both legs from ECB together.
+  const needsBoundary = !datedFx(baseline.day, null, "USD", usd, new Map()) ||
+    currency === "EUR" && !datedFx(baseline.day, null, "EUR", eur, new Map());
+  if (needsBoundary) {
     try {
-      const boundary = await fetchReferenceFxHistory(currency,new Date(Date.parse(baseline.day)-7*86400000).toISOString().slice(0,10),baseline.day);
-      const existing = new Set(observations.map(point=>point.day));
-      observations.push(...boundary.filter(point=>!existing.has(point.day)).map(point=>({day:point.day,rate:point.value})));
-      observations.sort((a,b)=>a.day.localeCompare(b.day));
+      const start = new Date(Date.parse(baseline.day) - 7 * 86400000).toISOString().slice(0, 10);
+      const requested = currency === "EUR" ? ["USD", "EUR"] as const : ["USD"] as const;
+      const loaded = await Promise.all(requested.map(code => fetchReferenceFxHistory(code, start, baseline.day)));
+      requested.forEach((code, index) => {
+        const observations = code === "USD" ? usd : eur;
+        observations.push(...loaded[index].map(point => ({ day: point.day, rate: point.value, provider: "frankfurter-ecb" })));
+        observations.sort((a, b) => a.day.localeCompare(b.day));
+      });
     } catch { return unavailable; }
   }
-  const converted = benchmarkInEur(points, usd, eur);
-  return converted?.length ? { points: converted, source: `${benchmark.source} · EUR reference with historical FX`, available: true } : unavailable;
+  const converted = benchmarkInReference(points, currency, usd, eur);
+  return converted?.length ? { points: converted, source: `${benchmark.source} · ${currency} reference with historical FX`, available: true } : unavailable;
 }

@@ -1,3 +1,4 @@
+import { getReportingCurrency } from "@/modules/portfolio/application/reporting-preference";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -82,8 +83,10 @@ export default async function PositionPage({ params, searchParams }: PositionPag
   const allAccounts = Boolean(history?.all) && query.contas === "todas";
   const valuations = month?.positions.filter(position =>
     position.assetId === assetId && !position.liquidated && (allAccounts || position.accountId === accountId)) ?? [];
+  const reportingCurrency = await getReportingCurrency();
+  const referenceRate = reportingCurrency === "BRL" ? 1 : reportingCurrency === "EUR" ? month?.eurRate ?? null : month?.usdRate ?? null;
   const composition = month && history && valuations.length > 0
-    ? (await getPortfolioGains(month.referenceDate, month.usdRate, "USD", {
+    ? (await getPortfolioGains(month.referenceDate, referenceRate, reportingCurrency, {
         assetId, accountId: allAccounts ? undefined : accountId, valuations,
       })).composition
     : undefined;

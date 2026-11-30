@@ -1,4 +1,6 @@
 "use client";
+import {useReportingCurrency} from "./reporting-currency-context";
+import {ReportingCurrencyEditor} from "./reporting-currency-editor";
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { saveRiskFreeRateAction } from "@/app/actions/risk-free-rate";
@@ -13,6 +15,7 @@ const format = (value: number) => new Intl.NumberFormat("en-GB", { maximumFracti
 
 /** The annual risk-free reference is independent of legacy allocation tolerance. */
 export function RiskFreeRateEditor({ rate, children }: { rate: number; children?: ReactNode }) {
+  const currency=useReportingCurrency();
   const [saved, setSaved] = useState(rate);
   const [draft, setDraft] = useState(format(rate));
   const [message, setMessage] = useState<{ ok: boolean; message: string } | null>(null);
@@ -38,9 +41,10 @@ export function RiskFreeRateEditor({ rate, children }: { rate: number; children?
       <p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">Settings</p>
       <h1 className="mt-1 text-2xl font-semibold tracking-[-0.04em]">Portfolio Settings</h1>
     </header>
+    <ReportingCurrencyEditor />
     <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-6" aria-label="Risk-Free Rate">
       <h2 className="text-base font-semibold tracking-[-0.025em]">Risk-Free Rate</h2>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">Annual reference rate used for Sharpe Ratio and Sortino Ratio. Changing it does not change your gains.</p>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">Annual reference rate for Sharpe Ratio and Sortino Ratio in {currency}. Review this rate when changing portfolio currency. Changing it does not change your gains.</p>
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)_84px] items-center gap-3">
         <StepSlider value={invalid ? saved : value!} max={MAX_RISK_FREE_RATE} largeStep={5} label="Risk-Free Rate band"
           valueText={(current) => `${format(current)} percent per year`} onChange={(next) => setDraft(format(next))} />

@@ -1,6 +1,6 @@
 import { historicalClosingValues } from "./historical-closing-values";
 import { recordedBondAcquisition, recordedTradeAmounts, recordedTradeFeeBrl } from "../domain/purchase-cost";
-import { reportingFxSeries, tradeReportingFx } from "../domain/trade-reporting-fx";
+import { reportingFxSeries, reportingUnitHistory, tradeReportingFx } from "../domain/trade-reporting-fx";
 import type { GainComposition, GainIssue, GainMovement, GainSnapshot } from "../domain/portfolio-gains";
 import { Prisma } from "@/generated/prisma/client";
 import { readInternationalBond } from "../domain/international-bond";
@@ -12,9 +12,9 @@ import type { MonthPosition } from "./get-month-positions";
 type PositionScope = { assetId: string; accountId?: string; valuations: MonthPosition[] };
 
 /** Read only the selected user's ledger, including closed holdings, through the selected month. */
-export async function getPortfolioGains(referenceDate: Date, currentUsdRate: number | null, currency: "USD" | "EUR" = "USD", scope?: PositionScope, nativeValuations?: MonthPosition[]) {
+export async function getPortfolioGains(referenceDate: Date, currentUsdRate: number | null, currency: "USD" | "EUR" | "BRL" = "USD", scope?: PositionScope, nativeValuations?: MonthPosition[]) {
   const db = await getUserDb();
-  if (!db) return { ...unavailableGains(), composition: null, byHolding: new Map<string, ReturnType<typeof portfolioGains>>(), byHoldingNative: new Map<string, ReturnType<typeof portfolioGains>>(), fundedCosts: new Map<string, number>(), nativeFundedCosts: new Map<string, number>(), remainingCosts: new Map<string, number>(), nativeRemainingCosts: new Map<string, number>(), fxHistory: [] as {day:string;currency:string;usdPerUnit:number}[], byAsset: [], realizedHistory: [] as {day:string;value:number}[] };
+  if (!db) return { ...unavailableGains(), composition: null, reportingMovements: [] as GainMovement[], byHolding: new Map<string, ReturnType<typeof portfolioGains>>(), byHoldingNative: new Map<string, ReturnType<typeof portfolioGains>>(), fundedCosts: new Map<string, number>(), nativeFundedCosts: new Map<string, number>(), remainingCosts: new Map<string, number>(), nativeRemainingCosts: new Map<string, number>(), fxHistory: [] as {day:string;currency:string;usdPerUnit:number}[], byAsset: [], realizedHistory: [] as {day:string;value:number}[] };
   const filter = scope ? { assetId: scope.assetId } : {};
   const end = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth() + 1, 1));
   const [transactions, positions, rates, bondAssets] = await Promise.all([
@@ -45,7 +45,7 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
     const exact = recordedTradeAmounts(row);
     const bond = bonds.get(row.position.assetId);
     const acquisition = bond ? recordedBondAcquisition(row) : null;
-    const fx = target === "BRL" ? { divisor: new Prisma.Decimal(1), nativeRate: new Prisma.Decimal(1), reference: null } : tradeReportingFx(row.occurredOn.toISOString().slice(0,10), row.note, target, dailyRates);
+    const fx = tradeReportingFx(row.occurredOn.toISOString().slice(0,10), row.note, target, dailyRates);
     const usdRate = fx?.divisor ?? null;
     const movement: GainMovement = { holding: key, kind: row.kind, quantity: row.quantity, amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note ?? "")?.[1] ?? exact?.amountBrl ?? acquisition?.amountBrl ?? row.amountBrl, usdRate, transferId: row.transferId, assetId: row.position.assetId, day: row.occurredOn.toISOString().slice(0, 10), feeBrl: exact?.feeBrl ?? recordedTradeFeeBrl(row.note), costRecoveryUsd: 0 };
     if (scope && fx && row.kind === "CONTRIBUTION") {
@@ -94,7 +94,7 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
         ? transactions.filter(entry => holding(entry.position) === holding(row))
             .reduce((units, entry) => units.plus(entry.kind === "WITHDRAWAL" ? entry.quantity.neg() : entry.quantity), new Prisma.Decimal(0))
         : row.quantity,
-      valueUsd: nativeValuations && valuation ? valuation.totalUsd : rate?.gt(0) ? row.totalBrl.div(rate) : null,
+      valueUsd: nativeValuations && valuation && currency === "USD" ? valuation.totalUsd : rate?.gt(0) ? (valuation ? new Prisma.Decimal(valuation.totalBrl) : row.totalBrl).div(rate) : null,
       native: valuation?.nativeValue != null ? { currency: valuation.valueCurrency, total: valuation.nativeValue } : undefined,
     };
   });
@@ -113,7 +113,7 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
   const remainingCosts = new Map<string,number>();
   const nativeRemainingCosts = new Map<string,number>();
   const byHolding = new Map<string, ReturnType<typeof portfolioGains>>();
-  if (!scope && currency === "USD") {
+  if (!scope) {
     const entriesByHolding = new Map<string, GainMovement[]>();
     for (const movement of movements) {
       const entries = entriesByHolding.get(movement.holding) ?? [];
@@ -157,11 +157,6 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
     }
   }
   // Same-day/provider FX legs avoid mixing incompatible historical references.
-  const eurByReference = new Map(dailyRates.EUR.map(e=>[`${e.day}:${e.provider}`,e]));
-  const fxHistory = nativeValuations ? dailyRates.USD.flatMap(usd => {
-    const eur = eurByReference.get(`${usd.day}:${usd.provider}`);
-    return [{day:usd.day,currency:"BRL",usdPerUnit:new Prisma.Decimal(1).div(usd.rate).toNumber()},
-      ...(eur ? [{day:usd.day,currency:"EUR",usdPerUnit:eur.rate.div(usd.rate).toNumber()}] : [])];
-  }) : [];
-  return {...gains, ...breakdown, byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fundedCosts, nativeFundedCosts, fxHistory,...(issue?{issue}: {}),byAsset,realizedHistory:issue?[]:realizedHistory};
+  const fxHistory = nativeValuations ? reportingUnitHistory(dailyRates, currency) : [];
+  return {...gains, ...breakdown, reportingMovements: movements, byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fundedCosts, nativeFundedCosts, fxHistory,...(issue?{issue}: {}),byAsset,realizedHistory:issue?[]:realizedHistory};
 }

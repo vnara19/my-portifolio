@@ -49,7 +49,8 @@ export type GainSnapshot = {
 };
 export const unavailableGains = (): PortfolioGains => ({ unrealizedUsd: null, unrealizedPercent: null, realizedUsd: null, realizedPercent: null, totalUsd: null });
 
-/** USD average cost uses FX at acquisition, not today's FX. Incomplete ledgers are not estimates. */
+/** Reference-currency average cost uses FX at acquisition, not today's FX. Incomplete ledgers are not estimates.
+ * Legacy *Usd field names carry values in the caller's explicit reference currency. */
 export function portfolioGains(movements: GainMovement[], snapshots: GainSnapshot[], onIssue?: (issue: GainIssue) => void, onStep?: (index: number, realized: number) => void, onComposition?: (result: GainComposition) => void, selectedHolding?: string, onRemainingCost?: (cost: number, funded: number) => void): PortfolioGains {
   const missing=(issue:GainIssue)=>{onIssue?.(issue);return unavailableGains();};
   const costs = new Map<string, { units: Prisma.Decimal; cost: Prisma.Decimal; lots: OpenLot[] }>();
@@ -159,7 +160,7 @@ export function portfolioGains(movements: GainMovement[], snapshots: GainSnapsho
         compositionAvailable = false;
         continue;
       }
-      const nativeUnit = new Prisma.Decimal(native.currency === "USD" ? snapshot.valueUsd : native.total).div(state.units);
+      const nativeUnit = new Prisma.Decimal(native.total).div(state.units);
       const dollarUnit = new Prisma.Decimal(snapshot.valueUsd).div(state.units);
       for (const lot of state.lots) {
         priceEffect = priceEffect.plus(lot.quantity.mul(nativeUnit.minus(lot.price)).mul(lot.usdPerUnit));

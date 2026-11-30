@@ -1,4 +1,5 @@
 "use client";
+import { useReportingCurrency } from "./reporting-currency-context";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PortfolioDistribution, DistributionRow } from "../domain/portfolio-distribution";
@@ -19,6 +20,7 @@ const CHART_WIDTH = 756;
 const CHART_HEIGHT = 584;
 
 export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistribution;asOf?:string}) {
+  const currency = useReportingCurrency();
   const [view,setView]=useState<typeof VIEWS[number]["key"]>("assets");
   const [hover,setHover]=useState<string|null>(null);
   const [live,setLive]=useState<{asOf:string;exposures:Record<string,SectorExposure|null>}|null>(null);
@@ -38,7 +40,7 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
   const liveSectors=live&&live.asOf===asOf?buildPortfolioDistribution(data.assets.map(row=>{
     const candidate=row.sectorSymbol?live.exposures[row.sectorSymbol]:null;
     const valid=candidate?.sources.some(source=>source.retrievedAt&&Date.now()-Date.parse(source.retrievedAt)<7*86400_000);
-    return {assetId:row.key,label:row.label,assetClass:"",productType:"",currency:"USD",valueUsd:row.valueUsd,unrealizedGainUsd:row.unrealizedGainUsd,sectorExposure:valid?candidate!:row.sectorExposure};
+    return {assetId:row.key,label:row.label,assetClass:"",productType:"",currency,valueUsd:row.valueUsd,unrealizedGainUsd:row.unrealizedGainUsd,sectorExposure:valid?candidate!:row.sectorExposure};
   })).sectors:null;
   const rows=view==="sectors"?(liveSectors??data.sectors):data[view], active=rows.find(row=>row.key===hover);
   const selected=VIEWS.find(item=>item.key===view)!;
@@ -84,7 +86,7 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
             const circumference=2*Math.PI*RING_RADIUS, length=row.share/100*circumference;
             return <g key={row.key}>
               {hover===row.key?<circle cx="260" cy="260" r={RING_RADIUS} fill="none" stroke={row.color} strokeWidth="90" strokeOpacity="0.22" strokeDasharray={`${length} ${circumference-length}`} transform={`rotate(${start*180/Math.PI} 260 260)`}/>:null}
-              <circle data-distribution-slice={row.key} cx="260" cy="260" r={RING_RADIUS} fill="none" stroke={row.color} strokeWidth="64" strokeDasharray={`${length} ${circumference-length}`} transform={`rotate(${start*180/Math.PI} 260 260)`} tabIndex={0} role="img" aria-label={`${row.label}: ${formatCurrency(row.valueUsd,"USD")}, ${formatSharePercent(row.share)}`} onMouseEnter={()=>activate(row)} onClick={()=>activate(row)} onFocus={()=>activate(row)} onBlur={()=>setHover(null)} className="outline-none"/>
+              <circle data-distribution-slice={row.key} cx="260" cy="260" r={RING_RADIUS} fill="none" stroke={row.color} strokeWidth="64" strokeDasharray={`${length} ${circumference-length}`} transform={`rotate(${start*180/Math.PI} 260 260)`} tabIndex={0} role="img" aria-label={`${row.label}: ${formatCurrency(row.valueUsd,currency)}, ${formatSharePercent(row.share)}`} onMouseEnter={()=>activate(row)} onClick={()=>activate(row)} onFocus={()=>activate(row)} onBlur={()=>setHover(null)} className="outline-none"/>
             </g>;
           })}
           {[...slices].sort((a, b) => b.row.share - a.row.share).map(({ row, middle }) => <DistributionLabel key={row.key} row={row} angle={middle} />)}
@@ -92,7 +94,7 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
         {active&&tooltipAnchor?<div role="tooltip" style={{left:`${(tooltipAnchor.x-CHART_LEFT)/CHART_WIDTH*100}%`,top:`${(tooltipAnchor.y-CHART_TOP)/CHART_HEIGHT*100}%`,transform:`translate(${tooltipAnchor.x>260?"-100%":"0"}, -100%)`}} className="pointer-events-none absolute z-10 w-max max-w-[80%] rounded-md border border-white/10 bg-[#292929] px-3 py-2.5 text-xs shadow-xl">
           <div className="flex items-center gap-2"><span className="size-2 shrink-0 rounded-full" style={{backgroundColor:active.color}}/><span className="min-w-0 break-words">{active.label}</span></div>
           {view==="assets"&&displayMaturityDate(active.maturityDate)?<div className="mt-1 pl-4 font-mono text-muted-foreground">{displayMaturityDate(active.maturityDate)}</div>:null}
-          <div className="mt-1 pl-4 font-mono whitespace-nowrap">{formatCurrency(active.valueUsd,"USD")} ({formatSharePercent(active.share)})</div>
+          <div className="mt-1 pl-4 font-mono whitespace-nowrap">{formatCurrency(active.valueUsd,currency)} ({formatSharePercent(active.share)})</div>
         </div>:null}
       </div>
       <div className="min-w-0 overflow-x-auto rounded-lg [scrollbar-width:thin]">
@@ -100,9 +102,9 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
           <thead className="text-[11px] font-normal text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="py-3 pr-4 font-normal">{selected.column}</th><th scope="col" className="px-3 py-3 text-right font-normal whitespace-nowrap">Holding Value</th><th scope="col" className="px-3 py-3 text-right font-normal">Allocation</th>{view!=="sectors"?<th scope="col" className="py-3 pl-3 text-right font-normal whitespace-nowrap">Unrealized Gain</th>:null}</tr></thead>
           <tbody>{rows.map(row=><tr key={row.key} onMouseEnter={()=>activate(row)} onMouseLeave={()=>setHover(null)} className={cn("border-b border-border/60 last:border-0",hover===row.key&&"bg-white/[0.035]")}>
             <th scope="row" className="py-3 pr-4 font-medium"><button type="button" onFocus={()=>activate(row)} onBlur={()=>setHover(null)} onClick={()=>activate(row)} className="flex items-center gap-2 whitespace-nowrap rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="size-2 shrink-0 rounded-full" style={{backgroundColor:row.color}}/><span className={cn(view==="assets"&&"max-w-[240px] whitespace-normal rounded-md bg-white/[0.07] px-2 py-1 text-left")}>{row.label}</span></button></th>
-            <td data-label="Holding Value" className="px-3 py-3 text-right font-mono whitespace-nowrap">{formatCurrency(row.valueUsd,"USD")}</td>
+            <td data-label="Holding Value" className="px-3 py-3 text-right font-mono whitespace-nowrap">{formatCurrency(row.valueUsd,currency)}</td>
             <td data-label="Allocation" className="px-3 py-3 text-right font-mono whitespace-nowrap text-muted-foreground">{formatSharePercent(row.share)}</td>
-            {view!=="sectors"?<td data-label="Unrealized Gain" className={cn("py-3 pl-3 text-right font-mono whitespace-nowrap",row.unrealizedGainUsd===null||row.unrealizedGainUsd===0?"text-muted-foreground":row.unrealizedGainUsd>0?"text-primary":"text-destructive")}>{row.unrealizedGainUsd===null?"—":`${row.unrealizedGainUsd>0?"+":""}${formatCurrency(row.unrealizedGainUsd,"USD")}`}</td>:null}
+            {view!=="sectors"?<td data-label="Unrealized Gain" className={cn("py-3 pl-3 text-right font-mono whitespace-nowrap",row.unrealizedGainUsd===null||row.unrealizedGainUsd===0?"text-muted-foreground":row.unrealizedGainUsd>0?"text-primary":"text-destructive")}>{row.unrealizedGainUsd===null?"—":`${row.unrealizedGainUsd>0?"+":""}${formatCurrency(row.unrealizedGainUsd,currency)}`}</td>:null}
           </tr>)}</tbody>
         </table>
       </div>

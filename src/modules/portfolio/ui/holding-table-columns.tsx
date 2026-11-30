@@ -40,7 +40,7 @@ export function holdingMetricDescription(column: HoldingColumn, position: MonthP
  if(position.fixedIncomeBasis&&!position.quoteSymbol&&column.id.startsWith("perf-"))return value===null
   ? "Contract terms or official rates do not cover this full period, or it starts before the investment."
   : "Gross contracted accrual in BRL, before taxes and fees. Purchases and withdrawals are excluded; All Time starts at the investment date.";
- if(column.id.startsWith("perf-")&&value!==null)return `Price change in ${position.valueCurrency}, without conversion to portfolio USD. All Time follows available instrument price history.`;
+ if(column.id.startsWith("perf-")&&value!==null)return `Price change in ${position.valueCurrency}, without conversion to the portfolio currency. All Time follows available instrument price history.`;
  if (value === null && position.fixedIncomeBasis && !position.quoteSymbol && (column.id.startsWith("perf-") || column.id.startsWith("vol-") || column.id.startsWith("beta-") || ["last", "change", "changePercent", "volume", "averageVolume", "marketCap", "exchange"].includes(column.id))) {
   return "This instrument accrues at its contracted rate and has no market price series.";
  }
@@ -86,22 +86,22 @@ export function holdingDisplayValue(column: HoldingColumn, position: MonthPositi
 
 const POSITION_MONEY_FIELDS:Record<string,keyof PositionMoneyMetrics>={totalBrl:'value',last:'last',invested:'invested',average:'average',unrealized:'unrealized',unrealizedPercent:'unrealizedPercent',totalGain:'totalGain',totalPercent:'totalPercent',daily:'daily',dailyPercent:'dailyPercent',annualized:'annualized'};
 /** Position-only projection: other views retain native market data and their existing semantics. */
-export function positionColumns(currency:PositionCurrency):HoldingColumn[]{
+export function positionColumns(currency:PositionCurrency,reportingCurrency:"USD"|"EUR"|"BRL"="USD"):HoldingColumn[]{
  return POSITION_COLUMNS.map(column=>{
   const field=POSITION_MONEY_FIELDS[column.id];
   const label=column.label.replace(' (USD)','');
   return {...column,label,description:column.id==='totalPercent'
-   ? `Total gain divided by all investment costs, including closed purchases, in ${currency==='USD'?'USD':'the asset currency'}.`
+   ? `Total gain divided by all investment costs, including closed purchases, in ${currency==='USD'?reportingCurrency:'the asset currency'}.`
    : column.description,get:field?(_p,m)=>{
     const value=m?.positionMoney?.[currency]?.[field];
     return typeof value==='number'?value:null;
    }:column.get};
  });
 }
-export function positionColumnCurrency(mode:PositionCurrency,p:MonthPosition){return mode==='USD'?'USD':p.valueCurrency;}
+export function positionColumnCurrency(mode:PositionCurrency,p:MonthPosition,reportingCurrency:"USD"|"EUR"|"BRL"="USD"){return mode==='USD'?reportingCurrency:p.valueCurrency;}
 export function positionCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined,mode:PositionCurrency){
  const value=holdingDisplayValue(column,p,m);
  if(value===null)return '—';
- if(column.format==='money'&&typeof value==='number')return formatCurrency(value,positionColumnCurrency(mode,p),['unrealized','daily','totalGain'].includes(column.id));
+ if(column.format==='money'&&typeof value==='number')return formatCurrency(value,positionColumnCurrency(mode,p,m?.positionMoney?.USD.currency),['unrealized','daily','totalGain'].includes(column.id));
  return holdingCellText(column,p,m);
 }

@@ -1,3 +1,5 @@
+import {getReportingCurrency} from "@/modules/portfolio/application/reporting-preference";
+import {ReportingCurrencyProvider} from "@/modules/portfolio/ui/reporting-currency-context";
 
 /** Investment navigation, reporting-month selection and the most recent successful quote update. */
 import { ChartDonutIcon } from "@phosphor-icons/react/dist/ssr";
@@ -32,8 +34,9 @@ type AppShellProps = {
 
 export async function AppShell({ active, months, selectedMonth, context, performance, children }: AppShellProps) {
   const user = await getSessionUser();
+  const reportingCurrency=await getReportingCurrency();
   return (
-    <AppFrame
+    <ReportingCurrencyProvider currency={reportingCurrency}><AppFrame
       area="investments"
       header={(menu) => (
         <header className="sticky top-0 z-30 border-b border-border/70 bg-background/88 backdrop-blur-xl">
@@ -88,7 +91,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
       )}
     >
       {children}
-    </AppFrame>
+    </AppFrame></ReportingCurrencyProvider>
   );
 }
 
@@ -105,10 +108,10 @@ async function ReturnTimeline({ months, selectedMonth, scoped, performance }: {
   if (performance === undefined) {
     const allMonths = await getPortfolioMonths();
     const [overview, ledger] = await Promise.all([
-      getOverviewData(allMonths.at(-1)?.referenceDate),
+      getOverviewData(allMonths.at(-1)?.referenceDate, await getReportingCurrency()),
       getPortfolioLedger(allMonths),
     ]);
-    performance = await getOverviewPerformance(overview, ledger);
+    performance = await getOverviewPerformance(overview, ledger, await getReportingCurrency());
   }
   const last = performance.at(-1);
   const returns = last ? monthlyProfitability(performance, [], last.day) : [];

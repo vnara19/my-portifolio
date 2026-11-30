@@ -1,3 +1,4 @@
+import type { ReportingCurrency } from "../domain/reporting-preference";
 import { sectorExposure } from "../domain/sector-exposure";
 import { cache } from "react";
 import { bondChartLabels } from "../presentation/bond-chart-labels";
@@ -6,7 +7,6 @@ import { englishLabel } from "@/lib/english-labels";
 import { maturityChartLabel } from "../presentation/position-display";
 import { historicalClosingValues } from "./historical-closing-values";
 import { getMonthPositions } from "./get-month-positions";
-import { expressUsdGainsInEur } from "../domain/overview-reporting";
 import { exposureCurrency } from "../presentation/position-display";
 import { getPortfolioGains } from "@/modules/portfolio/application/get-portfolio-gains";
 import type { PortfolioGains } from "@/modules/portfolio/domain/portfolio-gains";
@@ -29,6 +29,9 @@ export type OverviewHistoryPoint = {
   totalBrl: number;
   totalUsd?: number | null;
   totalEur?: number | null;
+  totalReference?: number | null;
+  byClassReference?: Record<string,number>;
+  byCurrencyReference?: Record<string,number>;
   byClassUsd?: Record<string, number>;
   byCurrencyUsd?: Record<string, number>;
   byClass: Record<string, number>;
@@ -44,10 +47,9 @@ export type OverviewData = {
   btcRate: number | null;
   eurRate: number | null;
   gains: PortfolioGains;
-  gainsEur?: PortfolioGains;
   realizedHistory: {day:string;value:number}[];
   holdingResults: {assetId:string;name:string;ticker:string|null;assetType:string|null;quoteSymbol:string|null;maturityDate?:string|null;sold:boolean;principal:number;totalUsd:number|null}[];
-  accountingCurrency: "USD";
+  accountingCurrency: ReportingCurrency;
   reporting: { total: ReportingAmounts; monthly: ReportingChange; annual: ReportingChange; allTime: ReportingChange };
   changeBrl: number | null;
   changePercent: number | null;
@@ -73,7 +75,7 @@ export type OverviewData = {
   currencyLabels: string[];
 };
 
-export const getOverviewData = cache(async function getOverviewData(referenceDate?: Date): Promise<OverviewData | null> {
+export const getOverviewData = cache(async function getOverviewData(referenceDate?: Date, currency:ReportingCurrency="USD"): Promise<OverviewData | null> {
   const prisma = await getUserDb();
 
   if (!prisma) {
@@ -217,6 +219,10 @@ export const getOverviewData = cache(async function getOverviewData(referenceDat
       point.totalEur = euroRate && euroRate > 0 ? point.totalBrl / euroRate : null;
       point.byClassUsd = rate && rate > 0 ? Object.fromEntries(Object.entries(point.byClass).map(([key,value])=>[key,value/rate])) : {};
       point.byCurrencyUsd = rate && rate > 0 ? Object.fromEntries(Object.entries(point.byCurrency).map(([key,value])=>[key,value/rate])) : {};
+      const referenceRate = currency === "BRL" ? 1 : currency === "EUR" ? euroRate : rate;
+      point.totalReference = referenceRate && referenceRate > 0 ? point.totalBrl/referenceRate : null;
+      point.byClassReference = referenceRate && referenceRate > 0 ? Object.fromEntries(Object.entries(point.byClass).map(([key,value])=>[key,value/referenceRate])) : {};
+      point.byCurrencyReference = referenceRate && referenceRate > 0 ? Object.fromEntries(Object.entries(point.byCurrency).map(([key,value])=>[key,value/referenceRate])) : {};
     }
     // Use precisely the same product resolver as the Positions table.
     const positionsView = await getMonthPositions(selected.referenceDate);
@@ -226,27 +232,27 @@ export const getOverviewData = cache(async function getOverviewData(referenceDat
       const label = position.productType || "Unclassified";
       typeTotals.set(label, (typeTotals.get(label) ?? 0) + position.totalBrl);
     }
+    const referenceRate = currency === "BRL" ? 1 : currency === "EUR" ? eurRate : usdRate;
     const byType = [...typeTotals].map(([label,valueBrl])=>({label,valueBrl,
-      valueUsd: usdRate && usdRate > 0 ? valueBrl/usdRate : null,
+      valueUsd: referenceRate && referenceRate > 0 ? valueBrl/referenceRate : null,
       share: selectedHistory.totalBrl > 0 ? valueBrl/selectedHistory.totalBrl*100 : 0,
     })).sort((a,b)=>b.valueBrl-a.valueBrl);
 
-    const dollarGains = await getPortfolioGains(selected.referenceDate, usdRate, "USD");
+    const dollarGains = await getPortfolioGains(selected.referenceDate, referenceRate, currency);
     const {byAsset:assetGains,realizedHistory,unrealizedUsd,unrealizedPercent,realizedUsd,realizedPercent,totalUsd,issue}=dollarGains;
     const referenceGains = {unrealizedUsd,unrealizedPercent,realizedUsd,realizedPercent,totalUsd,issue};
     const gainByAsset = new Map(assetGains.map(row=>[row.assetId,row.unrealizedUsd]));
     const bondLabels=bondChartLabels(positionsView?.positions??[]);
     const uniqueHoldings = new Map<string,DistributionHolding>();
     for (const position of positionsView?.positions ?? []) {
-      if(position.liquidated || position.totalBrl<=0 || !usdRate)continue;
+      if(position.liquidated || position.totalBrl<=0 || !referenceRate)continue;
       const dominant=[...position.allocations].sort((a,b)=>b.weight-a.weight)[0];
       const gainUsd=gainByAsset.get(position.assetId);
       const previous=uniqueHoldings.get(position.assetId);
-      uniqueHoldings.set(position.assetId,{assetId:position.assetId,label:bondLabels.get(position.assetId)||maturityChartLabel(position.assetName,position.ticker,position.maturityDate),maturityDate:position.maturityDate,assetClass:englishLabel(dominant?.assetClass??"Unclassified"),productType:position.productType||"Unclassified",sectorSymbol:["ETF"].includes(position.productType??"")&&!(["CSH2.PA","CSH2"].includes((position.quoteSymbol??position.ticker??"").toUpperCase()))?(position.quoteSymbol??position.ticker??undefined):undefined,sectorExposure:sectorExposure(position,selectedHistory.day??selected.referenceDate.toISOString().slice(0,10)),currency:position.valueCurrency,valueUsd:(previous?.valueUsd??0)+position.totalBrl/usdRate,unrealizedGainUsd:gainUsd??null});
+      uniqueHoldings.set(position.assetId,{assetId:position.assetId,label:bondLabels.get(position.assetId)||maturityChartLabel(position.assetName,position.ticker,position.maturityDate),maturityDate:position.maturityDate,assetClass:englishLabel(dominant?.assetClass??"Unclassified"),productType:position.productType||"Unclassified",sectorSymbol:["ETF"].includes(position.productType??"")&&!(["CSH2.PA","CSH2"].includes((position.quoteSymbol??position.ticker??"").toUpperCase()))?(position.quoteSymbol??position.ticker??undefined):undefined,sectorExposure:sectorExposure(position,selectedHistory.day??selected.referenceDate.toISOString().slice(0,10)),currency:position.valueCurrency,valueUsd:(previous?.valueUsd??0)+position.totalBrl/referenceRate,unrealizedGainUsd:gainUsd??null});
     }
     const distribution=buildPortfolioDistribution([...uniqueHoldings.values()]);
     const gains = referenceGains;
-    const gainsEur = expressUsdGainsInEur(referenceGains, eurRate, usdRate);
 
     return {
       referenceDate: selected.referenceDate,
@@ -258,8 +264,7 @@ export const getOverviewData = cache(async function getOverviewData(referenceDat
       eurRate,
       reporting,
       gains,
-      gainsEur,
-      accountingCurrency: "USD",
+      accountingCurrency: currency,
       realizedHistory,
       holdingResults: assetGains.map(row=>({...row,maturityDate:positionsView?.positions.find(p=>p.assetId===row.assetId)?.maturityDate??null})),
       changeBrl,

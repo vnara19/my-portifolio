@@ -1,3 +1,4 @@
+import { getReportingCurrency } from "@/modules/portfolio/application/reporting-preference";
 import type { Metadata } from "next";
 import { OverviewAnalytics } from "@/modules/portfolio/ui/overview-analytics";
 import { EmptyPortfolio } from "@/modules/portfolio/ui/empty-portfolio";
@@ -22,13 +23,14 @@ export default async function AnalysisPage({
   searchParams: Promise<{ mes?: string }>;
 }) {
   const { mes } = await searchParams;
+  const currency = await getReportingCurrency();
   const { months, selected } = await getMonthContext(mes);
-  const [overview, ledger, benchmark] = await Promise.all([getOverviewData(selected?.referenceDate), getPortfolioLedger(months), getSp500Benchmark()]);
+  const [overview, ledger, benchmark] = await Promise.all([getOverviewData(selected?.referenceDate, currency), getPortfolioLedger(months), getSp500Benchmark()]);
   const [performance, riskFreeRate] = await Promise.all([
-    getOverviewPerformance(overview, ledger),
+    getOverviewPerformance(overview, ledger, currency),
     getRiskFreeRate(),
   ]);
-  const reportingBenchmark = await getOverviewBenchmark(benchmark, returnBaselineDay(performance), performance.at(-1)?.day, "USD");
+  const reportingBenchmark = await getOverviewBenchmark(benchmark, returnBaselineDay(performance), performance.at(-1)?.day, currency);
 
   const asOf = overview?.history.find(p=>p.month===(selected?.month??""))?.day??performance.at(-1)?.day??overview?.referenceDate.toISOString().slice(0,10)??"";
   const observations = performance.filter(p=>p.day<=asOf);

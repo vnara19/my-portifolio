@@ -13,3 +13,15 @@ export function benchmarkInEur(points: { day: string; value: number }[], usd: Fx
   }
   return converted;
 }
+
+/** Reference observations must be comparable; stale, future or mixed-source crosses stay unavailable. */
+export function benchmarkInReference(points: {day:string;value:number}[], currency:'USD'|'EUR'|'BRL', usd:(FxPoint & {provider:string})[], eur:(FxPoint & {provider:string})[]) {
+  if(currency==='USD')return points.map(point=>({...point}));
+  if(currency==='BRL')return benchmarkInEur(points,usd,points.map(point=>({day:point.day,rate:1})));
+  const euros=new Map(eur.map(point=>[`${point.day}:${point.provider}`,point]));
+  const matched=usd.flatMap(point=>{
+    const euro=euros.get(`${point.day}:${point.provider}`);
+    return euro?[{usd:point,eur:euro}]:[];
+  });
+  return benchmarkInEur(points,matched.map(point=>point.usd),matched.map(point=>point.eur));
+}

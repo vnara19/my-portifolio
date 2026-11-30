@@ -18,6 +18,7 @@ model User {
   name             String
   email            String             @unique
   riskFreeRate     Decimal            @default(2) @map("risk_free_rate") @db.Decimal(5, 2)
+  reportingCurrency String            @default("USD") @map("reporting_currency")
   positionColumns  Json?              @map("position_columns")
   emailVerified    Boolean            @default(false) @map("email_verified")
   image            String?

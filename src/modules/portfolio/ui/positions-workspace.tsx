@@ -1,4 +1,5 @@
 "use client";
+import { useReportingCurrency } from "./reporting-currency-context";
 import {savePositionColumnsAction} from "@/app/actions/position-columns";
 import { VIEW_COLUMNS, POSITION_COLUMNS, DEFAULT_POSITION_COLUMNS, positionColumns, positionCellText, holdingCellText, holdingDisplayValue, holdingMetricDescription, type HoldingColumn, type HoldingView } from "./holding-table-columns";
 import type { PositionCurrency } from "../domain/holding-currency-metrics";
@@ -113,8 +114,9 @@ export function PositionsWorkspace({
     };
   }, []);
   const [view,setView]=useState<HoldingView>("position");
+  const reportingCurrency=useReportingCurrency();
   const [positionCurrency,setPositionCurrency]=useState<PositionCurrency>("USD");
-  const currencyColumns=positionColumns(positionCurrency);
+  const currencyColumns=positionColumns(positionCurrency,reportingCurrency);
   const [displaySold,setDisplaySold]=useState(false);
   const [visibleColumns,setVisibleColumns]=useState<string[]>(initialColumns);
   const [columnsSaveError,setColumnsSaveError]=useState<string|null>(null);
@@ -295,7 +297,7 @@ export function PositionsWorkspace({
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
           <p className="font-mono text-xs text-muted-foreground">
-            {portfolioEquivalent(month.totalBrl, "USD", month.usdRate, month.eurRate ?? null)}
+            {portfolioEquivalent(month.totalBrl, reportingCurrency, month.usdRate, month.eurRate ?? null)}
           </p>
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
 
@@ -394,7 +396,7 @@ export function PositionsWorkspace({
       <section className="holdings-panel premium-panel mt-5 rounded-[24px]" aria-label="Positions for the reporting month">
         <div className="holdings-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
           <div role="tablist" aria-label="Holdings view" className="flex flex-wrap gap-1">{(['position','price','performance','risk'] as const).map(item=><button key={item} type="button" role="tab" aria-selected={view===item} onClick={()=>setView(item)} className={cn("rounded-lg px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary",view===item?"bg-primary/15 text-primary":"text-muted-foreground hover:text-foreground")}>{item[0].toUpperCase()+item.slice(1)}</button>)}</div>
-          {view==='position'?<div role="group" aria-label="Position currency" className="flex items-center rounded-lg border border-border p-1">{([{value:'USD',label:'USD'},{value:'native',label:'Asset Currency'}] as const).map(item=><button key={item.value} type="button" aria-pressed={positionCurrency===item.value} onClick={()=>setPositionCurrency(item.value)} className={cn("min-h-8 rounded-md px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary",positionCurrency===item.value?"bg-primary/15 text-primary":"text-muted-foreground")}>{item.label}</button>)}</div>:null}
+          {view==='position'?<div role="group" aria-label="Position currency" className="flex items-center rounded-lg border border-border p-1">{([{value:'USD',label:reportingCurrency},{value:'native',label:'Asset Currency'}] as const).map(item=><button key={item.value} type="button" aria-pressed={positionCurrency===item.value} onClick={()=>setPositionCurrency(item.value)} className={cn("min-h-8 rounded-md px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary",positionCurrency===item.value?"bg-primary/15 text-primary":"text-muted-foreground")}>{item.label}</button>)}</div>:null}
           <div className="holdings-secondary-controls flex items-center gap-4"><label className="flex items-center gap-2 text-xs text-muted-foreground">Display Sold<button type="button" role="switch" aria-label="Display Sold" aria-checked={displaySold} onClick={()=>setDisplaySold(old=>!old)} className={cn("relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",displaySold?"bg-primary":"bg-muted")}><span className={cn("inline-block size-3.5 rounded-full transition-transform",displaySold?"translate-x-[18px] bg-primary-foreground":"translate-x-0.5 bg-muted-foreground")}/></button></label>{view==='position'?<details ref={columnsMenuRef} className="relative"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"><TableIcon aria-hidden size={13}/>Columns</summary><fieldset className="absolute right-0 top-full z-30 mt-2 max-h-96 w-64 space-y-2 overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xl"><legend className="sr-only">Customize Position Columns</legend>{currencyColumns.map(column=><label key={column.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={visibleColumns.includes(column.id)} onChange={e=>changeColumns(e.target.checked?[...visibleColumns,column.id]:visibleColumns.filter(id=>id!==column.id))} className="accent-primary"/>{column.label}</label>)}</fieldset></details>:null}</div>
         </div>
         {view==='position'&&columnsSaving?<p role="status" className="px-4 py-1 text-[10px] text-muted-foreground">Saving columns…</p>:null}
@@ -547,7 +549,7 @@ function PositionRow({
           </p>
           {position.maturityDate ? <p className={cn("mt-1.5 font-mono text-[10px] text-muted-foreground", position.assetType !== "international-bond" && !["CDB", "LCI", "LCA"].includes(typeOf(position) ?? "") && "xl:hidden")}>{formatDay(parseDay(position.maturityDate))}</p> : null}
         </Cell>
-        {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={column.label} title={currency && ["daily","dailyPercent"].includes(column.id)?`Change in ${currency==="USD"?"USD, including FX":"asset currency"} between the latest two available valuations. ${analytics?.positionMoney?.[currency].dailyDate??""}`:holdingMetricDescription(column,position,value,analytics)} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{currency?positionCellText(column,position,analytics,currency):holdingCellText(column,position,analytics)}</td>;})}
+        {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={column.label} title={currency && ["daily","dailyPercent"].includes(column.id)?`Change in ${currency==="USD"?`${analytics?.positionMoney?.USD.currency??"USD"}, including FX`:"asset currency"} between the latest two available valuations. ${analytics?.positionMoney?.[currency].dailyDate??""}`:holdingMetricDescription(column,position,value,analytics)} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{currency?positionCellText(column,position,analytics,currency):holdingCellText(column,position,analytics)}</td>;})}
       </tr>
     </>
   );

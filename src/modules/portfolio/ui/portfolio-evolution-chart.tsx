@@ -1,4 +1,5 @@
 "use client";
+import { useReportingCurrency } from "./reporting-currency-context";
 
 import { useQueryState } from "nuqs";
 import { useState, useTransition } from "react";
@@ -29,6 +30,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
   eurUsd?:number|null;history:OverviewHistoryPoint[];selectedMonth:string;classLabels:string[];currencyLabels:string[];
   observations?:TwrObservation[];returnObservations?:TwrObservation[];benchmark?:Sp500Benchmark;
 }) {
+  const currency = useReportingCurrency();
   const [, startTransition] = useTransition();
   const [, setMonth] = useQueryState("mes", { shallow: false, startTransition });
   const [mode,setMode]=useState<Mode>("value");
@@ -49,9 +51,9 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
   const monthlyData=visible.map(p=>{
     const day=p.day??`${p.month}-01`;
     const index=indexAt(day);
-    return {month:p.month,day,label:formatMonthCompact(p.date),total:p.totalUsd??null,
+    return {month:p.month,day,label:formatMonthCompact(p.date),total:p.totalReference !== undefined ? p.totalReference : p.totalUsd??null,
       portfolio:performance.get(day)??null,spx:initialIndex!==null&&index!==null?(index/initialIndex-1)*100:null,
-      ...p.byClassUsd,...p.byCurrencyUsd};
+      ...(p.byClassReference??p.byClassUsd),...(p.byCurrencyReference??p.byCurrencyUsd)};
   });
   const dailyData=lineRows.map(p=>{
     const index=indexAt(p.day);
@@ -68,7 +70,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
   const maximum=Math.max(0,...performanceValues),minimum=Math.min(0,...performanceValues);
   const zeroOffset=maximum===minimum?1:maximum/(maximum-minimum);
   const unavailable=isPerformance&&data.some(p=>p.portfolio===null);
-  const format=(value:number)=>isPerformance?`${value.toLocaleString("en-GB",{maximumFractionDigits:2})}%`:formatCurrency(value,"USD");
+  const format=(value:number)=>isPerformance?`${value.toLocaleString("en-GB",{maximumFractionDigits:2})}%`:formatCurrency(value,currency);
   return <div data-testid="portfolio-change-chart">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div role="group" aria-label="Portfolio chart view" className="portfolio-chart-modes flex max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card/60 p-1">
@@ -77,7 +79,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
 
     </div>
     {isPerformance?<div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-      <span title="Portfolio TWR is measured in USD and includes exchange-rate changes. Monetary values are displayed in USD."><span className="mr-2 inline-block size-2 rounded-full" style={{backgroundColor:TEAL}}/>Portfolio · TWR</span>
+      <span title="Portfolio TWR is measured in the selected portfolio currency and includes exchange-rate changes. Monetary values use that currency."><span className="mr-2 inline-block size-2 rounded-full" style={{backgroundColor:TEAL}}/>Portfolio · TWR</span>
       <span title={benchmark.source}><span className="mr-2 inline-block size-2 rounded-full bg-neutral-400"/>S&amp;P 500 · Total Return</span>
     </div>:null}
     <div className="h-[310px] w-full sm:h-[360px]" {...touch.containerProps}>
@@ -91,7 +93,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
           <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4"/>
           {isPerformance?<ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.85} strokeWidth={1.5}/>:null}
           <XAxis dataKey="day" tickFormatter={day=>new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"2-digit",timeZone:"UTC"}).format(new Date(day))} axisLine={false} tickLine={false} minTickGap={28} tick={{fill:"var(--muted-foreground)",fontSize:10}}/>
-          <YAxis tickCount={10} minTickGap={16} orientation="right" width={70} axisLine={false} tickLine={false} tick={{fill:"var(--muted-foreground)",fontSize:10}} tickFormatter={v=>isPerformance?`${v}%`:new Intl.NumberFormat("en-GB",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:0}).format(v)}/>
+          <YAxis tickCount={10} minTickGap={16} orientation="right" width={70} axisLine={false} tickLine={false} tick={{fill:"var(--muted-foreground)",fontSize:10}} tickFormatter={v=>isPerformance?`${v}%`:new Intl.NumberFormat("en-GB",{style:"currency",currency,notation:"compact",maximumFractionDigits:0}).format(v)}/>
           <Tooltip cursor={{stroke:"var(--muted-foreground)",strokeDasharray:"3 3"}} content={({active,payload})=>{
             if(!active||!payload?.length)return null;
             const point=payload[0]?.payload as typeof data[number];
@@ -107,7 +109,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
         const through=new Date(end).toISOString().slice(0,10);
         const change=chartPeriodChange(returnObservations,through,p.key,eurUsd);
         const result=isPerformance?change.percent:change.usd;
-        return <button key={p.key} type="button" aria-pressed={period===p.key} onClick={()=>setPeriod(p.key)} className={cn("rounded-xl px-2 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",period===p.key?"bg-white/10 text-foreground":"text-muted-foreground hover:bg-white/5 hover:text-foreground")}><span>{p.label}</span>{isLine?<span className={cn("mt-1 block font-mono",result===null?"text-muted-foreground":result<0?"text-destructive":"text-primary")}>{result===null?"—":isPerformance?`${result>0?"+":""}${result.toFixed(2)}%`:<><span className="hidden sm:inline">{formatCurrency(result,"USD",true)}</span><span className="sm:hidden" title={formatCurrency(result,"USD",true)}>{new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",signDisplay:"exceptZero",minimumFractionDigits:2,maximumFractionDigits:2}).format(result)}</span></>}</span>:null}</button>;
+        return <button key={p.key} type="button" aria-pressed={period===p.key} onClick={()=>setPeriod(p.key)} className={cn("rounded-xl px-2 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",period===p.key?"bg-white/10 text-foreground":"text-muted-foreground hover:bg-white/5 hover:text-foreground")}><span>{p.label}</span>{isLine?<span className={cn("mt-1 block font-mono",result===null?"text-muted-foreground":result<0?"text-destructive":"text-primary")}>{result===null?"—":isPerformance?`${result>0?"+":""}${result.toFixed(2)}%`:<><span className="hidden sm:inline">{formatCurrency(result,currency,true)}</span><span className="sm:hidden" title={formatCurrency(result,currency,true)}>{new Intl.NumberFormat("en-US",{style:"currency",currency,signDisplay:"exceptZero",minimumFractionDigits:2,maximumFractionDigits:2}).format(result)}</span></>}</span>:null}</button>;
       })}
     </div>
     {unavailable?<p role="status" className="mt-2 text-xs text-muted-foreground">Portfolio TWR requires complete valuations on transaction dates. Missing periods are not estimated.</p>:null}

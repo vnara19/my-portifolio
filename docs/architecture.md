@@ -885,3 +885,52 @@ preference. Null uses the seven default columns; an empty array is a deliberate
 choice. Only validated column IDs can be saved. The mutation derives the user ID
 from the server session and accepts no target account ID. Saves are serialized to
 avoid rapid clicks being persisted out of order; failures expose a retry control.
+
+### Account reporting currency (USD, EUR, BRL)
+
+The account's `reporting_currency` preference defaults to USD and accepts only USD,
+EUR and BRL, enforced by validation and a database constraint. Settings saves only
+against the authenticated session's user ID and invalidates the root layout so
+previously visited pages cannot retain an earlier reporting currency. Preference
+reads are request-local, never shared between accounts. No investment records,
+quantities, stored BRL ledger amounts or execution notes change when saving it.
+
+The selected reference replaces the earlier USD-only portfolio presentation in
+Overview, Analysis, return timelines and Position. Valuations use the selected
+month/current reference; acquisition basis, fees, sale proceeds and distributions
+use dated execution/reference FX. TWR, XIRR, daily gain and portfolio risk are
+recomputed from converted observations and flows; percentages are not converted
+at today's rate. S&P benchmark observations use the same reporting currency before
+returns or risk are computed. Cross-rate legs require a common date/provider;
+missing, future and more-than-seven-day-old daily FX remain unavailable. A BRL
+reference uses a unit divisor, without requiring an unrelated foreign FX leg.
+
+Position retains Asset Currency alongside the selected account reference label.
+Its monetary columns and their percentages share one reference. Price,
+Performance and instrument Risk retain native listing semantics. Public market
+quotes and native asset detail histories keep their explicit instrument currencies.
+Asset detail identifies its native currency separately from Gain Breakdown, whose
+price effect, FX effect and costs use the selected account reporting currency.
+For a native/reference identity, the economic FX effect is zero; rounded components
+reconcile to the same open gain at cent precision. Legacy `*Usd` gain fields and the
+internal Position `USD` projection key carry the explicit caller-selected reference;
+raw Overview history retains genuine totalUsd/totalEur/totalBrl fields and adds a
+separate selected-reference chart projection to avoid double conversion.
+
+Risk-Free Rate remains the user's configured annual reference; selecting another
+currency does not silently replace it with a central-bank rate. Backup version 5
+portfolio tables are unchanged; account preferences remain outside that contract.
+
+`audit-reporting-currency.ts` is opt-in, read-only and requires AUDIT_USER_EMAIL. It
+reconciles each reference's valuation/distribution, per-holding cost percentages,
+native identity and available open gain composition. Financial output is written
+only when a private AUDIT_OUTPUT path is explicitly supplied. Settings migration
+and account isolation fixtures run only in a disposable `currency_*` schema.
+
+Validation for this change: 344 unit tests, type/lint checks and an optimized
+build; read-only reconciliation of 20 real Preview holdings and 937 portfolio
+observations per currency; disposable-schema migration defaults/constraint tests;
+browser verification of saved EUR after reload/navigation, BRL Overview and gain
+composition, a 440px phone viewport, and a second account retaining USD. Gain
+composition's block details use a block container in the shared metric card to
+avoid invalid nested paragraph markup and hydration errors.

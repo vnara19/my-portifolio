@@ -22,3 +22,17 @@ test("unknown daily data never turns into a zero or a partial asset gain",()=>{
  assert.deepEqual(dailyMovers([position("a","ETF",100,100),position("b","ETF",100,100)],{a:metric(1,1),b:metric(null,null)},{}),[]);
  assert.deepEqual(dailyMovers([{...position("a","ETF",100,100),liquidated:true}],{a:metric(1,1)},{}),[]);
 });
+
+test('reporting daily movers retain FX-inclusive daily return instead of reconverting native P&L',()=>{
+ const p=position('a','ETF',110,121);
+ const m={...metric(10,10),positionMoney:{USD:{currency:'EUR',value:110,daily:1,dailyPercent:1}}} as HoldingAnalytics;
+ const [row]=dailyMovers([p],{a:m},{},true);
+ assert.equal(row.result,1);assert.equal(row.percentage,1);assert.equal(row.totalValue,110);
+});
+
+test('a flat account with withdrawals retains its pre-withdrawal daily denominator',()=>{
+ const a={positionMoney:{USD:{currency:'BRL',value:120,daily:20,dailyPercent:20,dailyBase:100}}} as HoldingAnalytics;
+ const b={positionMoney:{USD:{currency:'BRL',value:40,daily:0,dailyPercent:0,dailyBase:100}}} as HoldingAnalytics;
+ const [row]=dailyMovers([position('a','ETF',120,120),position('b','ETF',40,40)],{a,b},{},true);
+ assert.equal(row.result,20);assert.equal(row.percentage,10);assert.equal(row.totalValue,160);
+});

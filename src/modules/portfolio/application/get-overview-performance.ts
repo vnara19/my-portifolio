@@ -17,7 +17,7 @@ import { reportingFxSeries, tradeReportingFx } from "../domain/trade-reporting-f
 import { recordedBondAcquisition, recordedTradeAmounts } from "../domain/purchase-cost";
 
 /** Values at every external-flow boundary are mandatory; absent coverage is never interpolated. */
-export const getOverviewPerformance = cache(async function getOverviewPerformance(overview:OverviewData|null,ledger:PortfolioLedger|null,currency:"USD"|"EUR"="USD"):Promise<TwrObservation[]> {
+export const getOverviewPerformance = cache(async function getOverviewPerformance(overview:OverviewData|null,ledger:PortfolioLedger|null,currency:"USD"|"EUR"|"BRL"="USD"):Promise<TwrObservation[]> {
   const db=await getUserDb();
   if (!db || !overview || !ledger) return [];
   const history=historyThroughMonth(overview.history,overview.referenceDate);
@@ -41,7 +41,7 @@ export const getOverviewPerformance = cache(async function getOverviewPerformanc
   const operationRates = reportingFxSeries(quotes);
   const usd=quotes.filter(q=>q.symbol==="USD").map(q=>({day:q.quoteDate.toISOString().slice(0,10),rate:q.valueBrl.toNumber()}));
   const prices=new Map(symbols.map(symbol=>[symbol,quotes.filter(q=>q.symbol===symbol).map(q=>({day:q.quoteDate.toISOString().slice(0,10),rate:q.valueBrl.toNumber(),currency:q.baseCurrency}))]));
-  const snapshots=new Map(history.map(h=>[h.day??new Date(Date.UTC(h.date.getUTCFullYear(),h.date.getUTCMonth()+1,0)).toISOString().slice(0,10),(currency==="EUR"?h.totalEur:h.totalUsd)??null]));
+  const snapshots=new Map(history.map(h=>[h.day??new Date(Date.UTC(h.date.getUTCFullYear(),h.date.getUTCMonth()+1,0)).toISOString().slice(0,10),(currency==="BRL"?h.totalBrl:currency==="EUR"?h.totalEur:h.totalUsd)??null]));
   const end=[...snapshots.keys()].sort().at(-1)!;
   const bankAssets = assets.flatMap(asset => {
     const contract = readFixedIncomeContract(asset.fixedIncomeContract);

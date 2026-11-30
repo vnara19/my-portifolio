@@ -7,7 +7,7 @@ export type PositionMoneyMetrics = {
  currency: 'USD' | 'EUR' | 'BRL'; value: number | null; last: number | null;
  invested: number | null; average: number | null; unrealized: number | null;
  unrealizedPercent: number | null; totalGain: number | null; totalPercent: number | null;
- daily: number | null; dailyPercent: number | null; dailyDate?: string; annualized: number | null;
+ daily: number | null; dailyBase?: number | null; dailyPercent: number | null; dailyDate?: string; annualized: number | null;
 };
 export type HoldingFlow = { day: string; kind: string; quantity: number; amount: number | null };
 
@@ -44,7 +44,7 @@ export function holdingCurrencyMetrics(input: {
  return {currency,value,last,invested,average:invested!==null&&units!==null&&units>0?invested/units:null,
   unrealized,unrealizedPercent:gains?.unrealizedPercent??null,totalGain:gains?.totalUsd??null,
   totalPercent:gains?.totalUsd!=null&&funded!==null&&funded>0?gains.totalUsd/funded*100:null,
-  daily,dailyPercent:daily!==null&&dailyBase!==null&&dailyBase>0?daily/dailyBase*100:null,dailyDate:after?.day,
+  daily,dailyBase:complete?dailyBase:null,dailyPercent:daily!==null&&dailyBase!==null&&dailyBase>0?daily/dailyBase*100:null,dailyDate:after?.day,
   annualized:complete&&unrealized!==null&&value!==null&&annualFlows.length&&annualFlows.every(flow=>flow.amount!==null)
    ? xirr([...annualFlows.map(flow=>({day:flow.day,amount:['WITHDRAWAL','INCOME'].includes(flow.kind)?flow.amount!:-flow.amount!})),{day:asOf,amount:value}]) : null};
 }

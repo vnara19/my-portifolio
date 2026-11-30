@@ -1,5 +1,6 @@
 "use client";
 
+import { useReportingCurrency } from "./reporting-currency-context";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { KpiCard } from "@/components/product/kpi-card";
 import type { GainComposition } from "../domain/portfolio-gains";
@@ -10,6 +11,7 @@ const points = new Intl.NumberFormat("en-GB", {
 });
 
 export function GainCompositionCard({ composition }: { composition: Omit<GainComposition, "historicalReferences"> | null }) {
+  const currency = useReportingCurrency();
   if (!composition) return (
     <section className="premium-panel mt-6 rounded-2xl p-4 sm:p-5" aria-label="Gain Breakdown">
       <h2 className="text-base font-semibold">Gain Breakdown</h2>
@@ -35,9 +37,9 @@ export function GainCompositionCard({ composition }: { composition: Omit<GainCom
       <KpiCard
         label="Gain Breakdown"
         tone={totalUsd > 0 ? "up" : totalUsd < 0 ? "down" : "neutral"}
-        value={<span className="flex flex-wrap items-baseline gap-x-3">{formatCurrency(totalUsd, "USD", true)}{percent !== null && <span className="text-sm">{formatPercent(percent)}</span>}</span>}
+        value={<span className="flex flex-wrap items-baseline gap-x-3">{formatCurrency(totalUsd, currency, true)}{percent !== null && <span className="text-sm">{formatPercent(percent)}</span>}</span>}
         detail={<>
-          <p>Unrealized gain · Remaining cost {formatCurrency(costUsd, "USD")}</p>
+          <p>Unrealized gain · Remaining cost {formatCurrency(costUsd, currency)}</p>
           {percent === null && <p className="mt-1">Percentage unavailable without a positive cost basis.</p>}
           {scale > 0.005 && (
             <Tooltip.Provider delay={120}>
@@ -47,14 +49,14 @@ export function GainCompositionCard({ composition }: { composition: Omit<GainCom
                     <Tooltip.Root key={part.label}>
                       <Tooltip.Trigger
                         type="button"
-                        aria-label={`${part.label} ${formatCurrency(part.value, "USD", true)}`}
+                        aria-label={`${part.label} ${formatCurrency(part.value, currency, true)}`}
                         className={`min-w-1 cursor-default hover:brightness-125 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${part.color} ${index === 0 ? "rounded-l-full" : ""} ${index === ordered.length - 1 ? "rounded-r-full" : ""}`}
                         style={{ flexGrow: Math.abs(part.value), flexBasis: 0 }}
                       />
                       <Tooltip.Portal>
                         <Tooltip.Positioner sideOffset={8} className="z-50">
                           <Tooltip.Popup className="max-w-64 rounded-xl border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
-                            <p className="font-semibold">{part.label} <span className="font-mono">{formatCurrency(part.value, "USD", true)}</span></p>
+                            <p className="font-semibold">{part.label} <span className="font-mono">{formatCurrency(part.value, currency, true)}</span></p>
                             <p className="mt-1 text-muted-foreground">{part.explanation}</p>
                           </Tooltip.Popup>
                         </Tooltip.Positioner>
@@ -75,7 +77,7 @@ export function GainCompositionCard({ composition }: { composition: Omit<GainCom
               <div key={part.label} className="min-w-0">
                 <dt className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-2 rounded-full ${part.color}`} />{part.label}</dt>
                 <dd className="mt-1 space-y-1">
-                  <span className={`block font-mono text-base ${part.value >= 0.005 ? "text-primary" : part.value <= -0.005 ? "text-destructive" : "text-foreground"}`}>{formatCurrency(Math.abs(part.value) < 0.005 ? 0 : part.value, "USD", true)}</span>
+                  <span className={`block font-mono text-base ${part.value >= 0.005 ? "text-primary" : part.value <= -0.005 ? "text-destructive" : "text-foreground"}`}>{formatCurrency(Math.abs(part.value) < 0.005 ? 0 : part.value, currency, true)}</span>
                   {costUsd > 0 && <span className="block">{contribution(part.value)} of remaining cost</span>}
                 </dd>
               </div>

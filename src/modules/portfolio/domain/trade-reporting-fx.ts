@@ -28,10 +28,11 @@ export function executionFxNote(currency: "EUR" | "BRL", rate: string, tradeDay:
 /** BRL is a storage bridge, not a broker exchange. For a known native
  * amount, use both reference legs from one observation day and provider.
  */
-export function tradeReportingFx(day: string, note: string | null, target: "USD" | "EUR", series: ReportingFxSeries) {
+export function tradeReportingFx(day: string, note: string | null, target: "USD" | "EUR" | "BRL", series: ReportingFxSeries) {
   const marker = nativeMarker.exec(note ?? "");
   const native = marker?.[2] as MoneyCurrency | undefined;
   const stored = marker ? new Prisma.Decimal(marker[1]) : null;
+  if (target === "BRL") return { divisor: new Prisma.Decimal(1), nativeRate: native === "BRL" ? new Prisma.Decimal(1) : stored?.gt(0) ? stored : null, reference: null };
   if (target === "USD" && stored?.gt(0) && native !== "USD") {
     const execution = [...(note ?? "").matchAll(executionMarker)].reverse().find(match =>
       match[2] === native && match[3] === day && Number.isFinite(Date.parse(match[4])) && new Prisma.Decimal(match[1]).gt(0));
@@ -70,4 +71,17 @@ export function reportingFxSeries(rows: { symbol: string; quoteDate: Date; value
 }
 function point(row: Parameters<typeof reportingFxSeries>[0][number]) {
   return { day: row.quoteDate.toISOString().slice(0, 10), rate: row.valueBrl, provider: row.provider, fetchedAt: row.fetchedAt };
+}
+
+/** Dated native-to-reference factors; a domestic leg never requires an unrelated currency feed. */
+export function reportingUnitHistory(series: ReportingFxSeries, target: MoneyCurrency) {
+  if (target === "BRL") return (["USD", "EUR"] as const).flatMap(currency =>
+    series[currency].filter(point => point.rate.gt(0)).map(point => ({day:point.day,currency,usdPerUnit:point.rate.toNumber()})));
+  const other = target === "USD" ? "EUR" : "USD";
+  const comparable = new Map(series[other].map(point => [`${point.day}:${point.provider}`,point]));
+  return series[target].filter(point => point.rate.gt(0)).flatMap(reference => {
+    const native = comparable.get(`${reference.day}:${reference.provider}`);
+    return [{day:reference.day,currency:"BRL",usdPerUnit:new Prisma.Decimal(1).div(reference.rate).toNumber()},
+      ...(native?.rate.gt(0) ? [{day:reference.day,currency:other,usdPerUnit:native.rate.div(reference.rate).toNumber()}] : [])];
+  });
 }

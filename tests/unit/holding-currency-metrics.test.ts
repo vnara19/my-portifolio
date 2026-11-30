@@ -63,3 +63,15 @@ test('total gain percentage includes purchase costs of closed lots, while unreal
  const m=holdingCurrencyMetrics({currency:'USD',value:550,last:110,units:5,cost,funded,gains:g,observations:[],flows:[],asOf:'2026-01-02',complete:true});
  close(m.unrealized,50);close(m.unrealizedPercent,10);close(m.totalGain,150);close(m.totalPercent,15);
 });
+
+test('account reporting currency labels and values stay aligned in EUR and BRL',()=>{
+ const p={valueCurrency:'USD',nativeValue:100,unitPriceNative:100} as MonthPosition;
+ for(const currency of ['EUR','BRL'] as const){
+  const metrics={currency,value:currency==='EUR'?90:500,last:currency==='EUR'?90:500} as import('../../src/modules/portfolio/domain/holding-currency-metrics').PositionMoneyMetrics;
+  const m={positionMoney:{USD:metrics}} as unknown as HoldingAnalytics;
+  const columns=positionColumns('USD',currency),column=columns.find(c=>c.id==='totalBrl')!;
+  assert.equal(column.get(p,m),metrics.value);
+  assert.match(positionCellText(column,p,m,'USD'),new RegExp(currency));
+  assert.equal(VIEW_COLUMNS.price.find(c=>c.id==='last')?.get(p,m),100);
+ }
+});

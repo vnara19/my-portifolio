@@ -1,3 +1,4 @@
+import { getReportingCurrency } from "@/modules/portfolio/application/reporting-preference";
 import {getPositionColumns} from "@/modules/portfolio/application/get-position-columns";
 import { getHoldingsAnalytics } from "@/modules/portfolio/application/get-holdings-analytics";
 import { getPortfolioLedger } from "@/modules/portfolio/application/get-portfolio-ledger";
@@ -21,6 +22,7 @@ export default async function PositionsPage({
   searchParams: Promise<{ mes?: string }>;
 }) {
   const { mes } = await searchParams;
+  const currency = await getReportingCurrency();
   const context = getMonthContext(mes);
   const [{ months, selected }, month, catalog, savedColumns] = await Promise.all([
     context,
@@ -31,7 +33,7 @@ export default async function PositionsPage({
 
   const ledger = month ? await getPortfolioLedger(months) : null;
 
-  const holdings = month ? await getHoldingsAnalytics(month,ledger) : null;
+  const holdings = month ? await getHoldingsAnalytics(month,ledger,currency) : null;
 
   return (
     <AppShell active="positions" months={months} selectedMonth={selected?.month ?? null}>

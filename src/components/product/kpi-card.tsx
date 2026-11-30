@@ -92,7 +92,7 @@ export function KpiCard({
       <p data-testid={testId} data-value={valueText} {...valueData} className={slots.value({ class: valueClassName })}>
         {value}
       </p>
-      <p className={slots.detail()}>{detail}</p>
+      <div className={slots.detail()}>{detail}</div>
       {footer}
     </article>
   );
