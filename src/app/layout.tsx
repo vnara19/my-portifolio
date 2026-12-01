@@ -1,5 +1,6 @@
 
 /** English-language, dark-only root layout. Browser zoom remains available for accessibility. */
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-full">
         <NuqsAdapter>{children}</NuqsAdapter>
         <AppToaster />
+        <Analytics />
       </body>
     </html>
   );
