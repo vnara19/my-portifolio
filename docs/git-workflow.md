@@ -1,8 +1,10 @@
 # Git and release workflow
 
-Work on `dev`. Codex implements requested changes, runs appropriate checks,
-commits and pushes them, publishes the Vercel Preview and verifies the deployment.
-The user has restored this end-to-end workflow; local manual review is optional.
+Develop and verify locally. As requested on 2 December 2026, do not automatically
+publish Preview deployments. The repository disables automatic Git deployments;
+the Vercel project additionally skips non-production Git builds. Keep changes in
+the working branch until reviewed. A manual Production release still requires
+explicit user approval and validation; no release should bypass an account pause.
 
 Data entered in the Vercel test environment is real user data. Preserve holdings,
 transactions, authentication records and backups. Never reset, reseed, replace or
@@ -19,11 +21,11 @@ Open http://localhost:3000 and stop the server with Ctrl+C. Local execution uses
 the configured environment/database; it does not automatically create an isolated
 local database. Use the development connection and never production for testing.
 
-Review `git diff`, stage only intended source changes, commit and push `dev` for
-Preview. Publishing `main` remains a separate release requiring user approval.
+Review `git diff`, stage only intended source changes, and commit locally. Publishing `main` remains a separate release requiring
+user approval.
 Never stage environment files or personal backups.
 
-Vercel deploys `dev` to Preview with the Neon `development` connection. Do not test
+Legacy Preview deployments use the Neon `development` connection. Do not test
 writes against production. New database migrations must be applied to development
 before a schema-changing Preview is tested.
 

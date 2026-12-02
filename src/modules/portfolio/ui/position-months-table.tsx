@@ -157,7 +157,7 @@ function PresentRow({
           {selected ? (
             monthLabel(slot.month)
           ) : (
-            <Link
+            <Link prefetch={false}
               href={href}
               scroll={false}
               className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"

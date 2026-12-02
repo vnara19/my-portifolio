@@ -301,7 +301,7 @@ export function PositionsWorkspace({
           </p>
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
 
-            <Link
+            <Link prefetch={false}
               href={`/posicoes/cotacoes?mes=${toMonthParam(month.referenceDate)}`}
               aria-label="Monthly quotes"
               className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card/70 px-3.5 text-xs font-semibold text-foreground outline-none transition-colors hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-ring/50"
@@ -519,7 +519,7 @@ function PositionRow({
         )}
       >
         <Cell id="assetName">
-          <Link
+          <Link prefetch={false}
             href={href}
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {

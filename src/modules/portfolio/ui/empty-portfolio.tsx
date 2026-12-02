@@ -30,7 +30,7 @@ export function EmptyPortfolio({
             {adding ? "Preparando…" : "Add position"}
           </button>
         ) : (
-          <Link href="/posicoes?incluir=1" className={headerPrimaryButtonClass}>
+          <Link prefetch={false} href="/posicoes?incluir=1" className={headerPrimaryButtonClass}>
             <PlusIcon aria-hidden="true" size={14} weight="bold" />Add position
           </Link>
         )}

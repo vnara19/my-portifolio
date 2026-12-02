@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { historicalClosingValues } from "./historical-closing-values";
 import { readSavings } from "../domain/savings";
 import { productType, listingMarket, reviewedDebtProduct } from "../presentation/asset-classification";
@@ -94,7 +95,14 @@ export type MonthPositions = {
   positions: MonthPosition[];
 };
 
-export async function getMonthPositions(
+/** Deduplicate monthly reads within one authenticated render, keyed by date value. */
+const requestMonthPositions = cache((referenceKey: string | undefined) =>
+  loadMonthPositions(referenceKey ? new Date(referenceKey) : undefined));
+export function getMonthPositions(referenceDate?: Date): Promise<MonthPositions | null> {
+  return requestMonthPositions(referenceDate?.toISOString());
+}
+
+async function loadMonthPositions(
   referenceDate?: Date,
 ): Promise<MonthPositions | null> {
   const prisma = await getUserDb();

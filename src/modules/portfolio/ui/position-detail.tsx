@@ -209,7 +209,7 @@ function PositionDetailContent({
                 >Liquidated on {formatDayKey(exit.liquidatedOn)}
                 </span>
               ) : (
-                <Link
+                <Link prefetch={false}
                   href={`${pathname}?${exitParams.toString()}`}
                   data-testid="position-liquidated"
                   className="inline-flex items-center rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-foreground/85 outline-none transition-colors hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
@@ -298,7 +298,7 @@ function PositionDetailContent({
             {history.otherAccounts.map((other, index) => (
               <span key={other.accountId}>
                 {index > 0 ? (index === history.otherAccounts.length - 1 ? " and " : ", ") : null}
-                <Link
+                <Link prefetch={false}
                   href={positionHref(other.accountId, history.assetId, searchParams)}
                   className="rounded-sm text-foreground/85 underline decoration-border underline-offset-4 outline-none transition-colors hover:text-foreground hover:decoration-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
@@ -707,7 +707,7 @@ function PriceHistoryNotice({ state }: { state: PositionHistoryView["history"] }
 
 function BackLink({ href, className }: { href: string; className?: string }) {
   return (
-    <Link
+    <Link prefetch={false}
       href={href}
       aria-label="Back to Positions"
       className={cn(

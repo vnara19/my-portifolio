@@ -53,7 +53,7 @@ export function QuoteRefreshIndicator({ summary: serverSummary }: { summary: Quo
 
   return (
     <>
-    <Link
+    <Link prefetch={false}
       href="/posicoes/cotacoes"
       data-testid="quote-refresh"
       title={title || undefined}
