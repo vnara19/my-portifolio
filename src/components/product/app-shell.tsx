@@ -35,6 +35,7 @@ type AppShellProps = {
 export async function AppShell({ active, months, selectedMonth, context, performance, children }: AppShellProps) {
   const user = await getSessionUser();
   const reportingCurrency=await getReportingCurrency();
+  const returnCacheKey = user ? `${user.id}:${reportingCurrency}` : undefined;
   return (
     <ReportingCurrencyProvider currency={reportingCurrency}><AppFrame
       area="investments"
@@ -83,8 +84,8 @@ export async function AppShell({ active, months, selectedMonth, context, perform
           {context ? <NavTrail context={context} /> : null}
 
           {selectedMonth ? (
-            <Suspense fallback={<MonthTimeline months={months} selectedMonth={selectedMonth} scoped={context?.kind === "position"} />}>
-              <ReturnTimeline months={months} selectedMonth={selectedMonth} scoped={context?.kind === "position"} performance={performance} />
+            <Suspense fallback={<MonthTimeline months={months} selectedMonth={selectedMonth} scoped={context?.kind === "position"} returnCacheKey={returnCacheKey} />}>
+              <ReturnTimeline months={months} selectedMonth={selectedMonth} scoped={context?.kind === "position"} performance={performance} returnCacheKey={returnCacheKey} />
             </Suspense>
           ) : null}
         </header>
@@ -99,11 +100,12 @@ async function QuoteStatus() {
   return <QuoteRefreshIndicator summary={await getRequestQuoteRefreshSummary()} />;
 }
 
-async function ReturnTimeline({ months, selectedMonth, scoped, performance }: {
+async function ReturnTimeline({ months, selectedMonth, scoped, performance, returnCacheKey }: {
   months: PortfolioMonthSummary[];
   selectedMonth: string;
   scoped: boolean;
   performance?: TwrObservation[];
+  returnCacheKey?: string;
 }) {
   if (performance === undefined) {
     const allMonths = await getPortfolioMonths();
@@ -115,6 +117,7 @@ async function ReturnTimeline({ months, selectedMonth, scoped, performance }: {
   }
   const last = performance.at(-1);
   const returns = last ? monthlyProfitability(performance, [], last.day) : [];
-  const monthlyReturns = Object.fromEntries(returns.map(row => [row.month, row.portfolio]));
-  return <MonthTimeline months={months} selectedMonth={selectedMonth} scoped={scoped} monthlyReturns={monthlyReturns} />;
+  const monthlyReturns = performance.length || months.every(month => month.totalBrl === 0)
+    ? Object.fromEntries(returns.map(row => [row.month, row.portfolio])) : undefined;
+  return <MonthTimeline months={months} selectedMonth={selectedMonth} scoped={scoped} monthlyReturns={monthlyReturns} returnCacheKey={returnCacheKey} />;
 }

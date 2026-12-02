@@ -3,9 +3,11 @@
 /** The global reporting-month selector preserves navigation context and offers a compact mobile picker. */
 
 import { useQueryState } from "nuqs";
-import { useEffect, useMemo, useRef, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, useTransition } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 
+import { createMonthReturnCache } from "./month-return-cache";
+import { useReportingCurrency } from "@/modules/portfolio/ui/reporting-currency-context";
 import { MonthStrip, type MonthStripItem } from "@/components/product/month-strip";
 import { confirmDiscardChanges, hasPendingChanges } from "@/components/product/unsaved-changes";
 import type { PortfolioMonthSummary } from "@/modules/portfolio/application/get-portfolio-months";
@@ -18,10 +20,21 @@ type MonthTimelineProps = {
 
   scoped?: boolean;
   monthlyReturns?: Record<string, number | null>;
+  returnCacheKey?: string;
 };
 
 
-export function MonthTimeline({ months, selectedMonth, scoped = false, monthlyReturns }: MonthTimelineProps) {
+const returnCache = createMonthReturnCache();
+const noServerReturns = () => null;
+
+export function MonthTimeline({ months, selectedMonth, scoped = false, monthlyReturns, returnCacheKey }: MonthTimelineProps) {
+  const currency = useReportingCurrency();
+  const cachedReturns = useSyncExternalStore(returnCache.subscribe,
+    useCallback(() => returnCacheKey ? returnCache.read(returnCacheKey) : null, [returnCacheKey]), noServerReturns);
+  useEffect(() => {
+    if (returnCacheKey && monthlyReturns !== undefined) returnCache.write(returnCacheKey, monthlyReturns);
+  }, [returnCacheKey, monthlyReturns]);
+  const shownReturns = monthlyReturns ?? cachedReturns;
   const [isPending, startTransition] = useTransition();
   const [monthParam, setMonth] = useQueryState("mes", { shallow: false, startTransition });
   const calendarSeen=useRef<string|null>(null);
@@ -42,7 +55,7 @@ export function MonthTimeline({ months, selectedMonth, scoped = false, monthlyRe
     document.addEventListener("visibilitychange",followCalendar);
     return ()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",followCalendar);};
   }, [months,monthParam,setMonth]);
-  const items = useMemo(() => months.map(month => toItem(month, monthlyReturns?.[month.month] ?? null)), [months, monthlyReturns]);
+  const items = useMemo(() => months.map(month => toItem(month, shownReturns?.[month.month] ?? null, currency)), [months, shownReturns, currency]);
 
 
   const activeMonth =
@@ -84,12 +97,12 @@ export function MonthTimeline({ months, selectedMonth, scoped = false, monthlyRe
   );
 }
 
-function toItem(month: PortfolioMonthSummary, monthlyReturn: number | null): MonthStripItem {
+function toItem(month: PortfolioMonthSummary, monthlyReturn: number | null, currency: string): MonthStripItem {
   return {
     month: month.month,
     name: formatMonth(month.referenceDate),
     short: formatMonthLabel(month.referenceDate),
-    description: monthlyReturn === null ? undefined : `${formatPercent(monthlyReturn)} monthly return (USD)`,
+    description: monthlyReturn === null ? undefined : `${formatPercent(monthlyReturn)} monthly return (${currency})`,
     marker: monthlyReturn === null || Math.abs(monthlyReturn) < 0.005 ? "none" : monthlyReturn > 0 ? "up" : "down",
   };
 }

@@ -14,7 +14,7 @@ import type { QuoteRefreshSummary } from "@/modules/quotes/domain/quote-refresh"
 
 
 export function QuoteRefreshIndicator({ summary: serverSummary }: { summary: QuoteRefreshSummary | null }) {
-  const { summary, time, hasIssues, issueText, onDataChanged } = useQuoteRefresh(serverSummary);
+  const { client, summary, time, hasIssues, issueText, onDataChanged } = useQuoteRefresh(serverSummary);
 
   const pathname = usePathname();
   const onQuotesPage = pathname === "/posicoes/cotacoes";
@@ -45,8 +45,8 @@ export function QuoteRefreshIndicator({ summary: serverSummary }: { summary: Quo
     };
   }, [onDataChanged, serverSummary]);
 
-  const longLabel = time?.long ?? (summary?.lastUpdatedAt ? null : "Quotes not updated yet");
-  const shortLabel = time?.short ?? (summary?.lastUpdatedAt ? null : "—");
+  const longLabel = client.running ? "Checking quotes…" : time?.long ?? (summary?.lastUpdatedAt ? null : "Quotes not updated yet");
+  const shortLabel = client.running ? "Checking…" : time?.short ?? (summary?.lastUpdatedAt ? null : "—");
   const title = [time ? `Quotes last updated on ${time.absolute}` : null, issueText]
     .filter(Boolean)
     .join(". ");

@@ -1,6 +1,6 @@
 
 /** Opening checks due quotes for current holdings; scheduled jobs remain responsible for unattended updates and history. */
-import { showAppToast } from "@/components/product/app-toaster";
+import { appToasts, showAppToast } from "@/components/product/app-toaster";
 import { hasPendingChanges } from "@/components/product/unsaved-changes";
 import type { MonthRolloverOutcome, OpenCheckResponse } from "@/modules/portfolio/domain/month-rollover";
 import { providerLabel, type QuoteRefreshRunView, type QuoteRefreshSummary } from "@/modules/quotes/domain/quote-refresh";
@@ -18,7 +18,9 @@ export type QuoteRefreshClientState = {
 };
 
 const SERVER_STATE: QuoteRefreshClientState = { running: false, summary: null, pendingRollover: null, rollingOver: false };
-const REQUEST_TIMEOUT_MS = 60 * 1000;
+// The route permits 300 seconds, including Treasury history downloads and
+// month rollover. Allow its full budget plus network transit before aborting.
+export const QUOTE_OPEN_CHECK_TIMEOUT_MS = 310 * 1000;
 
 export const QUOTE_OPEN_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const ANNOUNCED_RUN_KEY = "quotes:announced-run";
@@ -100,7 +102,7 @@ async function execute(onDataChanged: () => void) {
       headers: { "content-type": "application/json" },
       body: "{}",
       cache: "no-store",
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(QUOTE_OPEN_CHECK_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -108,6 +110,7 @@ async function execute(onDataChanged: () => void) {
     }
 
     const payload = (await response.json()) as OpenCheckResponse;
+    appToasts.close("quotes-unreachable");
     const quotesChanged = (payload.summary ? noteSummary(payload.summary) : false) || payload.quotesChanged === true || payload.fixedIncomeChanged === true;
 
     if (payload.summary) {
@@ -133,14 +136,16 @@ async function execute(onDataChanged: () => void) {
     ) {
       onDataChanged();
     }
-  } catch {
-
+  } catch (error) {
+    const timedOut = error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name);
     // Replace the previous notice rather than stacking notifications.
     showAppToast({
       id: "quotes-unreachable",
       tone: "error",
       title: "Could not check the quotes",
-      description: "The application did not respond on opening. It will retry on the next check.",
+      description: timedOut
+        ? "The quote check exceeded its time limit. Existing values are kept; it will retry on the next check."
+        : "The quote check could not finish. Existing values are kept; it will retry on the next check.",
     });
   } finally {
     setState({ running: false });

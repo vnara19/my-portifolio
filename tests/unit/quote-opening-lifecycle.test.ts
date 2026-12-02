@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {appToasts} from '@/components/product/app-toaster';
+import {runOpenCheck,getQuoteRefreshState,QUOTE_OPEN_CHECK_TIMEOUT_MS,QUOTE_OPEN_CHECK_INTERVAL_MS} from '@/components/product/quote-refresh-client';
+
+test('opening keeps one slow request active, retains failures and clears the notice after recovery',async(t)=>{
+ const originalFetch=globalThis.fetch;
+ let now=Date.now(),requests=0,refreshes=0;
+ t.mock.method(Date,'now',()=>now);
+ let shown:string|undefined,closed:string|undefined;
+ t.mock.method(appToasts,'add',(options:{id?:string})=>{shown=options.id;return options.id??'notice';});
+ t.mock.method(appToasts,'close',(id?:string)=>{closed=id;});
+ let finish!:(response:Response)=>void;
+ let timeout=0;
+ t.mock.method(AbortSignal,'timeout',(ms:number)=>{timeout=ms;return new AbortController().signal;});
+ globalThis.fetch=(async()=>{requests++;return new Promise<Response>(resolve=>{finish=resolve;});}) as typeof fetch;
+ try {
+  runOpenCheck(()=>refreshes++);
+  assert.equal(getQuoteRefreshState().running,true);
+  assert.equal(timeout,QUOTE_OPEN_CHECK_TIMEOUT_MS);
+  assert.ok(timeout>300_000,'client must allow the route its full five-minute budget');
+  now+=61_000;runOpenCheck(()=>refreshes++);
+  assert.equal(requests,1);assert.equal(shown,undefined);
+  finish(new Response('unavailable',{status:500}));
+  await new Promise(setImmediate);
+  assert.equal(shown,'quotes-unreachable');assert.equal(getQuoteRefreshState().running,false);
+  now+=QUOTE_OPEN_CHECK_INTERVAL_MS;
+  runOpenCheck(()=>refreshes++);
+  assert.equal(requests,2);
+  finish(Response.json({rollover:{state:'up-to-date',latestMonth:null},targetPlan:'disabled',summary:null,quotesChanged:true}));
+  await new Promise(setImmediate);
+  assert.equal(closed,'quotes-unreachable');assert.equal(refreshes,1);
+  assert.equal(getQuoteRefreshState().running,false);
+ } finally {globalThis.fetch=originalFetch;}
+});

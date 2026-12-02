@@ -934,3 +934,26 @@ browser verification of saved EUR after reload/navigation, BRL Overview and gain
 composition, a 440px phone viewport, and a second account retaining USD. Gain
 composition's block details use a block container in the shared metric card to
 avoid invalid nested paragraph markup and hydration errors.
+
+### Local opening checks and stable month markers
+
+The opening-check client allows the route's full 300-second execution budget plus
+10 seconds of transport time. Treasury history and reporting-month rollover can
+outlast the former 60-second client deadline. Only one opening request is active
+at a time; the existing five-minute cadence is unchanged. The header indicates an
+active check, genuine failures retain an error notice and the previous valuations,
+and a later successful response closes the obsolete unreachable notice. No error
+is converted into a successful quote or a fabricated price.
+
+Month return colors retain the most recently loaded snapshot while streamed header
+content is pending on route navigation. This is bounded tab memory, keyed by the
+authenticated account and reporting currency, with no server-shared private cache
+or local-storage persistence. Explicit null/zero returns replace old markers when
+new data arrives. Tooltips use the selected reporting currency. An unavailable
+performance read does not overwrite loaded colors with an empty provisional map.
+
+Validation: 348 unit tests, lint/type checks and an optimized build passed. Local
+browser checks retained 31 colored month markers across Settings → Quotes → Account
+Settings without render errors. The recorded quote run at 12:10 UTC on 2 December
+completed successfully in 51.57 seconds; other opening steps add to request time.
+Changes are running locally; no deployment or production migration was performed.
