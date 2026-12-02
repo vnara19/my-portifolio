@@ -1,3 +1,4 @@
+import { isCashKind } from "../domain/asset-kinds";
 import { treasuryUnitPriceFromTotal } from "../domain/purchase-cost";
 import { bondReferenceFx } from "./bond-reference-fx";
 import { MATURITY_EXIT_NOTE } from "./maturity-exits";
@@ -233,7 +234,13 @@ export async function fixedIncomePurchaseFx(day: string) {
 export async function addPosition(input: { monthId: string; addition: PositionAddition }) {
   const newAsset = input.addition.newAsset;
   if (newAsset?.kind === "savings") throw new MonthEditError("Use the Savings form to register a Savings investment.");
-  if (newAsset && ["brl-cash", "usd-balance", "eur-balance"].includes(newAsset.kind)) throw new MonthEditError("Cash-only positions are no longer supported. Add an investment instead.");
+  const cash = newAsset && isCashKind(newAsset.kind) ? newAsset : null;
+  if (cash) {
+    if (!cash.appliedOn || !/^\d{4}-\d{2}-\d{2}$/.test(cash.appliedOn) || !Number.isFinite(Date.parse(cash.appliedOn)) || new Date(cash.appliedOn).toISOString().slice(0, 10) !== cash.appliedOn || cash.appliedOn < "2000-01-01") throw new MonthEditError("Enter a valid balance date.");
+    if (input.addition.purchase || cash.autoIncome || cash.fixedIncomeContract || cash.bondContract) throw new MonthEditError("Cash is a static balance without interest or an investment contract.");
+    cash.autoIncome = false;
+    cash.cashAccount = true;
+  }
   if (newAsset?.bondContract && newAsset.kind !== "international-bond") throw new MonthEditError("Bond terms require International Bonds.");
   const bond = newAsset?.kind === "international-bond" ? newInternationalBondSchema.parse(newAsset.bondContract) : null;
   const today = toDateKey(calendarDay(new Date()));
@@ -271,7 +278,7 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
   const datedMonth = await ensureDatedMonth(purchaseDay);
   const treasury = newAsset?.kind === "treasury" ? treasurySeriesOf(await readCurrentTreasuryBook(), { symbol: normalizeTicker("treasury", newAsset.ticker ?? "") ?? "" }) : null;
   if (newAsset?.kind === "treasury" && (!treasury || treasury.maturityDate <= toDateKey(calendarDay(new Date())))) throw new MonthEditError("Choose an outstanding security from the official Tesouro Direto list.");
-  const seeds = bond ? [bondAllocation(bond)] : fixed ? [fixedIncomeAllocation(fixed, newAsset!.appliedOn!, newAsset!.maturityDate ?? "")] : treasury ? [{ assetClass: "Renda Fixa", subclass: /IPCA|Renda|Educa/i.test(treasury.type) ? "IPCA" : /Selic|Reserva|IGPM/i.test(treasury.type) ? "Pós-fixado" : "Prefixado", duration: "Longo" }] : identity ? marketAllocation(identity) : newAsset?.kind === "crypto" ? automaticAllocation("crypto", newAsset.ticker) : null;
+  const seeds = bond ? [bondAllocation(bond)] : fixed ? [fixedIncomeAllocation(fixed, newAsset!.appliedOn!, newAsset!.maturityDate ?? "")] : treasury ? [{ assetClass: "Renda Fixa", subclass: /IPCA|Renda|Educa/i.test(treasury.type) ? "IPCA" : /Selic|Reserva|IGPM/i.test(treasury.type) ? "Pós-fixado" : "Prefixado", duration: "Longo" }] : identity ? marketAllocation(identity) : newAsset?.kind === "crypto" ? automaticAllocation("crypto", newAsset.ticker) : cash ? automaticAllocation(cash.kind, null) : null;
   const allocationInputs = seeds ? seeds.map((seed) => ({ ...seed, weightPercent: "100", ratePercent: fixed?.rate ?? null })) : input.addition.allocations;
   const allocations = allocationInputs.length ? parseAllocations(allocationInputs) : [];
 
@@ -318,6 +325,10 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
       throw new MonthEditError("The dated exchange rate could not be retrieved. Please try again shortly; your bond has not been added.");
     }
   }
+  const cashCurrency = cash ? baseCurrencyOf(cash.kind, null) : null;
+  const cashAcquisitionFx = cash && cashCurrency !== "BRL" ? await bondReferenceFx(cashCurrency as "USD" | "EUR", purchaseDay) : null;
+  const cashUsdFx = cash ? await fixedIncomePurchaseFx(purchaseDay) : null;
+  const cashCurrentFx = cash && cashCurrency !== "BRL" ? await bondReferenceFx(cashCurrency as "USD" | "EUR", toDateKey(new Date(Math.min(Date.parse(today), lastDayOf(datedMonth.referenceDate).getTime())))) : null;
   let fixedFx: Awaited<ReturnType<typeof fetchReferenceFxLatest>> | null = null;
   if (fixed) {
     const fixedDb = await requirePrisma();
@@ -328,6 +339,8 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
   if (purchase && newAsset && datedMonth.referenceDate < currentReferenceMonth() && !newAsset.manualPriceBrl) newAsset.manualPriceBrl = purchase.cost.unitPriceBrl.toString();
   return withUndo(datedMonth.id, async (transaction, month) => {
     if (bondFx) await transaction.dailyQuote.createMany({ data: [{ symbol: "USD", quoteDate: new Date(bondFx.usd.day), instrumentType: "FIAT", baseCurrency: "USD", valueBrl: bondFx.usd.value, provider: "frankfurter-ecb", fetchedAt: new Date() }], skipDuplicates: true });
+    if (cashAcquisitionFx && cashCurrency) await transaction.dailyQuote.createMany({ data: [{ symbol: cashCurrency, quoteDate: new Date(cashAcquisitionFx.day), instrumentType: "FIAT", baseCurrency: cashCurrency, valueBrl: cashAcquisitionFx.value, provider: "frankfurter-ecb", fetchedAt: new Date() }], skipDuplicates: true });
+    if (cashUsdFx) await transaction.dailyQuote.createMany({ data: [{ symbol: "USD", quoteDate: new Date(cashUsdFx.day), instrumentType: "FIAT", baseCurrency: "USD", valueBrl: cashUsdFx.value, provider: "frankfurter-ecb", fetchedAt: new Date() }], skipDuplicates: true });
     if (fixedFx) await transaction.dailyQuote.createMany({ data: [{ symbol: "USD", quoteDate: new Date(fixedFx.day), instrumentType: "FIAT", baseCurrency: "USD", valueBrl: fixedFx.value, provider: "frankfurter-ecb", fetchedAt: new Date() }], skipDuplicates: true });
     const positions = await transaction.position.findMany({
       where: { portfolioMonthId: month.id },
@@ -344,7 +357,11 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
       if (value) quoteBySymbol.set(bond.currency, value);
     }
 
-    const observedUsd = purchase?.usd ?? bondFx?.usd ?? fixedFx;
+    if (cashCurrentFx && cashCurrency && !quoteBySymbol.has(cashCurrency)) {
+      await transaction.marketQuote.createMany({ data: [{ referenceDate: month.referenceDate, symbol: cashCurrency, instrumentType: "FIAT", baseCurrency: cashCurrency, valueBrl: cashCurrentFx.value, quoteDate: new Date(cashCurrentFx.day) }], skipDuplicates: true });
+      quoteBySymbol.set(cashCurrency, new Prisma.Decimal(cashCurrentFx.value));
+    }
+    const observedUsd = purchase?.usd ?? bondFx?.usd ?? fixedFx ?? cashUsdFx;
     if (observedUsd && !quoteBySymbol.has("USD")) {
       const fx = new Prisma.Decimal(observedUsd.value);
       await transaction.manualQuote.createMany({ data: [{ userId: SCOPED_USER, referenceDate: month.referenceDate, symbol: "USD", instrumentType: "FIAT", baseCurrency: "USD", valueBrl: fx }], skipDuplicates: true });
@@ -491,7 +508,7 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
         );
       }
 
-      const executed = purchase?.cost.unitPriceBrl ?? (
+      const executed = (cash ? new Prisma.Decimal(cashAcquisitionFx?.value ?? 1) : null) ?? purchase?.cost.unitPriceBrl ?? (
         unitPriceBrl
           ? addition.executedPriceBrl
             ? parsePositive(addition.executedPriceBrl, 8)
@@ -875,7 +892,7 @@ async function resolveAdditionAsset(
       throw new MonthEditError("The selected asset does not exist.");
     }
 
-    if (["brl-cash", "usd-balance", "eur-balance"].includes(assetTypeOf(asset))) throw new MonthEditError("Cash-only positions are no longer supported.");
+
     if (asset.maturityDate && toDateKey(asset.maturityDate) <= (addition.purchase?.occurredOn ?? toDateKey(calendarDay(new Date())))) throw new MonthEditError("This investment has matured. Register a new investment instead.");
     return asset;
   }
@@ -962,6 +979,7 @@ async function resolveAdditionAsset(
       ...(input.kind === "international-bond" && input.bondContract ? { fixedIncomeContract: input.bondContract } : {}),
       ...(input.kind === "fixed-income" && input.fixedIncomeContract ? { fixedIncomeContract: input.fixedIncomeContract } : {}),
       ...incomeOfNewAsset(input),
+      ...(isCashKind(input.kind) ? { autoIncome: false, appliedOn: new Date(input.appliedOn!) } : {}),
     },
     select: { id: true },
   });

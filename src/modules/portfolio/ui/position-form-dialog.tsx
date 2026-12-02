@@ -35,6 +35,7 @@ import type { EditingCatalog } from "@/modules/portfolio/application/get-editing
 import type { MonthPosition, MonthQuote } from "@/modules/portfolio/application/get-month-positions";
 import {
   ASSET_KIND_DEFINITIONS,
+  isCashKind,
   baseCurrencyOf,
   buildAssetKey,
   cleanName,
@@ -94,6 +95,7 @@ const POSITION_CATEGORIES = [
   { value: "fixed", label: "Fixed Income", hint: "CDBs, LCIs, LCAs and Bonds" },
   { value: "crypto", label: "Cryptocurrency", hint: "Coins, Altcoins and Stablecoins" },
   { value: "treasury", label: "Tesouro Direto", hint: "Brazilian Government Bonds" },
+  { value: "cash", label: "Cash", hint: "A non-interest-bearing balance in USD, EUR or BRL" },
   { value: "savings", label: "Savings", hint: "Savings Accounts" },
 ] as const;
 type PositionCategory = typeof POSITION_CATEGORIES[number]["value"];
@@ -302,6 +304,7 @@ function PositionForm({
   const automaticName = !editing && definition?.ticker === "market";
   const response = check.state === "done" ? check.response : null;
   const identity = response?.status === "found" ? response.identity : undefined;
+  const cashEntry = !editing && isCashKind(kind);
   const purchaseEntry = !editing && kind !== null && (isMarketKind(kind) || kind === "crypto" || kind === "treasury");
   const tradeCurrency = identity?.currency ?? (kind === "crypto" ? "USD" : kind === "treasury" ? "BRL" : null);
   const priceNative = response?.status === "found" ? response.priceNative ?? null : null;
@@ -313,7 +316,7 @@ function PositionForm({
   const fixedContract: BrazilianFixedIncome | null = fixedIncomeEntry ? { product: fiProduct, issuer: fiIssuer.trim(), indexer: fiIndexer, rate: normalizeLocaleNumberInput(fiRate) ?? "", basis: "BUSINESS_252", ...(fiQuantity.trim() ? { purchaseQuantity: normalizeLocaleNumberInput(fiQuantity) ?? "" } : {}) } : null;
   const typedName = fixedContract ? fixedIncomeName(fixedContract, maturity, appliedOn) : automaticName
     ? cleanName(selectedTreasury?.name ?? catalog.assets.find((asset) => symbol !== null && asset.quoteSymbol === symbol)?.name ?? (response?.status === "found" ? response.name : null) ?? symbol ?? "").slice(0, 80)
-    : cleanName(assetName);
+    : cashEntry ? `Cash ${baseCurrencyOf(kind!, symbol)}` : cleanName(assetName);
   const treasuryMaturity = (editing?.quoteSymbol ?? (kind === "treasury" ? symbol : null))?.startsWith("TD:")
     ? (editing?.quoteSymbol ?? symbol)!.slice(-10) : null;
   const maturityDate = treasuryMaturity ?? ((editing ? allowsMaturityOf(editing) : definition?.allowsMaturity) && maturity ? maturity : null);
@@ -524,6 +527,8 @@ function PositionForm({
     issues.push({ tab: "ativo", message: "Enter the investment date." });
   }
 
+  if (cashEntry && (!appliedOn || appliedOn > latestPurchaseDay)) issues.push({ tab: "ativo", message: "Enter a balance date no later than today." });
+
   const tabsWithIssues = new Set(issues.map((issue) => issue.tab));
   const visibleIssue = (showIssues || !editing) ? (issues.find((issue) => issue.tab === tab) ?? issues[0] ?? null) : null;
 
@@ -583,7 +588,8 @@ function PositionForm({
                       response?.status === "found" || response?.status === "unavailable" ? response.token : null,
                     manualPriceBrl: needsManualPrice || ownTreasuryPrice ? manualPrice.trim() : null,
                     ...income,
-                    ...(wantsAutoIncome ? { appliedOn } : {}),
+                    ...(wantsAutoIncome || cashEntry ? { appliedOn } : {}),
+                    ...(cashEntry ? { cashAccount: true, autoIncome: false } : {}),
                     ...(fixedContract ? { fixedIncomeContract: fixedContract } : {}),
                   },
                 }),
@@ -737,11 +743,12 @@ function PositionForm({
                       setCategory(next);
                       setSavingsCountry(null);
                       setSavingsProductId(null);
-                      chooseKind(next === "crypto" || next === "treasury" ? next : null);
+                      chooseKind(next === "cash" ? "usd-balance" : next === "crypto" || next === "treasury" ? next : null);
                     }}
                     placeholder="Choose the type"
                   />
                 </Field>
+                {category === "cash" ? <Field label="Currency"><Picker aria-label="Cash currency" value={kind} options={[{ value: "usd-balance", label: "USD · US Dollar" }, { value: "eur-balance", label: "EUR · Euro" }, { value: "brl-cash", label: "BRL · Brazilian Real" }]} onValueChange={value => chooseKind(value as AssetKind)} /></Field> : null}
                 {groupedKind ? (
                   <Field label={kindLabel}>
                     <Picker aria-label={kindLabel} options={CATEGORY_KINDS[category].map(kindOption)}
@@ -900,7 +907,7 @@ function PositionForm({
                   </>
                 ) : null}
 
-                {!editing && !automaticName && !fixedIncomeEntry ? <Field label={"Asset name"}><input aria-label={"Asset name"} value={assetName} onChange={(event) => setAssetName(event.target.value)} autoComplete="off" placeholder={"For example, Bank X CDB"} className={inputClass} /></Field> : null}
+                {!editing && !automaticName && !fixedIncomeEntry && !cashEntry ? <Field label={"Asset name"}><input aria-label={"Asset name"} value={assetName} onChange={(event) => setAssetName(event.target.value)} autoComplete="off" placeholder={"For example, Bank X CDB"} className={inputClass} /></Field> : null}
                 {!editing && kind && !fixedIncomeEntry && (identity || automaticName && typedName) ? <div aria-label="Identified asset" className="rounded-xl border border-border bg-muted/20 px-4 py-3">
                   {typedName ? <p className="font-medium">{typedName.replace(/^ETF\s*[-–:]\s*/i, "")}</p> : null}
                   <p className="mt-1 text-sm text-muted-foreground">{[...new Set([productType(identity?.assetType ?? kind, identity?.exposure === "real-estate" && kind === "br-market" ? "FII" : identity?.instrumentType, null, null, allocationRows[0]?.subclass), ...new Set(allocationRows.map(row => englishLabel(row.assetClass)))])].filter(value => Boolean(value) && value.toLowerCase() !== typedName.replace(/^ETF\s*[-–:]\s*/i, "").toLowerCase()).join(" · ")}</p>
@@ -975,6 +982,7 @@ function PositionForm({
                       />
                     </Field>
                   ) : null}
+                  {cashEntry ? <Field label="Balance date"><DatePicker aria-label="Balance date" value={appliedOn} onChange={setAppliedOn} max={latestPurchaseDay} /></Field> : null}
                   {!purchaseEntry && !fixedIncomeEntry ? <Field label={valueLabel}><input aria-label={valueLabel} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} className={cn(inputClass, "text-right font-mono")} /></Field> : null}
                   {purchaseEntry && tradeCurrency && parsedValue !== null && purchaseUnit !== null && purchaseFee !== null ? <p className="font-mono text-sm text-primary" data-testid="purchase-total">{side === "SELL" ? "Net proceeds" : kind === "treasury" ? "Total invested" : "Total cost"} {formatCurrency((parsedValue * purchaseUnit) + (side === "SELL" ? -purchaseFee : purchaseFee), tradeCurrency)} {kind !== "treasury" ? <span className="text-xs text-muted-foreground">{side === "SELL" ? "after commission" : "including commission"}</span> : null}</p> : !purchaseEntry && impliedQuantity !== null ? (
                     <p className="font-mono text-sm text-primary" data-testid="position-form-total">

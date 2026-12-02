@@ -10,7 +10,7 @@ export type AssetClass = (typeof ASSET_CLASSES)[number];
 
 
 export const SUBCLASSES_BY_CLASS: Record<AssetClass, readonly string[]> = {
-  Caixa: ["Pós-fixado", "Prefixado", "Stablecoin"],
+  Caixa: ["Cash", "Pós-fixado", "Prefixado", "Stablecoin"],
   Cripto: ["BTC", "Altcoin", "Stablecoin"],
   "Renda Fixa": ["Pós-fixado", "Prefixado", "IPCA", "Bond ETF", "International Bonds", "Inflation Linked", "Savings"],
   "Renda Variável": ["Ações EUA", "Ações - Ex: USA", "Ações BR", "Imobiliário BR", "Commoditie"],

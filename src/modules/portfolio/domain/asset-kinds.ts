@@ -240,7 +240,7 @@ export function defaultAllocation(kind: AssetKind, symbol: string | null): Alloc
     case "brl-cash":
     case "usd-balance":
     case "eur-balance":
-      return { assetClass: "Caixa", subclass: "Pós-fixado", duration: "Curto" };
+      return { assetClass: "Caixa", subclass: "Cash", duration: "Curto" };
   }
 }
 
@@ -351,4 +351,9 @@ export function duplicateAssetMessage({
 
 export function cleanName(value: string) {
   return value.normalize("NFKC").replace(/\s+/g, " ").trim();
+}
+
+/** Static fiat holdings, independent of investment funding or accrual. */
+export function isCashKind(kind: string | null | undefined) {
+  return kind === "brl-cash" || kind === "usd-balance" || kind === "eur-balance";
 }

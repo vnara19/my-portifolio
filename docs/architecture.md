@@ -125,7 +125,7 @@ The overview information strip displays USD/BRL, EUR exchange rates, Bitcoin in 
 
 ## Position creation
 
-Add position uses one scrollable investment-only form and direct saving. Cash-only registration is retired; existing cash records remain compatible.
+Add position uses one scrollable form and direct saving. Cash registration supports static BRL, USD and EUR balances, with a balance date and the existing Cash asset class. Cash never funds or debits other holdings automatically. New Cash uses a non-interest-bearing allocation, preserves dated acquisition FX, and retains native units while reporting values follow the account currency. Legacy interest-bearing BRL cash records remain compatible.
 Relevant ticker, name, quantity/balance, currency, maturity and allocation
 fields retain their validation and quote verification. There is no separate review
 step. New positions do not ask for institution or strategy: they use a user-scoped
@@ -957,3 +957,25 @@ browser checks retained 31 colored month markers across Settings → Quotes → 
 Settings without render errors. The recorded quote run at 12:10 UTC on 2 December
 completed successfully in 51.57 seconds; other opening steps add to request time.
 Changes are running locally; no deployment or production migration was performed.
+
+### Static Cash and daily accrual validation (2026-12-02)
+
+Cash creation reuses the compatible BRL/USD/EUR balance kinds and Cash Account
+product. New allocations use the Cash subclass without an interest indexer.
+Acquisition cost uses balance-date FX; monthly valuations retain native units and
+use reporting-period FX. This does not create funding transfers or debit other
+holdings. Existing interest-bearing legacy cash remains compatible.
+
+Position daily currency completeness compares recorded transactions, excluding
+synthetic `auto-` month-end accrual summaries. Those summaries are valuations,
+not missing externally funded transactions. Missing real transactions or FX
+still leave the metric unavailable. Read-only reconciliation verified all ten
+current CDBs in USD/EUR/BRL and matched native daily contractual accrual within
+one cent. Their balances also matched full contract replay at cents precision.
+
+Validation: 352 unit tests, targeted lint, type checking and local production
+build passed. An isolated-schema integration test created all three Cash kinds,
+checked dated transactions, native amounts, classification, no auto-accrual and
+separate-user holdings; its disposable schema was removed. Local browser review
+confirmed the Cash form and restored CDB daily columns without saving test
+holdings in the real portfolio. No production or Vercel release was performed.

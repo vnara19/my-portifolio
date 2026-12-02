@@ -1,3 +1,5 @@
+import { isCashKind } from "../domain/asset-kinds";
+import { reportingFlowsComplete } from "../domain/reporting-flows-complete";
 import { Prisma } from "@/generated/prisma/client";
 import type { ReportingCurrency } from "../domain/reporting-preference";
 import { datedObservationLookup } from "../domain/dated-observation-lookup";
@@ -117,7 +119,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
   treasuryHistory.set(quote.symbol, points);
  }
  for (const points of treasuryHistory.values()) points.sort((a, b) => a.day.localeCompare(b.day));
- const symbols=[...new Set(positions.flatMap(p=>p.quoteSymbol&&!p.quoteSymbol.startsWith("TD:")?[symbolFor(p)!]:[]))];
+ const symbols=[...new Set(positions.flatMap(p=>p.quoteSymbol&&!isCashKind(p.assetType)&&!p.quoteSymbol.startsWith("TD:")?[symbolFor(p)!]:[]))];
  const results=new Map<string,Listing|null>();
  const publicSymbols = [...new Set([...symbols, "^GSPC", "EURUSD=X", "BRL=X"])];
  for (let index = 0; index < publicSymbols.length; index += 4) {
@@ -136,11 +138,14 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
  for(const p of positions){
   const source=p.quoteSymbol?results.get(symbolFor(p)!):null;
   const treasury = p.quoteSymbol?.startsWith("TD:") ?? false;
-  const history = treasury && p.valueCurrency === "BRL"
+  const cash = isCashKind(p.assetType);
+  const history:MarketPoint[] = cash
+   ? [...new Set([...fxHistory.map(point=>point.day),asOf])].filter(day=>day<=asOf).sort().map(day=>({day,value:1}))
+   : treasury && p.valueCurrency === "BRL"
    ? treasuryHistory.get(p.quoteSymbol!) ?? []
    : source?.currency===p.valueCurrency?source.points.filter(point=>point.day<=asOf):[];
   // Reuse the app's current native quote, so price changes and held value share one terminal price.
-  if(!treasury&&!p.liquidated&&p.unitPriceNative!=null&&history.length){const index=history.length-1;history[index]={...history[index],value:p.unitPriceNative};}
+  if(!cash&&!treasury&&!p.liquidated&&p.unitPriceNative!=null&&history.length){const index=history.length-1;history[index]={...history[index],value:p.unitPriceNative};}
   const nativeBenchmark=(benchmark?.points??[]).flatMap(point=>{const u=rateAt(usdBrl?.points??[],point.day),e=rateAt(eurUsd?.points??[],point.day);const factor=p.valueCurrency==='USD'?1:p.valueCurrency==='BRL'?u:e?1/e:null;return factor?[{day:point.day,value:point.value*factor}]:[];});
   const market=holdingMarketMetrics(history,asOf,nativeBenchmark,treasury ? "close" : "range");
   if (treasury) {
@@ -233,7 +238,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
    native:holdingCurrencyMetrics({currency:p.valueCurrency,value:p.nativeValue,last:p.bondAtCost?null:p.liquidated?market.last:p.unitPriceNative??null,
     units:p.securityQuantity===null?null:units,funded:nativeFundedCosts.get(`${p.accountId}:${p.assetId}`),cost:nativeRemainingCosts.get(`${p.accountId}:${p.assetId}`),gains:nativeReporting,observations:nativeObservations,dailyObservations:dailySeries("native"),flows:nativeFlows,asOf,complete:valid}),
    USD:holdingCurrencyMetrics({currency,value:referenceValue(p),last:usdLast,units:p.securityQuantity===null?null:units,
-    funded:fundedCosts.get(`${p.accountId}:${p.assetId}`),cost:remainingCosts.get(`${p.accountId}:${p.assetId}`),gains:reporting,observations:usdObservations,dailyObservations:dailySeries("USD"),flows:usdFlows,asOf,complete:valid&&usdFlows.length===entries.length&&usdFlows.every(t=>t.amount!==null)}),
+    funded:fundedCosts.get(`${p.accountId}:${p.assetId}`),cost:remainingCosts.get(`${p.accountId}:${p.assetId}`),gains:reporting,observations:usdObservations,dailyObservations:dailySeries("USD"),flows:usdFlows,asOf,complete:valid&&reportingFlowsComplete(entries,usdFlows)}),
   };
   if(p.valueCurrency===currency)positionMoney.native=positionMoney.USD;
   data[p.id]={...market,positionMoney,invested,average:invested!==null&&units>0&&p.securityQuantity!==null?invested/units:null,unrealized:reporting?.unrealizedUsd??null,unrealizedPercent:reporting?.unrealizedPercent??null,daily:accrual?.amount??daily,dailyPercent:accrual?.percent??(daily!==null&&dailyBase>0?daily/dailyBase*100:null),dailyDate:accrual?.amount!=null?p.incomeCalculatedThrough!:undefined,totalGain:reporting?.totalUsd??null,totalPercent:valid&&gains?.unrealizedUsd!=null&&history.length?timeWeightedReturns(observations).at(-1)?.percent??null:null,annualized:valid&&gains?.unrealizedUsd!=null&&p.nativeValue!==null?xirr([...flows,{day:asOf,amount:p.nativeValue}]):null};
