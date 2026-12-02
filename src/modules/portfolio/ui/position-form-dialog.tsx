@@ -95,7 +95,7 @@ const POSITION_CATEGORIES = [
   { value: "fixed", label: "Fixed Income", hint: "CDBs, LCIs, LCAs and Bonds" },
   { value: "crypto", label: "Cryptocurrency", hint: "Coins, Altcoins and Stablecoins" },
   { value: "treasury", label: "Tesouro Direto", hint: "Brazilian Government Bonds" },
-  { value: "cash", label: "Cash", hint: "A non-interest-bearing balance in USD, EUR or BRL" },
+  { value: "cash", label: "Cash", hint: "USD, EUR, BRL" },
   { value: "savings", label: "Savings", hint: "Savings Accounts" },
 ] as const;
 type PositionCategory = typeof POSITION_CATEGORIES[number]["value"];
@@ -808,7 +808,7 @@ function PositionForm({
 
           {savingsEntry && savingsProduct ? <SavingsForm key={savingsProduct.value} currency={savingsProduct.currency} defaultName={savingsProduct.label} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : bondEntry ? <InternationalBondForm formId={bondFormId} month={month} account={account} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : <>
           <PositionSection single={!editing} value="ativo" className="space-y-4 outline-none">
-            {!editing ? <SectionHeading title={fixedIncomeEntry ? "Investment details" : kind === "treasury" ? "Purchase details" : purchaseEntry ? "Trade details" : "Enter the asset and current balance"} description={fixedIncomeEntry || kind === "treasury" ? null : purchaseEntry ? "Record a buy or sell. Commission is included in your gains." : "The quote is verified automatically. Then enter the quantity or balance for this position."} /> : null}
+            {!editing ? <SectionHeading title={fixedIncomeEntry ? "Investment details" : kind === "treasury" ? "Purchase details" : purchaseEntry ? "Trade details" : "Enter the asset and current balance"} description={cashEntry || fixedIncomeEntry || kind === "treasury" ? null : purchaseEntry ? "Record a buy or sell. Commission is included in your gains." : "The quote is verified automatically. Then enter the quantity or balance for this position."} /> : null}
             {!editing && !kind ? (
               <p className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-xs text-muted-foreground">{category ? "Complete the selection above." : "Choose the asset type above."}
               </p>
@@ -983,8 +983,8 @@ function PositionForm({
                     </Field>
                   ) : null}
                   {cashEntry ? <Field label="Balance date"><DatePicker aria-label="Balance date" value={appliedOn} onChange={setAppliedOn} max={latestPurchaseDay} /></Field> : null}
-                  {!purchaseEntry && !fixedIncomeEntry ? <Field label={valueLabel}><input aria-label={valueLabel} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} className={cn(inputClass, "text-right font-mono")} /></Field> : null}
-                  {purchaseEntry && tradeCurrency && parsedValue !== null && purchaseUnit !== null && purchaseFee !== null ? <p className="font-mono text-sm text-primary" data-testid="purchase-total">{side === "SELL" ? "Net proceeds" : kind === "treasury" ? "Total invested" : "Total cost"} {formatCurrency((parsedValue * purchaseUnit) + (side === "SELL" ? -purchaseFee : purchaseFee), tradeCurrency)} {kind !== "treasury" ? <span className="text-xs text-muted-foreground">{side === "SELL" ? "after commission" : "including commission"}</span> : null}</p> : !purchaseEntry && impliedQuantity !== null ? (
+                  {!purchaseEntry && !fixedIncomeEntry ? <Field label={valueLabel}><input aria-label={valueLabel} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} className={cn(inputClass, cashEntry ? "text-left font-mono" : "text-right font-mono")} /></Field> : null}
+                  {cashEntry && parsedValue !== null && baseCurrency ? <p className="font-mono text-sm text-primary" data-testid="cash-balance-total">{formatCurrency(parsedValue, baseCurrency as "USD" | "EUR" | "BRL")}</p> : purchaseEntry && tradeCurrency && parsedValue !== null && purchaseUnit !== null && purchaseFee !== null ? <p className="font-mono text-sm text-primary" data-testid="purchase-total">{side === "SELL" ? "Net proceeds" : kind === "treasury" ? "Total invested" : "Total cost"} {formatCurrency((parsedValue * purchaseUnit) + (side === "SELL" ? -purchaseFee : purchaseFee), tradeCurrency)} {kind !== "treasury" ? <span className="text-xs text-muted-foreground">{side === "SELL" ? "after commission" : "including commission"}</span> : null}</p> : !purchaseEntry && impliedQuantity !== null ? (
                     <p className="font-mono text-sm text-primary" data-testid="position-form-total">
                       {formatNumberText(impliedQuantity, 6)}securities <span className="text-[11px] text-muted-foreground">at a price of {formatPriceBrl(price ?? 0)}</span>
                     </p>
@@ -992,7 +992,7 @@ function PositionForm({
                     <p className="font-mono text-sm text-primary" data-testid="position-form-total">{formatBrl(positionTotal)} <span className="text-[11px] text-muted-foreground">{ownTreasuryPrice ? "using your price" : "using the verified quote"}</span></p>
                   ) : null}
                 </div> : null}
-                {!editing && !purchaseEntry && !fixedIncomeEntry && baseCurrency ? <ReadOnly label={kind && isMarketKind(kind) ? "Trading currency" : "Base currency"} value={baseCurrency} mono /> : null}
+                {!editing && !cashEntry && !purchaseEntry && !fixedIncomeEntry && baseCurrency ? <ReadOnly label={kind && isMarketKind(kind) ? "Trading currency" : "Base currency"} value={baseCurrency} mono /> : null}
 
 
                 {canEditMaturity && !fixedIncomeEntry && true ? (

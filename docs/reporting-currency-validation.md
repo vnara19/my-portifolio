@@ -1,6 +1,6 @@
 # Reporting currency validation
 
-This audit checks the saved Preview portfolio through 30 November 2026, using
+This audit checks the saved Preview portfolio through 2 December 2026, using
 read-only queries. All saved accounts are included (one account): 20 holdings,
 including 19 active holdings and one fully sold holding. No transaction, valuation,
 account preference or production record was changed for the audit.
@@ -9,7 +9,7 @@ account preference or production record was changed for the audit.
 
 USD, EUR and BRL each passed the same checks:
 
-- 938 dated portfolio observations; linked TWR agrees with an independent arithmetic replay.
+- 940 dated portfolio observations; linked TWR agrees with an independent arithmetic replay.
 - Current value reconciles with the BRL storage balance and selected reference FX.
 - Historical values reconcile across currencies using the dated FX observations.
 - Monetary profit reconciles with net funding and the canonical realized/unrealized result.
@@ -51,3 +51,20 @@ lint/type checks and an optimized build passed.
 The audit can be repeated with `scripts/audit-reporting-currency.ts`, explicitly
 supplying AUDIT_USER_EMAIL and an optional private AUDIT_OUTPUT path. Financial
 output must remain outside version control.
+
+Revalidated on 2 December after the CDB daily conversion fix: all three reference
+currencies passed again, including all 20 holdings and 940 dated observations.
+The ten active CDB native daily gains also reconciled to contractual accrual;
+reference-currency gains include FX and may therefore be negative.
+
+The local opening quote check completed on 2 December at 17:54 UTC (32 seconds
+for the quote run), and the browser returned to Updated just now with no console
+errors or warnings. The earlier generic quote-check notice was not reproduced;
+its cause is unconfirmed. Rejected opening requests now log only stage/status,
+and client failures log their error reason for diagnosis if it recurs. This does
+not change refresh intervals, access controls, or substitute unavailable prices.
+
+Cash form review confirmed a short currency hint, left-aligned amount entry,
+and a green native-currency total in USD/EUR/BRL. No BRL conversion caption or
+redundant Base Currency field remains in the Cash creation form. Type checking,
+targeted lint, the opening-lifecycle test and local production build passed.

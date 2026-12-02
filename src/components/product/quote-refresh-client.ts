@@ -137,6 +137,7 @@ async function execute(onDataChanged: () => void) {
       onDataChanged();
     }
   } catch (error) {
+    console.warn("Opening quote check failed", { reason: error instanceof Error ? error.message : "Unknown error" });
     const timedOut = error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name);
     // Replace the previous notice rather than stacking notifications.
     showAppToast({
