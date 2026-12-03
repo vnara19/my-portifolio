@@ -1,4 +1,5 @@
 "use client";
+import { formatChartDay } from "../presentation/chart-date";
 import { useReportingCurrency } from "./reporting-currency-context";
 
 import { useQueryState } from "nuqs";
@@ -25,7 +26,6 @@ const TEAL="#12b5a5";
 // These stacked views use the workspace palette without changing category colors elsewhere.
 const STACK_COLORS:Record<string,string>={"Fixed Income":"#12b5a5",Equities:"#5596d6",Cryptocurrency:"#a58bd4",Commodities:"#91aaa5","Cash Account":"#65c5cc",BRL:"#12b5a5",USD:"#5596d6",EUR:"#a58bd4",BTC:"#91aaa5"};
 const stackColor=(key:string)=>STACK_COLORS[englishLabel(key)]??"#91aaa5";
-const dateLabel=(day:string)=>new Intl.DateTimeFormat("en-GB",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(day));
 
 export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,classLabels,currencyLabels,observations=[],returnObservations=observations,benchmark={points:[],source:"S&P 500",available:false}}:{
   eurUsd?:number|null;history:OverviewHistoryPoint[];selectedMonth:string;classLabels:string[];currencyLabels:string[];
@@ -98,7 +98,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
           <Tooltip cursor={{stroke:"var(--muted-foreground)",strokeDasharray:"3 3"}} content={({active,payload})=>{
             if(!active||!payload?.length)return null;
             const point=payload[0]?.payload as typeof data[number];
-            return <div className="rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur"><p className="mb-2 text-xs text-muted-foreground">{dateLabel(point.day)}</p>{payload.filter(p=>typeof p.value==="number").map(p=><p key={String(p.dataKey)} className="flex gap-4 text-xs"><span style={{color:isPerformance&&p.dataKey==="portfolio"?(Number(p.value)<0?"var(--destructive)":TEAL):isLine?p.color:stackColor(String(p.dataKey))}}>{englishLabel(String(p.name))}</span><span className="ml-auto font-mono">{format(Number(p.value))}</span></p>)}</div>;
+            return <div className="rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur"><p className="mb-2 text-xs text-muted-foreground">{formatChartDay(point.day)}</p>{payload.filter(p=>typeof p.value==="number").map(p=><p key={String(p.dataKey)} className="flex gap-4 text-xs"><span style={{color:isPerformance&&p.dataKey==="portfolio"?(Number(p.value)<0?"var(--destructive)":TEAL):isLine?p.color:stackColor(String(p.dataKey))}}>{englishLabel(String(p.name))}</span><span className="ml-auto font-mono">{format(Number(p.value))}</span></p>)}</div>;
           }}/>
           {isLine?<Area type="linear" dataKey={isPerformance?"portfolio":"total"} name="Portfolio" stroke={isPerformance?"url(#portfolio-performance-sign)":PURPLE} fill={isPerformance?"url(#portfolio-performance-sign)":"url(#portfolio-value-fill)"} fillOpacity={isPerformance?0.12:1} strokeWidth={2.2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>:series.map(key=><Bar key={key} dataKey={key} name={key==="total"?"Portfolio":englishLabel(key)} stackId="portfolio" fill={stackColor(key)} maxBarSize={65} isAnimationActive={false}>{data.map(row=><Cell key={row.month} fill={key==="total"?"var(--primary)":stackColor(key)} fillOpacity={row.month===selectedMonth?1:0.72}/>)}</Bar>)}
           {isPerformance?<Line type="linear" dataKey="spx" name={PORTFOLIO_BENCHMARK_LABEL} stroke="#9ca3af" strokeDasharray="3 3" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/>:null}

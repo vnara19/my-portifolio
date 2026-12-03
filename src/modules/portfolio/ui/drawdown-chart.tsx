@@ -1,4 +1,5 @@
 "use client";
+import { formatChartDay } from "../presentation/chart-date";
 import {useMemo,useState} from 'react';
 import {Area,CartesianGrid,ComposedChart,Line,ReferenceLine,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 import {drawdownHistory,DRAWDOWN_PERIODS,type DrawdownPeriod} from '../domain/drawdown';
@@ -19,7 +20,7 @@ export function DrawdownChart({observations,benchmark,asOf}:{observations:TwrObs
    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/><ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1.5}/>
    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={value=>new Intl.DateTimeFormat('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(value))}/>
    <YAxis domain={['auto',0]} tickCount={8} width={48} tick={{fontSize:10}} tickFormatter={value=>`${value}%`}/>
-   <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="rounded-xl border border-border bg-popover p-3 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{String(label)}</p>{payload.map(item=><p key={String(item.dataKey)} style={{color:item.color}}>{item.name}: {typeof item.value==='number'?`${item.value.toFixed(2)}%`:'—'}</p>)}</div>}/>
+   <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="rounded-xl border border-border bg-popover p-3 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p>{payload.map(item=><p key={String(item.dataKey)} style={{color:item.color}}>{item.name}: {typeof item.value==='number'?`${item.value.toFixed(2)}%`:'—'}</p>)}</div>}/>
    <Area dataKey="portfolio" name="Portfolio" type="linear" stroke="#12b5a5" fill="#12b5a5" fillOpacity={0.12} strokeWidth={2} isAnimationActive={false} connectNulls={false}/>
    <Line dataKey="benchmark" name={PORTFOLIO_BENCHMARK_LABEL} type="linear" stroke="#a1a1aa" strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls={false}/>
   </ComposedChart></ResponsiveContainer>:<p className="text-sm text-muted-foreground">More portfolio history is needed.</p>}</div>
