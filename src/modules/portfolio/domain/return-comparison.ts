@@ -4,7 +4,7 @@ import { returnBaselineDay, type TwrObservation } from './time-weighted-return';
 import type { BenchmarkPoint } from '@/modules/quotes/application/sp500-benchmark';
 import type { MonthlyProfitability } from './overview-analytics';
 
-export const PORTFOLIO_BENCHMARK_LABEL = 'S&P 500 TR';
+export const PORTFOLIO_BENCHMARK_LABEL = 'S&P 500';
 export const TRAILING_RETURN_PERIODS = [
  {key:'1d',label:'1 Day'}, {key:'1w',label:'1 Week'},
  {key:'1m',label:'1 Month'}, {key:'3m',label:'3 Months'},

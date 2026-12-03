@@ -98,3 +98,21 @@ Holdings Performance, all three Monthly Returns controls and bounded horizontal
 table scrolling without page overflow. The local build and type/lint checks
 passed. No portfolio writes, account currency changes, migrations or releases
 were performed for these checks.
+
+### Simplified comparison presentation — 3 December 2026
+
+The visible benchmark label is now consistently S&P 500; its underlying
+^SP500TR total-return series is unchanged. Table subtitles follow the account's
+reporting currency. Requested footer explanations were removed. As requested to
+match the supplied Koyfin screenshots (for example 29.54 minus 9.20 = 20.34),
+Vs. Benchmark retains arithmetic subtraction and displays the percent sign.
+Mathematically that difference is still measured in percentage points; this is a
+presentation convention, not a switch to geometric relative wealth return.
+The accessible caption retains that distinction.
+
+The 1 Day window remains a calendar-day comparison through the portfolio's
+as-of date. When the index has not published a newer close, both boundaries may
+resolve to the same close and produce zero. This does not claim that the last
+two distinct trading sessions had identical closes. Existing missing/stale-data
+rules remain unchanged. Eight focused calculation/provider tests passed after
+these presentation changes; no account or holding data was modified.
