@@ -186,3 +186,12 @@ and was not clipped by the table. The temporary viewport was reset. The earlier
 review also confirmed the Performance selector and Portfolio · TWR legend,
 period selection and unavailable multi-year values. No portfolio, authentication
 or account-preference data was written during validation.
+
+### Display simplification — 3 December 2026
+
+Quantitative Metrics now displays nine rows, excluding Beta, Sharpe and Sortino
+because those remain in Risks. Risks shows only the saved annual Risk-Free Rate
+and its edit link. The trailing 1 Day heading no longer displays the observation
+date; its actual-date alignment and value tooltips are unchanged. This is a
+presentation-only change; formulas, data sources and risk-free dependencies are
+unchanged.
