@@ -145,7 +145,7 @@ function syncFixture() {
     portfolioMonth: { findMany: async () => [{ id: "month", referenceDate: new Date("2026-10-01T00:00:00Z") }] },
     position: { findMany: async () => [{ asset: { quoteSymbol: identity.symbol } }] },
     quoteSymbol: { findMany: async () => registry, updateMany: async () => ({}), update: async () => ({}) },
-    quoteRefreshRun: { updateMany: async () => ({}), findFirst: async () => null, create: async () => ({ id: "run" }), update: async () => ({}) },
+    quoteRefreshRun: { findUnique: async () => null, updateMany: async () => ({}), findFirst: async () => null, create: async () => ({ id: "run" }), update: async () => ({}) },
     quoteRefreshResult: { createMany: async ({ data }: { data: typeof results }) => { results.push(...data); return { count: data.length }; } },
     manualQuote: { deleteMany: async () => ({}) },
   };
@@ -320,4 +320,24 @@ test("an official source outage reuses dated observations for a bounded period",
   assert.equal(stale.status, "FAILED");
   clock += 24 * 60 * 60_000;
   await assert.rejects(loadBook(), /Unavailable/);
+});
+
+test('quote persistence retries an aborted transaction without refetching providers',async()=>{
+ const fixture=syncFixture();let calls=0,fetched=0;
+ const original=fixture.prisma.$transaction.bind(fixture.prisma);
+ Object.assign(fixture.prisma,{$transaction:async(run:Parameters<typeof original>[0])=>{
+  if(++calls===2)throw Object.assign(new Error('transaction expired'),{code:'P2028'});
+  return original(run);
+ }});
+ const result=await syncQuotes({prisma:fixture.prisma,now:new Date('2026-10-04T15:00:00Z'),symbols:[identity.symbol],currentOnly:true,fetchQuotes:async()=>{
+  fetched++;return [{symbol:identity.symbol,provider:'tesouro',status:'SUCCESS',valueBrl:1479.25,quoteDate:'2026-10-02'}];
+ }});
+ assert.equal(fetched,1);assert.equal(calls,3);assert.equal(result.state,'done');
+ assert.equal(fixture.results.length,1);
+});
+test('a successful saved quote run is not written twice after an ambiguous commit response',async()=>{
+ const fixture=syncFixture();
+ Object.assign(fixture.prisma.quoteRefreshRun,{findUnique:async()=>({finishedAt:new Date('2026-10-04T15:00:01Z'),status:'COMPLETED'})});
+ const result=await syncQuotes({prisma:fixture.prisma,now:new Date('2026-10-04T15:00:00Z'),symbols:[identity.symbol],currentOnly:true,fetchQuotes:async()=>[{symbol:identity.symbol,provider:'tesouro',status:'SUCCESS',valueBrl:1479.25,quoteDate:'2026-10-02'}]});
+ assert.equal(result.state,'done');assert.equal(fixture.results.length,0);
 });

@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {transactionsCsv,type TransactionExport} from '../../src/modules/portfolio/domain/transactions-csv';
+const row:TransactionExport={kind:'CONTRIBUTION',occurredOn:new Date('2024-06-07'),quantity:'2',unitPriceBrl:'50',amountBrl:'105',note:'Purchase: 2 × EUR 10; commission EUR 1; FX 5 BRL/EUR. Imported execution 2024-06-07 14:30:00;',transferId:null,asset:{name:'Example',ticker:'ETF',quoteSymbol:'ETF.DE',baseCurrency:'EUR',assetType:'eu-market'},account:'Main'};
+test('transaction CSV retains original fills, fees and time instead of using current FX',()=>{
+ const csv=transactionsCsv([row],[{day:'2024-06-07',currency:'EUR',rate:'9'}]);
+ assert.ok(csv.includes('"Symbol","Side","Qty","Fill Price","Commission","Closing Time"'));
+ assert.ok(csv.includes('"ETF","Buy","2","10","1","2024-06-07 14:30:00","EUR","Buy","21"'));
+});
+test('sales, cash, income and transfers keep their distinct meaning; automatic summaries are excluded',()=>{
+ const sale={...row,kind:'WITHDRAWAL',amountBrl:'95',note:'Sale: 2 × EUR 10; commission EUR 1; FX 5 BRL/EUR.'};
+ assert.ok(transactionsCsv([sale],[]).includes('"Sell","2","10","1","2024-06-07","EUR","Sell","19"'));
+ const cash={...row,note:null,asset:{...row.asset,baseCurrency:'BRL',assetType:'brl-cash'}};
+ assert.ok(transactionsCsv([cash],[]).includes('"BRL","Deposit","105"'));
+ assert.ok(transactionsCsv([{...cash,kind:'INCOME',quantity:'0'}],[]).includes('"BRL","Income"'));
+ assert.ok(transactionsCsv([{...cash,transferId:'internal'}],[]).includes('"Transfer In"'));
+ assert.equal(transactionsCsv([{...cash,note:'Automatic accrual through 2024-06-07'}],[]).split('\r\n').length,2);
+});
+test('missing historical FX blocks an incomplete export and unknown commissions stay blank',()=>{
+ assert.throws(()=>transactionsCsv([{...row,note:null}],[]),/Missing historical/);
+ const csv=transactionsCsv([{...row,note:null}],[{day:'2024-06-06',currency:'EUR',rate:'5'}]);
+ assert.ok(csv.includes('"2","10","","2024-06-07","EUR"'));
+});
+
+
+test('net proceeds and modeled maturity are exported without inventing a sale execution',()=>{
+ const raw={...row,kind:'WITHDRAWAL',note:'Net withdrawal: BRL 90; remaining value recorded separately.',asset:{...row.asset,baseCurrency:'BRL'}};
+ assert.ok(transactionsCsv([raw],[]).includes('"BRL","Sell","90"'));
+ assert.ok(transactionsCsv([{...raw,note:'Maturity exit at recorded value; no cash balance or tax settlement'}],[]).includes('"BRL","Automatic Maturity"'));
+ assert.ok(transactionsCsv([{...raw,kind:'INCOME',quantity:'1',note:null}],[]).includes('"BRL","Capitalized Income"'));
+});

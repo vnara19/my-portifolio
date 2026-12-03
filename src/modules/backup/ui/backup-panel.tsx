@@ -13,7 +13,7 @@ export function BackupPanel() {
         <h2 id="backup-title" className="text-base font-semibold tracking-[-0.025em]">Data Backup</h2>
       </div>
       <div className="mt-5 flex">
-        <a href="/api/positions/export" download className={primaryButtonClass}>
+        <a href="/api/transactions/export" download className={primaryButtonClass}>
           <UploadSimpleIcon aria-hidden="true" size={14} weight="bold" />Export CSV
         </a>
       </div>

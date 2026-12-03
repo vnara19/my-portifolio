@@ -52,3 +52,14 @@ the successful run used a direct connection. A legacy test assertion assumed
 email change had signed out every session; it was corrected to reflect that
 password change keeps the current session while revoking other sessions. These
 failed attempts were cleaned up and were not recorded as successful checks.
+
+
+## 3 December: transaction export replaces positions snapshot in the UI
+
+The Export CSV control now downloads recorded transaction history via
+`/api/transactions/export`. It has 11 columns, with the six TradingView template
+columns first, followed by Currency, Type, Amount, Asset and Account. The final
+authenticated local download contained 95 rows and passed an independent CSV
+shape/currency/numeric validation. Unknown commissions remain empty; automatic
+accrual summaries are excluded and non-trade events are explicitly typed.
+Importers may require column mapping; this is not a universal import format.

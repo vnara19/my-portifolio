@@ -45,3 +45,11 @@ test("JSON depth and prototype keys are rejected before backup processing",()=>{
  assert.throws(()=>assertJsonBudget(JSON.parse('{"__proto__":{"polluted":true}}')),BodyLimitError);
  assert.equal(({} as {polluted?:boolean}).polluted,undefined);
 });
+
+import {rejectForeignRequest} from '../../src/lib/same-origin-request';
+test('JSON mutations reject cross-site, mismatched scheme/host and disguised content types',()=>{
+ const req=(origin:string,site='same-origin',content='application/json',host='portfolio.invalid')=>new Request('https://portfolio.invalid/api/quotes/open-check',{method:'POST',headers:{origin,'sec-fetch-site':site,'content-type':content,host}});
+ assert.equal(rejectForeignRequest(req('https://portfolio.invalid')),null);
+ for(const request of [req('https://evil.invalid'),req('http://portfolio.invalid'),req('https://portfolio.invalid','cross-site'),req('https://portfolio.invalid','same-origin','application/jsonp'),req('https://portfolio.invalid','same-origin','application/json','evil.invalid')])assert.ok(rejectForeignRequest(request));
+ assert.ok(rejectForeignRequest(new Request('https://portfolio.invalid/api/check',{method:'POST',headers:{origin:'https://evil.invalid','content-type':'application/json'}})));
+});

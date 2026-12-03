@@ -4,7 +4,7 @@
 export function rejectForeignRequest(request: Request): Response | null {
   const contentType = request.headers.get("content-type") ?? "";
 
-  if (!contentType.includes("application/json")) {
+  if (contentType.split(";")[0].trim().toLowerCase() !== "application/json") {
     return Response.json({ message: "Send the request as JSON." }, { status: 415 });
   }
 
@@ -15,9 +15,11 @@ export function rejectForeignRequest(request: Request): Response | null {
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
 
-  if (origin && host) {
+  if (origin) {
     try {
-      if (new URL(origin).host !== host) {
+      const expected = new URL(request.url);
+      const supplied = new URL(origin);
+      if (supplied.origin !== expected.origin || (host && supplied.host !== host)) {
         return Response.json({ message: "Origin not allowed." }, { status: 403 });
       }
     } catch {

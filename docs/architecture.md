@@ -580,7 +580,7 @@ Current investment lifecycle, optional Brazilian maturity, net-deposit tracking 
 The shared AppShell exposes an accessible profile menu on Overview, Positions, Quotes, asset details and Settings. Account Settings shows the saved name and immutable email and supports Better Auth password changes only. The former account-email plugin is removed; email-changing paths are rejected. Password changes revoke other sessions, and session cookie caching stays disabled. Registration requires a trimmed name (1–100 characters). New passwords require 8–128 characters with uppercase, lowercase, a digit and a symbol; existing password hashes/logins are unchanged. `scripts/test-account-settings.ts` checks these rules only in an isolated `english099_*` schema and never uses real credentials.
 
 Settings hides the import Versions panel without deleting any import records.
-Data Backup offers `/api/positions/export`, a user-scoped CSV snapshot of the latest
+The protected legacy `/api/positions/export` endpoint provides a user-scoped CSV snapshot of the latest
 positions, including closed positions. It exports dates, account/asset taxonomy,
 quantity/allocation, native and reporting-currency prices/costs/gains, price
 performance and available market risk statistics. Missing metrics are blank.
@@ -1061,3 +1061,29 @@ Formula references: NBIM's GIPS manual (Sharpe and Jensen alpha),
 https://www.nbim.no/contentassets/98750345a7e641558d820573c52e4a8e/2020-gips-manual-in-english.pdf
 and the Morningstar capture definitions published by fi360,
 https://fi360.zendesk.com/hc/en-us/articles/115006033227-Data-Points-for-Investment-Research-and-Morningstar-Definitions
+
+## Daily drawdown and portable export — 3 December 2026
+
+Analysis adds a daily TWR drawdown chart after Quantitative Metrics, in the
+selected reporting currency and against the same historically converted S&P 500
+total-return series. YTD/1Y/3Y/5Y/All controls reset the high-water mark to the
+window baseline; shorter available histories are not extrapolated. Portfolio
+flows do not create drawdown peaks. Benchmark closes carry at most seven days,
+never from a future date; missing history produces gaps, not zeros. Daily
+sampling preserves intramonth losses without a second frequency selector.
+
+Data Backup now exports recorded transaction history using TradingView's six
+leading columns plus Currency, Type, Amount, Asset and Account. Export uses only
+user-scoped stored events and dated acquisition FX, never current FX. Canonical
+trade notes recover exact native fills and commissions only when they reconcile
+with stored ledger values. Unrecorded commissions remain blank. Cash, opening
+balances, income and internal transfers retain distinct types; generated accrual
+summaries are not invented executions. Source timestamps are preserved when
+recorded; otherwise only the recorded date is exported. Older snapshot/JSON APIs
+stay protected and unchanged, but are no longer the Settings download.
+
+Quote persistence retries bounded transient database failures without refetching
+providers. A completed run is detected inside the transaction before replay;
+failure recording also protects an already committed successful run. Constraint
+errors are not retried. Server diagnostics log stage/run/code without credentials
+or private payloads. Normal five-minute visible-page checks remain unchanged.

@@ -1,4 +1,5 @@
 "use client";
+import { DrawdownChart } from "./drawdown-chart";
 import { QuantitativeMetricsTable } from "./quantitative-metrics-table";
 import { ReturnComparisonTables } from "./return-comparison-tables";
 import { PORTFOLIO_BENCHMARK_LABEL } from "../domain/return-comparison";
@@ -67,6 +68,7 @@ export function OverviewAnalytics({overview,observations,usd,benchmark,rate,labe
   <section className={panel} aria-label="Holdings Performance"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">Holdings Performance</h2><details className="relative"><summary aria-label="Holdings Performance settings" className="flex size-9 cursor-pointer list-none items-center justify-center rounded-xl border border-border focus-visible:outline-2 focus-visible:outline-primary">⚙</summary><fieldset className="absolute right-0 top-11 z-20 w-56 space-y-3 rounded-xl border border-border bg-card p-4 text-sm shadow-xl"><legend className="sr-only">Holdings Display</legend><label className="flex items-center justify-between gap-3">Display Sold<input type="checkbox" checked={sold} onChange={e=>setSold(e.target.checked)}/></label><hr className="border-border"/>{[{label:"Absolute",value:true},{label:"Percentage",value:false}].map(m=><label key={m.label} className="flex items-center gap-2"><input type="radio" name="holdings-value" checked={absolute===m.value} onChange={()=>setAbsolute(m.value)}/>{m.label}</label>)}</fieldset></details></div><div className="mt-4 flex gap-1">{["all","gainers","losers"].map(f=><button key={f} type="button" className={button+(filter===f?selected:"")} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f[0].toUpperCase()+f.slice(1)}</button>)}</div><div className="mt-5 space-y-4">{holdings.map(r=><HoldingPerformanceRow key={r.assetId} holding={r} absolute={absolute} scale={scale} totalValue={overview.distribution.assets.find(asset=>asset.key===r.assetId)?.valueUsd??(r.sold?0:null)}/>)}{holdings.length?<PerformanceScale scale={scale} absolute={absolute}/>:<p className="text-sm text-muted-foreground">No matching holdings.</p>}</div></section>
   <ReturnComparisonTables observations={observations} benchmark={benchmark} rows={rows} asOf={asOf}/>
   <QuantitativeMetricsTable observations={observations} benchmark={benchmark} rows={rows} rate={rate}/>
+  <DrawdownChart observations={observations} benchmark={benchmark} asOf={asOf}/>
  </>;
 }
 

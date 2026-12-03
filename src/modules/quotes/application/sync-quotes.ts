@@ -1,3 +1,4 @@
+import { retryTransaction } from "@/lib/retry-transaction";
 import { activeQuotePositionWhere, REQUIRED_REFERENCE_QUOTES } from "../domain/active-quote-usage";
 
 /** Scheduled quote sync reserves execution with a PostgreSQL lock. Fetch only due symbols, retain backoff after failures and preserve independent rate updates. */
@@ -187,9 +188,12 @@ export async function syncQuotes({
             ? QuoteRefreshStatus.FAILED
             : QuoteRefreshStatus.COMPLETED_WITH_ISSUES;
 
-      await prisma.$transaction(
-        (transaction) =>
-          saveResults(transaction, {
+      await retryTransaction(() => prisma.$transaction(
+        async (transaction) => {
+          // A lost commit response must not duplicate or reclassify a completed run.
+          const saved = await transaction.quoteRefreshRun.findUnique({ where: { id: claim.runId }, select: { finishedAt: true, status: true } });
+          if (saved?.finishedAt && (saved.status === QuoteRefreshStatus.COMPLETED || saved.status === QuoteRefreshStatus.COMPLETED_WITH_ISSUES)) return;
+          return saveResults(transaction, {
             runId: claim.runId,
             completed,
             registry: new Map(claim.quoteSymbols.map((symbol) => [symbol.symbol, symbol])),
@@ -199,9 +203,10 @@ export async function syncQuotes({
             fetchedAt,
             status,
             finishedAt: clock(),
-          }),
+          });
+        },
         { maxWait: 10_000, timeout: 60_000 },
-      );
+      ));
 
       outcome = {
         ...outcome,
@@ -214,7 +219,7 @@ export async function syncQuotes({
         ),
       };
     } catch (error) {
-      console.error("The quote update failed.", error);
+      console.error("The quote update failed.", { stage: "save", runId: claim.runId, code: error && typeof error === "object" && "code" in error ? String(error.code) : "UNKNOWN", name: error instanceof Error ? error.name : "Unknown" });
       await recordFailedRun(prisma, claim.runId, results, clock()).catch(() => undefined);
     }
   }
@@ -671,6 +676,8 @@ async function recordFailedRun(
   finishedAt: Date,
 ) {
   await prisma.$transaction(async (transaction) => {
+    const saved = await transaction.quoteRefreshRun.findUnique({ where: { id: runId }, select: { finishedAt: true, status: true } });
+    if (saved?.finishedAt && (saved.status === QuoteRefreshStatus.COMPLETED || saved.status === QuoteRefreshStatus.COMPLETED_WITH_ISSUES)) return;
     if (results && results.length > 0) {
       await transaction.quoteRefreshResult.createMany({
         skipDuplicates: true,

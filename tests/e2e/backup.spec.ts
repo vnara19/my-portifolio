@@ -39,7 +39,7 @@ test("exports all portfolio data in one file", async ({ page }) => {
   expect(backup.tables.targetPlans.length).toBeGreaterThan(0);
 
   await page.goto("/configuracao");
-  await expect(backupPanel(page).getByRole("link", { name: "Export CSV" })).toHaveAttribute("href", "/api/positions/export");
+  await expect(backupPanel(page).getByRole("link", { name: "Export CSV" })).toHaveAttribute("href", "/api/transactions/export");
 });
 
 test("validates a backup, shows its summary and cancels without writing", async ({ page }) => {
