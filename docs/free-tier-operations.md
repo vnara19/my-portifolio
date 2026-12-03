@@ -25,10 +25,10 @@
 - Disable Next.js speculative prefetch for private workspace navigation and
   holding/history links. Main navigation previously forced full-route prefetch,
   including dynamic portfolio calculations. Routes are still loaded on click.
-- Visible-page opening checks run every 15 minutes instead of 5. This reduces
-  scheduled checks by two thirds while the page is continuously visible, not
-  necessarily total CPU by two thirds. Initial opening and manual quote workflows
-  remain available. Existing provider freshness and failure-backoff rules remain.
+- User clarification on 3 December: visible-page opening checks remain every
+  five minutes, prioritizing fresh data. The temporary fifteen-minute interval
+  was reverted. Initial opening and manual quote workflows remain available;
+  individual provider freshness and failure-backoff rules still apply.
 - Deduplicate monthly-position reads by date value within one authenticated React
   server render. No private balances are cached across requests or users.
 - Financial formulas, historical FX, user isolation, login and safety checks are
@@ -92,3 +92,12 @@ References:
 - https://vercel.com/docs/project-configuration/git-configuration
 - https://neon.com/docs/introduction/scale-to-zero
 - https://neon.com/blog/how-to-make-the-most-of-neons-free-plan
+
+## User clarification — 3 December 2026
+
+Restored and verified both Neon computes at 0.25–2 CU. Five-minute automatic
+quote checks are restored in the local build. The user prioritizes freshness and
+performance; do not reduce these to save quota without agreeing on the tradeoff.
+The earlier 0.5 CU ceiling and fifteen-minute interval are superseded. No database
+region was moved: it remains in São Paulo. Vercel region configuration concerns
+future application functions, not a database migration.

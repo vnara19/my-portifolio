@@ -45,6 +45,12 @@ rules and business-day calendars still follow the asset's country.
 Do not edit historical SQL migrations or the source spreadsheet. Keep archived
 history and authorship. Update current docs when implementation changes.
 
+## Performance preferences
+
+- Preserve five-minute visible-page quote checks. Do not trade quote freshness or
+  user-facing performance for lower usage without explaining and agreeing on the
+  tradeoff. Neon must retain its original 0.25–2 CU autoscaling range, as clarified by the user on 3 December.
+
 ## Interface
 
 Before changing UI, read [style guide](docs/style-guide.md). Reuse shared primitives,
