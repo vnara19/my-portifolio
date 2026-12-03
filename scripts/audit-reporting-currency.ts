@@ -1,5 +1,6 @@
 /** Read-only, opt-in reconciliation against the selected account. Never writes portfolio data. */
 import 'dotenv/config';
+import {monthlyReturnYears,trailingReturns} from '../src/modules/portfolio/domain/return-comparison';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {getPrismaClient} from '../src/lib/prisma';
@@ -88,6 +89,23 @@ async function main(){
    });
    const convertedBenchmark=await getOverviewBenchmark(benchmark,returnBaselineDay(performance),asOf,currency);
    const monthly=monthlyProfitability(performance,convertedBenchmark.points,asOf);
+   const trailing=trailingReturns(performance,convertedBenchmark.points,asOf);
+   for(const key of ['1m','3m','ytd','1y'] as const){
+    const table=trailing.find(row=>row.key===key)!;
+    const chart=chartPeriodChange(performance,asOf,key,null).percent;
+    if(table.portfolio!==null&&chart!==null)close(table.portfolio,chart,1e-8);
+    if(table.difference!==null)close(table.difference,table.portfolio!-table.benchmark!,1e-8);
+   }
+   for(const year of monthlyReturnYears(monthly)){
+    const selected=monthly.filter(row=>row.month.startsWith(year.year));
+    for(const key of ['portfolio','benchmark'] as const){
+     const values=selected.map(row=>row[key]);
+     if(values.every(value=>value!==null))close(year.annual[key]!, (values.reduce<number>((n,v)=>n*(1+v!/100),1)-1)*100,1e-8);
+     else assert.equal(year.annual[key],null);
+     year.months.forEach(row=>assert.equal(row[key],monthly.find(point=>point.month===row.month)?.[key]??null));
+    }
+    if(year.annual.difference!==null)close(year.annual.difference,year.annual.portfolio!-year.annual.benchmark!,1e-8);
+   }
    const risk=riskMetrics(monthly,user.riskFreeRate.toNumber());
    const expectedRisk=independentRisk(monthly,user.riskFreeRate.toNumber());
    for(const key of ['beta','sharpe','sortino','benchmarkSharpe','benchmarkSortino'] as const){

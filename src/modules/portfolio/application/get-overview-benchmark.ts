@@ -13,7 +13,7 @@ export async function getOverviewBenchmark(benchmark: Sp500Benchmark, from?: str
   const baseline = benchmark.points.filter(p => p.day <= from).at(-1);
   if (!baseline) return unavailable;
   const points = benchmark.points.filter(p => p.day >= baseline.day && p.day <= through);
-  if (currency === "USD") return { points, source: `${benchmark.source} · USD`, available: points.length > 0 };
+  if (currency === "USD") return { points: benchmark.points.filter(point => point.day <= through), source: `${benchmark.source} · USD`, available: points.length > 0 };
   const rates = await db.dailyQuote.findMany({
     where: { symbol: { in: currency === "BRL" ? ["USD"] : ["USD", "EUR"] }, quoteDate: {
       gte: new Date(Date.parse(baseline.day) - 7 * 86400000), lte: new Date(through),

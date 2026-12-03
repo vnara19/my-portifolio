@@ -979,3 +979,35 @@ checked dated transactions, native amounts, classification, no auto-accrual and
 separate-user holdings; its disposable schema was removed. Local browser review
 confirmed the Cash form and restored CDB daily columns without saving test
 holdings in the real portfolio. No production or Vercel release was performed.
+
+### Portfolio benchmark and return tables (3 December 2026)
+
+Portfolio Change, Portfolio Profitability, portfolio risk comparisons and the new
+Trailing Returns / Monthly Returns tables share S&P 500 Total Return (^SP500TR),
+displayed consistently as S&P 500 TR. This is the total-return index, including
+reinvested constituent dividends, not the SPX price-only index or SPY ETF. The
+separate market quote strip remains explicitly a price-index reference.
+
+Analysis adds Trailing Returns and Monthly Returns after Holdings Performance.
+Both reuse the existing reporting-currency TWR observations and converted public
+benchmark; they do not add periodic requests or database writes. Portfolio
+income counts when recorded in the ledger or included in fund NAV; missing
+cash dividends are not inferred. Deposits/withdrawals are external flows, not
+returns. Paid income is retained through the existing TWR cash-flow convention.
+
+Trailing ranges are one day, seven days, thirty days, three calendar months,
+MTD/QTD/YTD, one calendar year and three/five/ten-year CAGR. Full trailing spans
+require portfolio coverage; calendar-to-date periods can start at inception,
+with the benchmark starting at the same boundary. Multi-year CAGR uses the full
+requested duration; a younger portfolio is not silently annualized as that span.
+USD benchmark history remains available before portfolio inception when the
+public source covers it. Converted reference histories require dated FX coverage;
+missing coverage stays unavailable rather than substituting current FX.
+
+Monthly and annual views offer Portfolio, Benchmark and Vs. Benchmark. Annual
+returns compound each recorded month's return; current and inception periods may
+be partial. Excess returns are arithmetic percentage-point differences of the
+underlying monthly/annual returns, never a compound of monthly differences.
+Negative/positive cells use existing semantic colors; unavailable values are
+em dashes. Tables scroll within their panels on phones, with a pinned first
+column and accessible group controls.

@@ -68,3 +68,33 @@ Cash form review confirmed a short currency hint, left-aligned amount entry,
 and a green native-currency total in USD/EUR/BRL. No BRL conversion caption or
 redundant Base Currency field remains in the Cash creation form. Type checking,
 targeted lint, the opening-lifecycle test and local production build passed.
+
+
+## Return comparison tables — 3 December 2026
+
+The new table calculations passed seven focused return tests (funding, withdrawals,
+dividends, commissions, partial inception periods, CAGR, leap-day boundaries,
+missing observations and common dated currency conversions). The full existing
+suite plus these tests passed (359 tests); an additional provider-window test
+passed for the ten-year anniversary boundary. A ten-day buffer keeps preceding
+market closes available when an anniversary falls on a weekend.
+
+Read-only focused checks against current saved data passed in USD, EUR and BRL:
+941 observations through 3 December, 11 trailing windows, 32 monthly observations
+and three calendar-year rows. Portfolio 1M/3M/YTD/1Y returns matched the existing
+chart functions; monthly and compounded annual values matched Portfolio
+Profitability; differences matched portfolio minus benchmark in percentage points.
+The earlier complete 940-observation financial audit was also replayed through
+the new table functions in each currency and passed.
+
+The first broad live attempt was interrupted by a closed Neon connection, and a
+retry timed out downloading a public historical source. These were availability
+failures, not passing reconciliations. The subsequent focused live checks passed;
+no fabricated zero or replacement benchmark was used. Native position risk/price
+metrics and the separate price quote strip were not redefined.
+
+Desktop and 440-pixel mobile browser review confirmed both new panels below
+Holdings Performance, all three Monthly Returns controls and bounded horizontal
+table scrolling without page overflow. The local build and type/lint checks
+passed. No portfolio writes, account currency changes, migrations or releases
+were performed for these checks.

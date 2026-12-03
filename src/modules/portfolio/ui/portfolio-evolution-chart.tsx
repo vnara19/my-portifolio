@@ -11,6 +11,7 @@ import { CHART_PERIODS, type ChartPeriod } from "../domain/chart-period";
 import { returnBaselineDay, timeWeightedReturns, type TwrObservation } from "../domain/time-weighted-return";
 import { chartPeriodChange, portfolioPeriodStart } from "../domain/period-performance";
 import { formatCurrency, formatMonthCompact } from "../presentation/portfolio-format";
+import { PORTFOLIO_BENCHMARK_LABEL } from "../domain/return-comparison";
 import type { Sp500Benchmark } from "@/modules/quotes/application/sp500-benchmark";
 import { useTouchTooltip } from "./use-touch-tooltip";
 
@@ -80,7 +81,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
     </div>
     {isPerformance?<div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
       <span title="Portfolio TWR is measured in the selected portfolio currency and includes exchange-rate changes. Monetary values use that currency."><span className="mr-2 inline-block size-2 rounded-full" style={{backgroundColor:TEAL}}/>Portfolio · TWR</span>
-      <span title={benchmark.source}><span className="mr-2 inline-block size-2 rounded-full bg-neutral-400"/>S&amp;P 500 · Total Return</span>
+      <span title={benchmark.source}><span className="mr-2 inline-block size-2 rounded-full bg-neutral-400"/>{PORTFOLIO_BENCHMARK_LABEL}</span>
     </div>:null}
     <div className="h-[310px] w-full sm:h-[360px]" {...touch.containerProps}>
       <ResponsiveContainer width="100%" height="100%">
@@ -100,7 +101,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
             return <div className="rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur"><p className="mb-2 text-xs text-muted-foreground">{dateLabel(point.day)}</p>{payload.filter(p=>typeof p.value==="number").map(p=><p key={String(p.dataKey)} className="flex gap-4 text-xs"><span style={{color:isPerformance&&p.dataKey==="portfolio"?(Number(p.value)<0?"var(--destructive)":TEAL):isLine?p.color:stackColor(String(p.dataKey))}}>{englishLabel(String(p.name))}</span><span className="ml-auto font-mono">{format(Number(p.value))}</span></p>)}</div>;
           }}/>
           {isLine?<Area type="linear" dataKey={isPerformance?"portfolio":"total"} name="Portfolio" stroke={isPerformance?"url(#portfolio-performance-sign)":PURPLE} fill={isPerformance?"url(#portfolio-performance-sign)":"url(#portfolio-value-fill)"} fillOpacity={isPerformance?0.12:1} strokeWidth={2.2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>:series.map(key=><Bar key={key} dataKey={key} name={key==="total"?"Portfolio":englishLabel(key)} stackId="portfolio" fill={stackColor(key)} maxBarSize={65} isAnimationActive={false}>{data.map(row=><Cell key={row.month} fill={key==="total"?"var(--primary)":stackColor(key)} fillOpacity={row.month===selectedMonth?1:0.72}/>)}</Bar>)}
-          {isPerformance?<Line type="linear" dataKey="spx" name="S&P 500 TR" stroke="#9ca3af" strokeDasharray="3 3" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/>:null}
+          {isPerformance?<Line type="linear" dataKey="spx" name={PORTFOLIO_BENCHMARK_LABEL} stroke="#9ca3af" strokeDasharray="3 3" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/>:null}
         </ComposedChart>
       </ResponsiveContainer>
     </div>

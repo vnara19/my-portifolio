@@ -88,8 +88,15 @@ export async function fetchYahooPrice(symbol: string, timeoutMs?: number) {
 }
 
 
-export async function fetchYahooDailyHistory(symbol: string, years = 3) {
-  const result = await fetchChart(symbol, `${years}y`);
+export async function fetchYahooDailyHistory(symbol: string, years = 3, boundaryBufferDays = 0) {
+  // A trailing anniversary may be a weekend; include its preceding market close.
+  const through = new Date();
+  const from = new Date(through);
+  from.setUTCFullYear(from.getUTCFullYear() - years);
+  from.setUTCDate(from.getUTCDate() - boundaryBufferDays);
+  const result = await fetchChart(symbol, `${years}y`, undefined, boundaryBufferDays > 0
+    ? { from: Math.floor(from.getTime() / 1000), to: Math.floor(through.getTime() / 1000) + 86400 }
+    : undefined);
   return dailyHistory(result, symbol);
 }
 
