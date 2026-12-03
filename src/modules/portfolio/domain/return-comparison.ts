@@ -38,6 +38,17 @@ export function trailingReturns(points:TwrObservation[],benchmark:BenchmarkPoint
  const history=points.filter(point=>point.day<=asOf);
  const inception=returnBaselineDay(history);
  return TRAILING_RETURN_PERIODS.map(period=>{
+  if(period.key==='1d'){
+   // Use actual index observation dates, including across weekends/holidays.
+   const dated=[...new Map(benchmark.filter(point=>point.day<=asOf&&Number.isFinite(point.value)&&point.value>0).map(point=>[point.day,point])).values()].sort((a,b)=>a.day.localeCompare(b.day));
+   const end=dated.at(-1),start=dated.at(-2);
+   const valid=Boolean(start&&end&&Date.parse(asOf)-Date.parse(end.day)<=7*86400000&&Date.parse(end.day)-Date.parse(start.day)<=7*86400000);
+   const from=start?.day??startDay(asOf,'1d'),through=end?.day??asOf;
+   const covered=valid&&Boolean(inception&&inception<=from)&&history.some(point=>point.day===through)&&Boolean(history.some(point=>point.day===from)||from===inception);
+   const portfolio=covered?periodChange(history,from,through,null,from===inception).percent:null;
+   const market=valid?(end!.value/start!.value-1)*100:null;
+   return {key:period.key,label:period.label,from,through,...comparison(portfolio,market)};
+  }
   const requested=startDay(asOf,period.key);
   const partial=['mtd','qtd','ytd'].includes(period.key);
   const from=partial&&inception&&inception>requested?inception:requested;

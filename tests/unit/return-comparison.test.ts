@@ -35,7 +35,7 @@ test('CAGR is annualized only after the entire requested span exists; leap-day b
 });
 test('unavailable benchmark never falls back to a different index or fabricates zero',()=>{
  const p=[point('2026-12-01',100),point('2026-12-02',110)];
- const r=pick(trailingReturns(p,[],'2026-12-02'),'1d');close(r.portfolio,10);assert.equal(r.benchmark,null);assert.equal(r.difference,null);
+ const r=pick(trailingReturns(p,[],'2026-12-02'),'1d');assert.equal(r.portfolio,null);assert.equal(r.benchmark,null);assert.equal(r.difference,null);
  const stale=pick(trailingReturns(p,[{day:'2026-11-01',value:100}],'2026-12-02'),'1d');assert.equal(stale.benchmark,null);
 });
 test('currency conversion changes relative returns correctly and preserves identical source comparisons',()=>{
@@ -56,4 +56,21 @@ test('paid dividends remain investment return, while contributions and commissio
  close(dividends.portfolio,5);close(dividends.difference,0);
  const commission=pick(trailingReturns([point('2026-12-02',99,100)],b,'2026-12-02'),'mtd');
  close(commission.portfolio,-1);
+});
+
+
+test('one day uses the latest two actual benchmark dates and the same portfolio window',()=>{
+ const p=[point('2026-11-27',100),point('2026-11-30',220,100),point('2026-12-01',500)];
+ const b=[{day:'2026-11-27',value:100},{day:'2026-11-30',value:105}];
+ const r=pick(trailingReturns(p,b,'2026-12-01'),'1d');
+ assert.equal(r.from,'2026-11-27');assert.equal(r.through,'2026-11-30');
+ close(r.portfolio,10);close(r.benchmark,5);close(r.difference,5);
+ const missing=pick(trailingReturns([p[0],p[2]],b,'2026-12-01'),'1d');
+ assert.equal(missing.portfolio,null);assert.equal(missing.difference,null);close(missing.benchmark,5);
+ const stale=pick(trailingReturns(p,b,'2026-12-10'),'1d');
+ assert.equal(stale.portfolio,null);assert.equal(stale.benchmark,null);
+ const unchanged=pick(trailingReturns(p,[b[0],{...b[1],value:100}],'2026-12-01'),'1d');
+ close(unchanged.benchmark,0);
+ const future=pick(trailingReturns(p,[...b,{day:'2026-12-02',value:200}],'2026-12-01'),'1d');
+ close(future.benchmark,5);
 });

@@ -116,3 +116,20 @@ resolve to the same close and produce zero. This does not claim that the last
 two distinct trading sessions had identical closes. Existing missing/stale-data
 rules remain unchanged. Eight focused calculation/provider tests passed after
 these presentation changes; no account or holding data was modified.
+
+### Latest observed daily comparison — 3 December 2026
+
+The 1 Day column now uses the last two distinct valid index observation dates
+at or before the report date, and measures portfolio TWR over those exact dates.
+The ending date is displayed below the column heading. Weekends and holidays
+therefore do not create a zero merely by carrying forward one close twice.
+Missing portfolio endpoint observations suppress portfolio/excess values; missing
+or stale index observations suppress the comparison rather than invent returns.
+An unchanged index value on two actual dates remains a legitimate zero.
+Other trailing periods and monthly/annual returns are unchanged.
+Eight focused return tests passed, including common-date cash-flow adjustment,
+weekend gaps, future-date exclusion, missing observations and true zero returns.
+
+The full unit suite passed (361 tests). Read-only checks of current saved data
+passed in USD, EUR and BRL (941 observations, 11 trailing periods, 32 monthly
+observations and three calendar years per currency). The local build passed.
