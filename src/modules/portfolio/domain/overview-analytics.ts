@@ -1,3 +1,4 @@
+import { monthlyRiskFreeRate } from "./risk-free-rate";
 import { periodChange } from "./period-performance";
 import { returnBaselineDay, type TwrObservation } from "./time-weighted-return";
 import type { BenchmarkPoint } from "@/modules/quotes/application/sp500-benchmark";
@@ -24,15 +25,16 @@ export function monthlyProfitability(points:TwrObservation[],benchmark:Benchmark
 const mean=(values:number[])=>values.reduce((a,b)=>a+b,0)/values.length;
 export function riskMetrics(rows:MonthlyProfitability[],annualRate:number|null){
  const complete=rows.filter(r=>r.complete);
+ const monthlyRate=monthlyRiskFreeRate(annualRate);
  const unavailable={beta:null,sharpe:null,sortino:null,benchmarkSharpe:null,benchmarkSortino:null,months:complete.length};
- if(complete.length<2||annualRate===null||!Number.isFinite(annualRate)||annualRate<0||annualRate>100||complete.some(r=>r.portfolio===null||r.benchmark===null))return unavailable;
+ if(complete.length<2||monthlyRate===null||complete.some(r=>r.portfolio===null||r.benchmark===null))return unavailable;
  const p=complete.map(r=>r.portfolio!/100),b=complete.map(r=>r.benchmark!/100),pm=mean(p),bm=mean(b);
  const variance=mean(b.map(v=>(v-bm)**2));
  const ratio=(values:number[])=>{
-  const average=mean(values),excess=average-annualRate/1200;
-  const deviation=Math.sqrt(mean(values.map(v=>(v-average)**2)));
-  const downside=Math.sqrt(mean(values.map(v=>Math.min(0,v-annualRate/1200)**2)));
-  return {sharpe:deviation>1e-12?excess/deviation:null,sortino:downside>1e-12?excess/downside:null};
+  const average=mean(values),excess=average-monthlyRate;
+  const deviation=Math.sqrt(values.reduce((sum,v)=>sum+(v-average)**2,0)/(values.length-1));
+  const downside=Math.sqrt(mean(values.map(v=>Math.min(0,v-monthlyRate)**2)));
+  return {sharpe:deviation>1e-12?excess/deviation*Math.sqrt(12):null,sortino:downside>1e-12?excess/downside*Math.sqrt(12):null};
  };
  const portfolio=ratio(p),market=ratio(b);
  return {beta:variance>1e-12?mean(p.map((v,i)=>(v-pm)*(b[i]-bm)))/variance:null,...portfolio,benchmarkSharpe:market.sharpe,benchmarkSortino:market.sortino,months:complete.length};

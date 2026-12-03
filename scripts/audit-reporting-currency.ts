@@ -41,7 +41,7 @@ function independentRisk(rows:ReturnType<typeof monthlyProfitability>,annual:num
  if(complete.length<2||complete.some(row=>row.portfolio===null||row.benchmark===null))return empty;
  const p=complete.map(row=>row.portfolio!/100),b=complete.map(row=>row.benchmark!/100),mean=(v:number[])=>v.reduce((sum,n)=>sum+n,0)/v.length;
  const pm=mean(p),bm=mean(b),bv=mean(b.map(n=>(n-bm)**2));
- const ratios=(v:number[])=>{const m=mean(v),excess=m-annual/1200,sd=Math.sqrt(mean(v.map(n=>(n-m)**2))),down=Math.sqrt(mean(v.map(n=>Math.min(n-annual/1200,0)**2)));return {sharpe:sd>1e-12?excess/sd:null,sortino:down>1e-12?excess/down:null};};
+ const ratios=(v:number[])=>{const m=mean(v),excess=m-(Math.pow(1+annual/100,1/12)-1),sd=Math.sqrt(v.reduce((sum,n)=>sum+(n-m)**2,0)/(v.length-1)),down=Math.sqrt(mean(v.map(n=>Math.min(n-(Math.pow(1+annual/100,1/12)-1),0)**2)));return {sharpe:sd>1e-12?excess/sd*Math.sqrt(12):null,sortino:down>1e-12?excess/down*Math.sqrt(12):null};};
  const pr=ratios(p),br=ratios(b);
  return {beta:bv>1e-12?mean(p.map((n,i)=>(n-pm)*(b[i]-bm)))/bv:null,...pr,benchmarkSharpe:br.sharpe,benchmarkSortino:br.sortino};
 }

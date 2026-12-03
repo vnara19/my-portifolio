@@ -44,7 +44,7 @@ export function RiskFreeRateEditor({ rate, children }: { rate: number; children?
     <ReportingCurrencyEditor />
     <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-6" aria-label="Risk-Free Rate">
       <h2 className="text-base font-semibold tracking-[-0.025em]">Risk-Free Rate</h2>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">Annual reference rate for Sharpe Ratio and Sortino Ratio in {currency}. Review this rate when changing portfolio currency. Changing it does not change your gains.</p>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">Annual reference rate for Alpha, Sharpe Ratio and Sortino Ratio in {currency}. Review this rate when changing portfolio currency. Changing it does not change your gains.</p>
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)_84px] items-center gap-3">
         <StepSlider value={invalid ? saved : value!} max={MAX_RISK_FREE_RATE} largeStep={5} label="Risk-Free Rate band"
           valueText={(current) => `${format(current)} percent per year`} onChange={(next) => setDraft(format(next))} />

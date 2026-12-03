@@ -16,6 +16,7 @@ export async function saveRiskFreeRateAction(input: unknown) {
     await db.user.update({ where: { id: user.id }, data: { riskFreeRate: parsed } });
     revalidatePath("/");
     revalidatePath("/configuracao");
+    revalidatePath("/analysis");
     return { ok: true, message: "Risk-Free Rate saved. Risk metrics have been recalculated." };
   } catch (error) {
     unstable_rethrow(error);

@@ -43,3 +43,9 @@ test("USD profit does not reconvert with EUR FX and survives a full withdrawal",
  const points=[{day:"2025-01-01",value:100,flow:100},{day:"2025-01-02",value:0,flow:-110}];
  assert.deepEqual(profitHistory(points,points,[{day:"2025-01-02",value:10}],[],true).at(-1),{day:"2025-01-02",profit:10,realized:10});
 });
+
+import { monthlyRiskFreeRate } from '../../src/modules/portfolio/domain/risk-free-rate';
+test('effective annual risk-free percentage compounds exactly from its monthly equivalent',()=>{
+ for(const annual of [0,2,10,100])assert.ok(Math.abs((Math.pow(1+monthlyRiskFreeRate(annual)!,12)-1)*100-annual)<1e-8);
+ for(const invalid of [null,-1,101,NaN,Infinity])assert.equal(monthlyRiskFreeRate(invalid),null);
+});

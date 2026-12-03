@@ -17,7 +17,7 @@ import { useTouchTooltip } from "./use-touch-tooltip";
 
 type Mode = "value" | "performance" | "class" | "currency";
 const MODES: {key:Mode;label:string}[] = [
-  {key:"value",label:"Value"},{key:"performance",label:"Performance · TWR"},
+  {key:"value",label:"Value"},{key:"performance",label:"Performance"},
   {key:"class",label:"Class"},{key:"currency",label:"Currency"},
 ];
 const PURPLE="#a66bd4";

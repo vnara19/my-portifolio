@@ -1011,3 +1011,41 @@ underlying monthly/annual returns, never a compound of monthly differences.
 Negative/positive cells use existing semantic colors; unavailable values are
 em dashes. Tables scroll within their panels on phones, with a pinned first
 column and accessible group controls.
+
+## Quantitative comparison — 3 December 2026
+
+Analysis ends with twelve quantitative metrics, after Monthly Returns. The table
+uses paired, contiguous, completed calendar months in the account reporting
+currency and the same ^SP500TR benchmark as the charts. Periods are 1Y, 3Y, 5Y,
+10Y and All; fixed windows require all requested months. Partial first/current
+months are excluded. Both columns use identical dates; no new quote requests or
+private financial caches are introduced.
+
+Annualized return compounds monthly TWR and raises wealth to 12/n. Volatility is
+sample monthly standard deviation times sqrt(12). Correlation and beta use paired
+monthly covariance. Jensen alpha is 12 times mean monthly CAPM residual, using
+the equivalent monthly rate compounded from the configured effective annual rate. Active Return is the
+difference of annualized geometric returns, displayed with the same percent-sign
+convention as Vs. Benchmark. Capture ratios divide annualized geometric returns
+from only positive/negative benchmark months. Positive Months counts strictly
+positive completed months. Maximum drawdown uses daily flow-adjusted TWR wealth
+and daily index levels over those same complete-month boundaries; it includes
+intramonth losses. Invalid or unavailable data and undefined denominators yield
+null, never an estimated zero.
+
+Sharpe and Sortino in Risks and the new table share annualized ratios: monthly
+mean excess return divided by sample standard deviation (Sharpe) or root mean
+squared shortfall below the monthly risk-free rate (Sortino), times sqrt(12).
+This corrects the former monthly-scale display. Conventional sqrt-time scaling
+assumes uncorrelated monthly returns; these are historical estimates, not forecasts.
+The configured risk-free assumption is unchanged when switching currency.
+
+Help buttons reuse the Base UI tooltip primitive, with hover, focus and touch
+activation, Escape/outside dismissal and portaled positioning to avoid clipping
+inside a scrolling table. The Overview selector reads Performance; its legend
+continues identifying Portfolio · TWR.
+
+Formula references: NBIM's GIPS manual (Sharpe and Jensen alpha),
+https://www.nbim.no/contentassets/98750345a7e641558d820573c52e4a8e/2020-gips-manual-in-english.pdf
+and the Morningstar capture definitions published by fi360,
+https://fi360.zendesk.com/hc/en-us/articles/115006033227-Data-Points-for-Investment-Research-and-Morningstar-Definitions

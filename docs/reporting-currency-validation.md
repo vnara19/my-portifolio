@@ -133,3 +133,56 @@ weekend gaps, future-date exclusion, missing observations and true zero returns.
 The full unit suite passed (361 tests). Read-only checks of current saved data
 passed in USD, EUR and BRL (941 observations, 11 trailing periods, 32 monthly
 observations and three calendar years per currency). The local build passed.
+
+
+## Quantitative metrics and risk-free audit — 3 December 2026
+
+The twelve-metric table uses the same reporting-currency portfolio observations
+and S&P 500 total-return history as Analysis. Completed monthly samples exclude
+partial first/current months. Daily maximum drawdown uses flow-adjusted wealth
+within the selected complete-month boundaries. Tables show only TWR and the
+selected reporting currency; quantitative columns fit a 280px minimum table,
+with wrapping labels and compact mobile figures rather than forced 400px width.
+Trailing/monthly multi-period matrices retain bounded horizontal scrolling.
+
+The account's saved risk-free rate is passed from AnalysisPage to both Risks
+and Quantitative Metrics. Alpha, Sharpe and Sortino use it; the other nine
+quantitative metrics and the trailing/monthly returns must not change when only
+this rate changes. Saving now explicitly invalidates Analysis, and Settings
+identifies Alpha alongside Sharpe/Sortino. Audits vary the rate in memory only;
+no user preferences are changed.
+
+Annualized Sharpe/Sortino are the conventional monthly estimates scaled by
+sqrt(12), consistent in both views; this does not restrict the sample to one year.
+Sharpe uses sample volatility; Sortino uses the root mean squared downside
+shortfall. The annual input is treated as an effective annual percentage and
+converted to its equivalent compounded monthly rate. Tests verify recombination
+back to the annual input and sensitivity/invariance in three currency scenarios.
+The saved risk-free assumption is not automatically exchanged or replaced on a
+currency change; Settings asks the user to review that assumption.
+
+The full unit suite passed (369 tests). Read-only live table reconciliation
+passed in USD, EUR and BRL with 941 daily observations, 32 monthly observations,
+11 trailing periods and 12 quantitative metrics using 30 completed months.
+Independent calculations cover annualization, sample volatility, correlation,
+beta, alpha, Sharpe, Sortino, active return, capture and positive months, plus
+risk-free sensitivity. Daily drawdown has known-path tests including intramonth
+losses and added capital. Different reporting currencies need not produce equal
+returns or risk: each currency uses its own dated converted wealth series.
+
+The expanded read-only audit also passed on all 20 recorded positions and 941
+observations per currency. It independently reconciled dated portfolio TWR,
+reporting-currency valuations, monetary gains/profit, period returns, annual
+compounding, risk ratios, distribution totals/shares and price/FX/cost gain
+breakdown sums where applicable. Native Price/Performance/Risk fields stayed
+identical across reporting-currency runs. Each currency used the same saved
+account risk-free setting. This validates internal calculations against stored
+inputs; it does not certify external vendor quotes against broker statements.
+
+Final browser checks confirmed the three identical TWR · USD subtitles and the
+quantitative table fitting without horizontal scrolling at 440px (356px table)
+and 390px (306px table). Help opened on activation, dismissed outside/on Escape,
+and was not clipped by the table. The temporary viewport was reset. The earlier
+review also confirmed the Performance selector and Portfolio · TWR legend,
+period selection and unavailable multi-year values. No portfolio, authentication
+or account-preference data was written during validation.
