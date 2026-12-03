@@ -10,11 +10,11 @@ export function BackupPanel() {
     <section id="backup" className="premium-panel scroll-mt-32 rounded-[24px] p-5 sm:p-6" aria-labelledby="backup-title">
       <div className="flex items-center gap-2">
         <ArchiveIcon aria-hidden="true" className="text-primary" size={16} weight="duotone" />
-        <h2 id="backup-title" className="text-base font-semibold tracking-[-0.025em]">Data backup</h2>
+        <h2 id="backup-title" className="text-base font-semibold tracking-[-0.025em]">Data Backup</h2>
       </div>
       <div className="mt-5 flex">
-        <a href="/api/backup" download className={primaryButtonClass}>
-          <UploadSimpleIcon aria-hidden="true" size={14} weight="bold" />Export backup
+        <a href="/api/positions/export" download className={primaryButtonClass}>
+          <UploadSimpleIcon aria-hidden="true" size={14} weight="bold" />Export CSV
         </a>
       </div>
     </section>

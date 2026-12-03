@@ -9,7 +9,6 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 
 import { consumeRateLimit } from "@/lib/rate-limit";
-import { accountSecurity } from "./account-security";
 import { getPrismaClient } from "@/lib/prisma";
 import { allowedHosts, originOf } from "@/modules/auth/access";
 
@@ -60,6 +59,14 @@ function createAuth() {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (["/account-email", "/change-email"].includes(ctx.path) || ctx.path === "/update-user" && ctx.body && "email" in ctx.body) {
+          throw new APIError("FORBIDDEN", { message: "The account email cannot be changed." });
+        }
+        if (ctx.path === "/sign-up/email") {
+          const parsedName = z.string().trim().min(1).max(100).safeParse(ctx.body?.name);
+          if (!parsedName.success) throw new APIError("BAD_REQUEST", { message: "Enter your name (up to 100 characters).", code: "INVALID_NAME" });
+          ctx.body.name = parsedName.data;
+        }
         if (["/sign-up/email", "/sign-in/email"].includes(ctx.path) && typeof ctx.body?.email === "string") {
           ctx.body.email = ctx.body.email.trim().toLowerCase();
           if (!z.email().max(254).safeParse(ctx.body.email).success) {
@@ -106,7 +113,7 @@ function createAuth() {
     advanced: { database: { generateId: "uuid" }, defaultCookieAttributes: { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" } },
     telemetry: { enabled: false },
 
-    plugins: [accountSecurity(), nextCookies()],
+    plugins: [nextCookies()],
   });
 }
 

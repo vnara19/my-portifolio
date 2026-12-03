@@ -32,6 +32,7 @@ test.describe("without a session", () => {
 
   test("data routes return 401", async ({ request }) => {
     expect((await request.get("/api/backup")).status()).toBe(401);
+    expect((await request.get("/api/positions/export")).status()).toBe(401);
     const check = await request.post("/api/quotes/open-check", { data: {} });
     expect(check.status()).toBe(401);
   });
@@ -42,6 +43,7 @@ test.describe("without a session", () => {
     const password = `Test!9${crypto.randomUUID()}`;
     await page.goto("/entrar");
     await page.getByRole("button", { name: "Create an Account", exact: true }).click();
+    await page.getByLabel("Name", { exact: true }).fill("Portfolio Tester");
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Create an Account", exact: true }).click();

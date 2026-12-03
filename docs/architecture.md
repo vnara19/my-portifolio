@@ -577,7 +577,19 @@ Current investment lifecycle, optional Brazilian maturity, net-deposit tracking 
 
 ### Account controls
 
-The shared AppShell exposes an accessible profile menu on Overview, Positions, Quotes, asset details and Settings. Account Settings uses Better Auth password changes and a password-confirmed `/api/auth/account-email` endpoint. Email changes keep the user ID and portfolio ownership, clear email verification, revoke all sessions and require a new sign-in; password changes revoke other sessions. Session cookie caching is disabled so revoked sessions cannot retain cached access. The email endpoint is limited to five attempts per minute and uses authoritative sensitive-session middleware plus the existing origin checks. No real credentials are used by `scripts/test-account-settings.ts`; it requires an isolated `english099_*` schema.
+The shared AppShell exposes an accessible profile menu on Overview, Positions, Quotes, asset details and Settings. Account Settings shows the saved name and immutable email and supports Better Auth password changes only. The former account-email plugin is removed; email-changing paths are rejected. Password changes revoke other sessions, and session cookie caching stays disabled. Registration requires a trimmed name (1–100 characters). New passwords require 8–128 characters with uppercase, lowercase, a digit and a symbol; existing password hashes/logins are unchanged. `scripts/test-account-settings.ts` checks these rules only in an isolated `english099_*` schema and never uses real credentials.
+
+Settings hides the import Versions panel without deleting any import records.
+Data Backup offers `/api/positions/export`, a user-scoped CSV snapshot of the latest
+positions, including closed positions. It exports dates, account/asset taxonomy,
+quantity/allocation, native and reporting-currency prices/costs/gains, price
+performance and available market risk statistics. Missing metrics are blank.
+The CSV uses ISO dates, decimal-point numbers, UTF-8 BOM, RFC 4180 quoting and
+formula-neutralized text. It reuses audited position metrics rather than
+recalculating FX. Authentication, cross-site blocking, rate limiting and no-store
+headers protect the download. The existing JSON backup API and restore format
+remain unchanged for compatibility; the CSV is a positions snapshot, not a
+replacement serialization of transaction history or authentication data.
 
 ## Portfolio Distribution
 

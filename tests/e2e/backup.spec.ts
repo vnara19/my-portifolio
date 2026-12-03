@@ -14,7 +14,7 @@ async function downloadBackup(page: Page) {
 }
 
 function backupPanel(page: Page) {
-  return page.getByRole("region", { name: "Data backup" });
+  return page.getByRole("region", { name: "Data Backup" });
 }
 
 test("exports all portfolio data in one file", async ({ page }) => {
@@ -39,7 +39,7 @@ test("exports all portfolio data in one file", async ({ page }) => {
   expect(backup.tables.targetPlans.length).toBeGreaterThan(0);
 
   await page.goto("/configuracao");
-  await expect(backupPanel(page).getByRole("link", { name: "Export backup" })).toHaveAttribute("href", "/api/backup");
+  await expect(backupPanel(page).getByRole("link", { name: "Export CSV" })).toHaveAttribute("href", "/api/positions/export");
 });
 
 test("validates a backup, shows its summary and cancels without writing", async ({ page }) => {
