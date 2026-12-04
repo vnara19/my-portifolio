@@ -14,3 +14,14 @@ test('U.S. Treasury entry rejects corporate and invalid identifiers',()=>{
  assert.equal(isUsTreasuryIdentifier('91282CJE3'),false);
  assert.equal(isUsTreasuryIdentifier('US172967KU42'),false);
 });
+
+test('regions and product labels are limited to the requested navigation',async()=>{
+ const {FIXED_INCOME_REGIONS,fixedIncomeProducts,bondIssuerCountryDefault}=await import('../../src/modules/portfolio/domain/fixed-income-navigation');
+ assert.deepEqual(FIXED_INCOME_REGIONS,['Brazil','United States','Europe']);
+ assert.deepEqual(fixedIncomeProducts('Brazil').map(row=>[row.label,row.hint]),[['Tesouro Direto','Government Bonds'],['Bank Deposits','CDB, LCI & LCA']]);
+ assert.deepEqual(fixedIncomeProducts('United States').map(row=>row.label),['U.S. Treasuries','Bonds']);
+ assert.deepEqual(fixedIncomeProducts('Europe').map(row=>row.label),['Bonds']);
+ assert.equal(bondIssuerCountryDefault('Europe'),'');
+ assert.equal(bondIssuerCountryDefault('United States'),'United States');
+ assert.deepEqual(fixedIncomeProducts('Other'),[]);
+});

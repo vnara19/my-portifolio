@@ -22,7 +22,7 @@ test("Treasury uses a closed official list and separates acquisition cost from r
   await page.getByRole("combobox", { name: "Fixed income country", exact: true }).click();
   await page.getByRole("option", { name: "Brazil", exact: true }).click();
   await page.getByRole("combobox", { name: "Fixed Income Type", exact: true }).click();
-  await page.getByRole("option", { name: /^Government Bonds/ }).click();
+  await page.getByRole("option", { name: /^Tesouro Direto/ }).click();
   const dialog = page.getByRole("dialog");
   const security = dialog.getByRole("combobox", { name: "Tesouro Direto security", exact: true });
   await expect(security).toBeEnabled();

@@ -1,13 +1,23 @@
 import {emptyBondFields} from './bond-entry';
 import {validBondIdentifier} from './international-bond';
-/** Presentation taxonomy only: existing stored kinds and financial contracts are unchanged. */
-export const FIXED_INCOME_GROUPS=[
- {value:'government',label:'Government Bonds',hint:'Sovereign debt'},
- {value:'deposits',label:'Bank Deposits',hint:'Certificates and term deposits'},
- {value:'bonds',label:'Bonds & Other Debt',hint:'Corporate, agency and other debt securities'},
-] as const;
-export type FixedIncomeGroup=typeof FIXED_INCOME_GROUPS[number]['value'];
-export const GOVERNMENT_COUNTRIES=['Brazil','United States','Ireland','Germany','France','Other'] as const;
+/** Navigation regions never replace the instrument's actual issuer country. */
+export const FIXED_INCOME_REGIONS=['Brazil','United States','Europe'] as const;
+export type FixedIncomeGroup='government'|'deposits'|'bonds';
+export function fixedIncomeProducts(region:string){
+ if(region==='Brazil')return [
+  {value:'government',label:'Tesouro Direto',hint:'Government Bonds'},
+  {value:'deposits',label:'Bank Deposits',hint:'CDB, LCI & LCA'},
+ ];
+ if(region==='United States')return [
+  {value:'government',label:'U.S. Treasuries',hint:'Government Bonds'},
+  {value:'bonds',label:'Bonds',hint:'Corporate, Agency & Municipal'},
+ ];
+ if(region==='Europe')return [{value:'bonds',label:'Bonds',hint:'Government & Corporate Bonds'}];
+ return [];
+}
+export function bondIssuerCountryDefault(region?:string){
+ return region==='Brazil'||region==='United States'?region:'';
+}
 export function governmentBondFields(country?:string){
  const fields=emptyBondFields();
  if(!country)return fields;

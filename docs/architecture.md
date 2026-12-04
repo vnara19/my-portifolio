@@ -1235,3 +1235,69 @@ The U.S. Treasury form successfully fetched official terms for public test CUSIP
 link visible. This historical sample was not saved as a position. Country switching
 reset the previous entry. All browser-only checks were cancelled without saving
 or changing user holdings. Local build/typecheck and changed-file lint passed.
+
+## Simplified fixed-income regions and labels (4 December 2026)
+
+Navigation is now limited to Brazil, United States and Europe. Brazil has exactly
+Tesouro Direto (Government Bonds) and Bank Deposits (CDB, LCI & LCA). United States
+has U.S. Treasuries (Government Bonds) and Bonds (Corporate, Agency & Municipal).
+Europe has Bonds (Government & Corporate Bonds). Root Fixed Income hint is the
+short title-case Bonds & Bank Deposits. The visible location label is Country /
+Region. No Other option or individual European countries are listed at this step.
+
+Europe is a navigation region, never the saved issuer country. European bond entry
+starts with issuerCountry empty and accepts the true country from reference lookup
+or user entry. Its sovereign and corporate families remain available. The U.S.
+generic Bonds route excludes Sovereign and directs Treasury instruments to U.S.
+Treasuries, avoiding duplicate government categories. Existing persisted assets
+and contracts are unchanged. The U.S. Treasury form continues to state that market
+prices are not connected; reference lookup alone is not represented as market data.
+397 unit tests passed, including exact region/product labels and no Europe issuer
+country prefill. Treasury E2E navigation was updated to the restored Tesouro Direto
+label. Automatic U.S. Treasury market pricing is still an active separate request,
+not completed by this navigation change.
+
+## Official free U.S. Treasury price-reference connection (4 December 2026)
+
+The authenticated GET /api/quotes/us-treasury-prices endpoint now reads the public
+FedInvest daily table. Its dated SELL bid reference per USD 100 face is exposed as
+informational data, with exact CUSIP, security type, coupon, maturity and quote date.
+It is not represented as an auction execution price, executable broker quote,
+yield or guaranteed closing price. Official TFM Appendix 1 explains the mirrored
+market-based special-security bid methodology. The program-specific qualification
+remains relevant: this does not assert that every retail execution equals the feed.
+
+U.S. Treasury entry has a searchable official security selector and a visible
+reference bid, date and source. Existing reference-term lookup supplies coupon and
+maturity details. Purchase values are never populated from public quotes. The UI
+explicitly states Purchase Cost portfolio valuation and informational reference
+prices. Automatic mark-to-market is not enabled by merely displaying the price.
+Full nominal/coupon/TIPS/FRN valuation, accrued interest and coupon receipts must be
+integrated and independently reconciled before changing portfolio values.
+
+One shared process cache lasts five minutes. Requests are bounded by timeout and
+streamed byte limits. Before today's publication, the normal anonymous official
+historical form is used with its own public CSRF token and session cookie; only
+its offered date within seven days is accepted. A form redirect can only lead to
+the fixed same-origin securityPriceDetail path. No private credentials or holdings
+are sent and no tokens/cookies are logged. Parser checks explicit column identity,
+CUSIP checksums, valid dates, positive bid, duplicates, maturity and freshness.
+Unknown, zero, stale or future prices are not substituted into the portfolio.
+
+Live Node connector returned 465 positive dated references for 2026-12-04. Tests
+cover bid versus buy/EOD/yield separation, column changes, invalid dates, future,
+stale and zero prices, duplicate securities, official date-format variants, and
+the normal historical-form fallback. Full suite: 401 passed. No provider API key,
+paid subscription or production deployment was introduced.
+
+Methodology: https://tfx.treasury.gov/sites/default/files/2024-03/Appendix-1-2-4300.pdf
+Public source: https://www.treasurydirect.gov/GA-FI/FedInvest/todaySecurityPriceDetail
+Local browser validated exactly Brazil/United States/Europe; Brazil contains only
+Tesouro Direto and Bank Deposits with the requested hints; Europe -> Bonds leaves
+Issuer Country empty. U.S. Treasury selector loaded the live official catalog and
+CUSIP 912797WE3 displayed a dated 2026-12-04 reference bid plus the source link;
+reference terms resolved to Zero Coupon and 2026-12-08 maturity. Checks were
+cancelled without saving any position. Local build/typecheck and changed-file lint
+passed. Official reference display is connected; portfolio mark-to-market remains
+explicitly incomplete, as described above, and is not claimed to be equivalent to
+the existing Tesouro Direto valuation pipeline.

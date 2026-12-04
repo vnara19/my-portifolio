@@ -6,7 +6,7 @@
 import { purchaseCost, treasuryUnitPriceFromTotal } from "../domain/purchase-cost";
 import { FieldFeedbackProvider, type FieldFeedback } from "./field-feedback";
 import { SavingsForm } from "./savings-form";
-import { FIXED_INCOME_GROUPS, GOVERNMENT_COUNTRIES, type FixedIncomeGroup } from "../domain/fixed-income-navigation";
+import { fixedIncomeProducts, FIXED_INCOME_REGIONS, type FixedIncomeGroup } from "../domain/fixed-income-navigation";
 import { InternationalBondForm } from "./international-bond-form";
 import { productType, LEGACY_DEBT_PRODUCTS } from "../presentation/asset-classification";
 import { englishLabel } from "@/lib/english-labels";
@@ -93,7 +93,7 @@ const CHECK_DEBOUNCE_MS = 500;
 
 const POSITION_CATEGORIES = [
   { value: "listed", label: "Stocks & Listed Funds", hint: "Stocks, ETFs, UCITS, REITs, FIIs and ETCs" },
-  { value: "fixed", label: "Fixed Income", hint: "Government bonds, corporate debt and bank deposits" },
+  { value: "fixed", label: "Fixed Income", hint: "Bonds & Bank Deposits" },
   { value: "crypto", label: "Cryptocurrency", hint: "Coins, Altcoins and Stablecoins" },
   { value: "cash", label: "Cash", hint: "USD, EUR, BRL" },
   { value: "savings", label: "Savings", hint: "Savings Accounts" },
@@ -752,8 +752,8 @@ function PositionForm({
                     placeholder="Choose the type"
                   />
                 </Field>
-                {category === "fixed" ? <Field label="Country"><Picker aria-label="Fixed income country" options={GOVERNMENT_COUNTRIES.map(value=>({value,label:value}))} value={governmentCountry} placeholder="Choose the country" onValueChange={country=>{setGovernmentCountry(country);setFixedGroup(null);chooseKind(null);}} /></Field> : null}
-                {category === "fixed" && governmentCountry ? <Field label="Fixed Income Type"><Picker aria-label="Fixed Income Type" options={FIXED_INCOME_GROUPS.filter(group=>group.value!=='deposits'||governmentCountry==='Brazil').map(group=>({...group,label:group.value==='government'&&governmentCountry==='United States'?'U.S. Treasuries':group.label}))} value={fixedGroup} placeholder="Choose the fixed income type" onValueChange={value=>{setFixedGroup(value as FixedIncomeGroup);chooseKind(value==='deposits'?'fixed-income':value==='government'&&governmentCountry==='Brazil'?'treasury':'international-bond');}} /></Field> : null}
+                {category === "fixed" ? <Field label="Country / Region"><Picker aria-label="Fixed income country" options={FIXED_INCOME_REGIONS.map(value=>({value,label:value}))} value={governmentCountry} placeholder="Choose the country or region" onValueChange={country=>{setGovernmentCountry(country);setFixedGroup(null);chooseKind(null);}} /></Field> : null}
+                {category === "fixed" && governmentCountry ? <Field label="Fixed Income Type"><Picker aria-label="Fixed Income Type" options={fixedIncomeProducts(governmentCountry)} value={fixedGroup} placeholder="Choose the fixed income type" onValueChange={value=>{setFixedGroup(value as FixedIncomeGroup);chooseKind(value==='deposits'?'fixed-income':value==='government'&&governmentCountry==='Brazil'?'treasury':'international-bond');}} /></Field> : null}
                 {category === "cash" ? <Field label="Currency"><Picker aria-label="Cash currency" value={kind} options={[{ value: "usd-balance", label: "USD · US Dollar" }, { value: "eur-balance", label: "EUR · Euro" }, { value: "brl-cash", label: "BRL · Brazilian Real" }]} onValueChange={value => chooseKind(value as AssetKind)} /></Field> : null}
                 {groupedKind ? (
                   <Field label={kindLabel}>
