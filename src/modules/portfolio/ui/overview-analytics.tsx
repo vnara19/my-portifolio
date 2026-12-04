@@ -1,5 +1,6 @@
 "use client";
 import { formatChartDay } from "../presentation/chart-date";
+import { RiskReturnVolatility } from "./risk-return-volatility";
 import { DrawdownChart } from "./drawdown-chart";
 import { QuantitativeMetricsTable } from "./quantitative-metrics-table";
 import { ReturnComparisonTables } from "./return-comparison-tables";
@@ -70,6 +71,7 @@ export function OverviewAnalytics({overview,observations,usd,benchmark,rate,labe
   <ReturnComparisonTables observations={observations} benchmark={benchmark} rows={rows} asOf={asOf}/>
   <QuantitativeMetricsTable observations={observations} benchmark={benchmark} rows={rows} rate={rate}/>
   <DrawdownChart observations={observations} benchmark={benchmark} asOf={asOf}/>
+  <RiskReturnVolatility rows={rows} observations={observations} benchmark={benchmark} rate={rate} asOf={asOf}/>
  </>;
 }
 

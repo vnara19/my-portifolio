@@ -1087,3 +1087,31 @@ providers. A completed run is detected inside the transaction before replay;
 failure recording also protects an already committed successful run. Constraint
 errors are not retried. Server diagnostics log stage/run/code without credentials
 or private payloads. Normal five-minute visible-page checks remain unchanged.
+
+## Risk vs. Return and Volatility (4 December 2026)
+
+The scatter chart directly reuses Quantitative Metrics' paired completed monthly
+CAGR and annualized sample standard deviation for the selected 1Y/3Y/5Y/10Y/All
+window. It receives the same reporting-currency TWR observations and converted
+S&P 500 total-return benchmark. Annual risk-free assumptions do not change these
+two metrics. Point tooltips open on click, including touch.
+
+Volatility is the sample standard deviation of percentage monthly returns times
+sqrt(12), matching Quantitative Metrics. The chart uses rolling 12 completed
+calendar months and plots each month-end. The table shows YTD, 12M, 24M and All.
+Partial current months are excluded; fewer than two observations, missing paired
+returns or missing calendar months produce null, never zero or skipped intervals.
+12M/24M require a full window. Values are annualized even for YTD. This avoids
+mixing daily volatility annualization with the existing monthly statistics.
+
+Four focused tests passed, including independently known sample variance,
+calendar windows, missing-data behavior and scale consistency. Read-only replay
+of the existing private USD/EUR/BRL audit passed: all-period volatility matches
+Quantitative Metrics, and the final rolling point matches the 12M table cell in
+each currency (19 rolling points per currency). The replay does not refresh quotes
+or alter stored user data.
+
+Local browser validation passed: All/1Y scatter period changes, click tooltip with
+both annualized values, Chart/Table switching, and no document horizontal overflow
+at 440px or 390px. The volatility table fit within 356px at the 440px viewport.
+The viewport override was reset after testing. Full unit suite: 388 passed.
