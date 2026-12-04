@@ -6,6 +6,7 @@
 import { purchaseCost, treasuryUnitPriceFromTotal } from "../domain/purchase-cost";
 import { FieldFeedbackProvider, type FieldFeedback } from "./field-feedback";
 import { SavingsForm } from "./savings-form";
+import { FIXED_INCOME_GROUPS, GOVERNMENT_COUNTRIES, type FixedIncomeGroup } from "../domain/fixed-income-navigation";
 import { InternationalBondForm } from "./international-bond-form";
 import { productType, LEGACY_DEBT_PRODUCTS } from "../presentation/asset-classification";
 import { englishLabel } from "@/lib/english-labels";
@@ -92,9 +93,8 @@ const CHECK_DEBOUNCE_MS = 500;
 
 const POSITION_CATEGORIES = [
   { value: "listed", label: "Stocks & Listed Funds", hint: "Stocks, ETFs, UCITS, REITs, FIIs and ETCs" },
-  { value: "fixed", label: "Fixed Income", hint: "CDBs, LCIs, LCAs and Bonds" },
+  { value: "fixed", label: "Fixed Income", hint: "Government bonds, corporate debt and bank deposits" },
   { value: "crypto", label: "Cryptocurrency", hint: "Coins, Altcoins and Stablecoins" },
-  { value: "treasury", label: "Tesouro Direto", hint: "Brazilian Government Bonds" },
   { value: "cash", label: "Cash", hint: "USD, EUR, BRL" },
   { value: "savings", label: "Savings", hint: "Savings Accounts" },
 ] as const;
@@ -196,10 +196,12 @@ function PositionForm({
   const [fiQuantity, setFiQuantity] = useState("");
   const [fiRate, setFiRate] = useState("");
   const [category, setCategory] = useState<PositionCategory | null>(null);
+  const [fixedGroup,setFixedGroup] = useState<FixedIncomeGroup | null>(null);
+  const [governmentCountry,setGovernmentCountry] = useState<string | null>(null);
   const [savingsCountry, setSavingsCountry] = useState<string | null>(null);
   const [savingsProductId, setSavingsProductId] = useState<string | null>(null);
   const savingsProduct = SAVINGS_PRODUCTS.find(({ value }) => value === savingsProductId);
-  const groupedKind = category === "listed" || category === "fixed";
+  const groupedKind = category === "listed";
   const kindLabel = category === "listed" ? "Market" : "Fixed Income Type";
   const [kind, setKind] = useState<AssetKind | null>(null);
   const bondEntry = !editing && kind === "international-bond";
@@ -741,13 +743,17 @@ function PositionForm({
                       const next = value as PositionCategory;
                       if (category === next) return;
                       setCategory(next);
+                      setFixedGroup(null);
+                      setGovernmentCountry(null);
                       setSavingsCountry(null);
                       setSavingsProductId(null);
-                      chooseKind(next === "cash" ? "usd-balance" : next === "crypto" || next === "treasury" ? next : null);
+                      chooseKind(next === "cash" ? "usd-balance" : next === "crypto" ? next : null);
                     }}
                     placeholder="Choose the type"
                   />
                 </Field>
+                {category === "fixed" ? <Field label="Country"><Picker aria-label="Fixed income country" options={GOVERNMENT_COUNTRIES.map(value=>({value,label:value}))} value={governmentCountry} placeholder="Choose the country" onValueChange={country=>{setGovernmentCountry(country);setFixedGroup(null);chooseKind(null);}} /></Field> : null}
+                {category === "fixed" && governmentCountry ? <Field label="Fixed Income Type"><Picker aria-label="Fixed Income Type" options={FIXED_INCOME_GROUPS.filter(group=>group.value!=='deposits'||governmentCountry==='Brazil').map(group=>({...group,label:group.value==='government'&&governmentCountry==='United States'?'U.S. Treasuries':group.label}))} value={fixedGroup} placeholder="Choose the fixed income type" onValueChange={value=>{setFixedGroup(value as FixedIncomeGroup);chooseKind(value==='deposits'?'fixed-income':value==='government'&&governmentCountry==='Brazil'?'treasury':'international-bond');}} /></Field> : null}
                 {category === "cash" ? <Field label="Currency"><Picker aria-label="Cash currency" value={kind} options={[{ value: "usd-balance", label: "USD · US Dollar" }, { value: "eur-balance", label: "EUR · Euro" }, { value: "brl-cash", label: "BRL · Brazilian Real" }]} onValueChange={value => chooseKind(value as AssetKind)} /></Field> : null}
                 {groupedKind ? (
                   <Field label={kindLabel}>
@@ -806,7 +812,7 @@ function PositionForm({
 
           </PositionSection>
 
-          {savingsEntry && savingsProduct ? <SavingsForm key={savingsProduct.value} currency={savingsProduct.currency} defaultName={savingsProduct.label} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : bondEntry ? <InternationalBondForm formId={bondFormId} month={month} account={account} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : <>
+          {savingsEntry && savingsProduct ? <SavingsForm key={savingsProduct.value} currency={savingsProduct.currency} defaultName={savingsProduct.label} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : bondEntry ? <InternationalBondForm key={fixedGroup==='government'?governmentCountry:'bonds'} governmentCountry={fixedGroup==='government'?governmentCountry??undefined:undefined} defaultIssuerCountry={governmentCountry??undefined} formId={bondFormId} month={month} account={account} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : <>
           <PositionSection single={!editing} value="ativo" className="space-y-4 outline-none">
             {!editing ? <SectionHeading title={fixedIncomeEntry ? "Investment details" : kind === "treasury" ? "Purchase details" : purchaseEntry ? "Trade details" : "Enter the asset and current balance"} description={cashEntry || fixedIncomeEntry || kind === "treasury" ? null : purchaseEntry ? "Record a buy or sell. Commission is included in your gains." : "The quote is verified automatically. Then enter the quantity or balance for this position."} /> : null}
             {!editing && !kind ? (

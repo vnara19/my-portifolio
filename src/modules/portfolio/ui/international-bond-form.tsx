@@ -7,7 +7,8 @@ import { Picker } from "@/components/ui/picker";
 import { BOND_FAMILIES, bondName, validBondIdentifier } from "../domain/international-bond";
 import { bondReference } from "../domain/bond-reference";
 import { applyBondLookup, type BondLookupResult } from "../domain/bond-lookup";
-import { emptyBondFields, validateBondEntry, bondEntryLabels } from "../domain/bond-entry";
+import { governmentBondFields, isUsTreasuryIdentifier } from "../domain/fixed-income-navigation";
+import { validateBondEntry, bondEntryLabels } from "../domain/bond-entry";
 import { FieldFeedbackProvider } from "./field-feedback";
 import { Field, inputClass } from "./edit-dialogs";
 import { formatCurrency } from "../presentation/portfolio-format";
@@ -15,8 +16,9 @@ import type { PositionFormMonth } from "./position-form-dialog";
 import type { NewAccountInput } from "../application/month-editing";
 
 const structures = { Fixed: "Fixed Coupon", Zero: "Zero Coupon / Treasury Bills / STRIPS", Floating: "Floating Rate / FRNs", Inflation: "Inflation Linked / TIPS", Callable: "Callable / Putable / Convertible", Amortizing: "Amortizing / Securitized", Other: "Other / Structured" };
-export function InternationalBondForm({ month, account, onSaved, formId, onPendingChange, onValidationChange }: { month: PositionFormMonth; account: { accountId?: string; newAccount?: NewAccountInput } | null; onSaved: (result: EditActionResult) => void; formId: string; onPendingChange: (pending: boolean) => void; onValidationChange: (issues: string[]) => void }) {
-  const [model, setModel] = useState(() => ({ fields: emptyBondFields(), touched: new Set<string>() }));
+export function InternationalBondForm({ defaultIssuerCountry, governmentCountry, month, account, onSaved, formId, onPendingChange, onValidationChange }: { defaultIssuerCountry?: string; governmentCountry?: string; month: PositionFormMonth; account: { accountId?: string; newAccount?: NewAccountInput } | null; onSaved: (result: EditActionResult) => void; formId: string; onPendingChange: (pending: boolean) => void; onValidationChange: (issues: string[]) => void }) {
+  const initialFields = () => ({...governmentBondFields(governmentCountry), ...(!governmentCountry && defaultIssuerCountry && defaultIssuerCountry!=="Other"?{issuerCountry:defaultIssuerCountry}:{})});
+  const [model, setModel] = useState(() => ({ fields: initialFields(), touched: new Set<string>() }));
   const fields = model.fields;
   const [latestPurchaseDay] = useState(() => new Date().toISOString().slice(0, 10));
   const [automatic, setAutomatic] = useState<string[]>([]);
@@ -54,6 +56,12 @@ export function InternationalBondForm({ month, account, onSaved, formId, onPendi
     return () => { clearTimeout(timer); controller.abort(); };
   }, [identifier, attempt]);
   const validation = validateBondEntry(fields, latestPurchaseDay);
+  if(governmentCountry){
+    if(fields.family!=='Sovereign')validation.errors.family='Choose Government Bonds.';
+    if(governmentCountry!=='Other'&&fields.issuerCountry!==governmentCountry)validation.errors.issuerCountry='Use the selected issuing country.';
+    if(governmentCountry==='United States'&&fields.currency!=='USD')validation.errors.currency='U.S. Treasuries use USD.';
+    if(governmentCountry==='United States'&&identifier&&!isUsTreasuryIdentifier(identifier))validation.errors.identifier='Enter a U.S. Treasury CUSIP or ISIN.';
+  }
   const issueNames = Object.keys(validation.errors).map((key) => bondEntryLabels[key] ?? "Bond details");
   const issueKey = JSON.stringify(issueNames);
   useEffect(() => { onValidationChange(JSON.parse(issueKey)); }, [issueKey, onValidationChange]);
@@ -74,11 +82,12 @@ export function InternationalBondForm({ month, account, onSaved, formId, onPendi
     } catch (e) { setError(e instanceof Error ? e.message : "Review the bond details."); }
   }
   const fieldError = (key: keyof typeof fields) => fields[key].trim() && validation.errors[key] ? <p role="alert" className="mt-1 text-xs text-destructive">{validation.errors[key]}</p> : null;
-  const text = (key: keyof typeof fields, label: string, placeholder: string, numeric = false) => <div className={key === "purchaseAccruedPerBond" ? "[&_label>span]:text-[9px] [&_label>span]:tracking-[0.02em]" : undefined}><Field label={label}><input aria-label={label} className={inputClass} value={fields[key]} inputMode={numeric ? "decimal" : "text"} placeholder={placeholder} onChange={(e) => { if (key === "identifier") { setAutomatic([]); setLookupResult(null); setLookupState("idle"); setModel({ fields: { ...emptyBondFields(), identifier: e.target.value }, touched: new Set() }); } else updateField(key, e.target.value); }} maxLength={key === "identifier" ? 12 : 80} /></Field>{fieldError(key)}</div>;
+  const text = (key: keyof typeof fields, label: string, placeholder: string, numeric = false) => <div className={key === "purchaseAccruedPerBond" ? "[&_label>span]:text-[9px] [&_label>span]:tracking-[0.02em]" : undefined}><Field label={label}><input aria-label={label} className={inputClass} value={fields[key]} inputMode={numeric ? "decimal" : "text"} placeholder={placeholder} onChange={(e) => { if (key === "identifier") { setAutomatic([]); setLookupResult(null); setLookupState("idle"); setModel({ fields: { ...initialFields(), identifier: e.target.value }, touched: new Set() }); } else updateField(key, e.target.value); }} maxLength={key === "identifier" ? 12 : 80} /></Field>{fieldError(key)}</div>;
   return <FieldFeedbackProvider fields={feedback}><form noValidate id={formId} className="space-y-5" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-    <h2 className="text-base font-semibold">Bond Details</h2>
+    <h2 className="text-base font-semibold">{governmentCountry==='United States'?'U.S. Treasury Details':governmentCountry?'Government Bond Details':'Bond Details'}</h2>
+    {governmentCountry==='United States'?<p className="text-xs text-muted-foreground">Purchase cost tracking · automatic market prices are not connected.</p>:null}
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <div className="space-y-1.5">{text("identifier", "ISIN / CUSIP", "US172967KU42")}
+      <div className="space-y-1.5">{text("identifier", "ISIN / CUSIP", governmentCountry==='United States'?'U.S. Treasury CUSIP or ISIN':'US172967KU42')}
       <div className="text-[10px] leading-snug text-muted-foreground" role="status" aria-live="polite">
         {lookupState === "loading" ? "Looking up bond details…" : lookupState === "error" ? <>Lookup unavailable · enter the details manually. <button type="button" className="text-primary underline" onClick={() => setAttempt((p) => p + 1)}>Try again</button></> : lookupState === "done" ? <>
           {lookupResult?.sources.length ? <>{displayName || "Details found"}{referenceSource ? <> · <a className="text-primary underline underline-offset-2" href={referenceSource.url} target="_blank" rel="noreferrer">Issuer reference</a></> : null}</> : "No confirmed details found · enter manually."}
@@ -86,7 +95,7 @@ export function InternationalBondForm({ month, account, onSaved, formId, onPendi
           {lookupResult?.unavailable.length ? " · Some sources unavailable." : ""}
         </> : null}
       </div></div>
-      <Field label="Bond Type"><Picker aria-label="Bond type" searchable={false} options={Object.entries(BOND_FAMILIES).map(([value, label]) => ({ value, label }))} value={fields.family || null} onValueChange={(v) => updateField("family", v)} /></Field>
+      <Field label="Bond Type"><Picker aria-label="Bond type" searchable={false} options={Object.entries(BOND_FAMILIES).filter(([value])=>!governmentCountry||value==='Sovereign').map(([value, label]) => ({ value, label }))} value={fields.family || null} onValueChange={(v) => updateField("family", v)} /></Field>
       {text("issuer", "Issuer", "Citigroup Inc.")}{text("issuerCountry", "Issuer Country", "United States")}
       <Field label="Bond Currency"><Picker aria-label="Bond currency" searchable={false} value={fields.currency || null} onValueChange={(v) => updateField("currency", v)} options={[{ value: "USD", label: "USD · US Dollar" }, { value: "EUR", label: "EUR · Euro" }]} /></Field>
       <Field label="Structure"><Picker aria-label="Bond structure" searchable={false} value={fields.structure || null} onValueChange={(v) => { updateField("structure", v); }} options={Object.entries(structures).map(([value, label]) => ({ value, label }))} /></Field>

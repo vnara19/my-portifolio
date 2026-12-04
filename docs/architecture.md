@@ -1190,3 +1190,48 @@ The six-period multi-currency replay passed in USD/EUR/BRL.
 Local browser confirmed that Drawdown 3Y/5Y/10Y table cells are dashes for both
 series, All retains its recorded maximum, and selecting 5Y displays the
 insufficient-history message. The view was returned to All after verification.
+
+## International fixed-income navigation (4 December 2026)
+
+The Add Position presentation now groups all debt under Fixed Income, followed by
+Country and Fixed Income Type. Brazil offers Government Bonds (the existing
+Tesouro Direto flow), Bank Deposits (existing CDB/LCI/LCA contracts), and Bonds &
+Other Debt. United States offers U.S. Treasuries and Bonds & Other Debt. Ireland,
+Germany, France and Other use the existing international sovereign/bond entry;
+no unimplemented bank-deposit engine is advertised outside Brazil. Stocks,
+crypto, cash and Savings are unchanged. Existing asset kinds, classification,
+contracts, historical data, ownership and performance formulas are not migrated.
+
+Government entry seeds only country/family and known denomination currency, not
+coupon rates, dates, face amounts, quantities or purchase prices. U.S. Treasury
+identity rejects corporate/non-Treasury CUSIPs; official instrument-term lookup
+still uses the existing Treasury adapter. Corporate/other debt retains the full
+existing family selector. Changing country resets the product/entry selection.
+
+Live verification of the official Fiscal Data auctions_query endpoint succeeded
+for CUSIP 91282CJE2. It supplies reference terms, not current market valuation.
+The public FedInvest historical page was also checked for 3 December 2026 using
+its normal anonymous form/session. Its table explicitly states: "These prices
+apply only to market-based Treasury special securities." It is not enabled as a
+retail Treasury quote provider. No auction prices, special-program prices or
+estimated yield-curve prices are presented as verified current retail prices.
+U.S. Treasury form explicitly discloses purchase-cost tracking until a suitable
+market-data feed is validated. Existing bonds remain cost-based as requested.
+Automatic mark-to-market, security catalog selection, accrued-interest/dirty-price
+handling and TIPS/FRN-specific pricing remain pending, rather than silently
+claiming coverage from the auction reference API.
+
+Sources: https://fiscaldata.treasury.gov/datasets/treasury-securities-auctions-data/
+https://www.treasurydirect.gov/marketable-securities/
+https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate
+
+396 unit tests passed, including country defaults and Treasury identifier checks.
+The existing Treasury E2E scenario's navigation was updated for the new hierarchy.
+Local browser checks confirmed Brazil -> Government Bonds opens the unchanged
+Tesouro Direto picker; Brazil -> Bank Deposits exposes CDB/LCI/LCA; United States
+exposes U.S. Treasuries and other bonds, without unsupported bank deposit types.
+The U.S. Treasury form successfully fetched official terms for public test CUSIP
+91282CJE2 (fixed coupon, 5%, semiannual, official maturity), with the issuer source
+link visible. This historical sample was not saved as a position. Country switching
+reset the previous entry. All browser-only checks were cancelled without saving
+or changing user holdings. Local build/typecheck and changed-file lint passed.
