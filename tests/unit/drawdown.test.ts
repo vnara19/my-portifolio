@@ -18,3 +18,10 @@ test('a selected window resets the peak and common dated FX affects both series 
  const r=drawdownHistory(p,b,'2025-01-01','YTD');assert.equal(r[0].day,'2024-12-31');near(r[0].portfolio,0);near(r[1].portfolio,-10);near(r[1].benchmark,-10);
  for(const factor of [1,.9,5]){const result=drawdownHistory(p.map(p=>({...p,value:p.value!*factor})),b.map(p=>({...p,value:p.value*factor})),'2025-01-01');for(const point of result)near(point.portfolio,point.benchmark!);}
 });
+
+test('table maximum drawdown uses the worst chart point and keeps missing segments unknown',async()=>{
+ const {maximumDrawdown}=await import('../../src/modules/portfolio/domain/drawdown');
+ assert.deepEqual(maximumDrawdown([{day:'2025-01-01',portfolio:0,benchmark:0},{day:'2025-01-02',portfolio:-20,benchmark:-10},{day:'2025-01-03',portfolio:-5,benchmark:0}]),{portfolio:-20,benchmark:-10});
+ assert.equal(maximumDrawdown([{day:'2025-01-01',portfolio:0,benchmark:0},{day:'2025-01-02',portfolio:null,benchmark:-10}]).portfolio,null);
+ assert.equal(maximumDrawdown([]).portfolio,null);
+});

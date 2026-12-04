@@ -31,3 +31,8 @@ export function drawdownHistory(observations:TwrObservation[],benchmark:Benchmar
   return {day:level.day,portfolio:validP&&peakP>0?Math.min(0,(level.value!/peakP-1)*100):null,benchmark:validB&&peakB>0?Math.min(0,(b!/peakB-1)*100):null};
  });
 }
+/** Worst point on the selected chart, not merely its final drawdown. Unknown segments remain unknown. */
+export function maximumDrawdown(points:DrawdownPoint[]){
+ const worst=(key:'portfolio'|'benchmark')=>points.length<2||points.some(point=>point[key]===null)?null:Math.min(0,...points.map(point=>point[key]!));
+ return {portfolio:worst('portfolio'),benchmark:worst('benchmark')};
+}

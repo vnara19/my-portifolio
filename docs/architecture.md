@@ -1145,3 +1145,30 @@ variance, 21-session window, weekend compounding, funding removal and YTD month
 selection. Browser checks verified six controls, short help, no scatter crosshair,
 Chart/Table switching and no horizontal document overflow at a 390px viewport.
 Full final unit suite: 391 passed. Local compilation and changed-file lint passed.
+
+## Standardized chart/table controls (4 December 2026)
+
+Drawdown, Risk vs. Return and Volatility now share one responsive header: title,
+help and Chart/Table on the left; the bordered six-period group on the right in
+Chart mode only. Each view retains its chart period when toggling. Tables compare
+YTD/1Y/3Y/5Y/10Y/All side by side on desktop and stack the same data by period on
+mobile, avoiding hidden horizontal columns.
+
+Drawdown table uses the minimum daily drawdown of the exact chart points in each
+window; any unknown segment yields a dash. As with the existing chart, windows
+longer than recorded portfolio history use the available recorded history.
+Risk/Return table directly reuses Quantitative Metrics for each period, with
+separate annualized return and monthly-sample risk rows per series. Volatility
+table now uses the same six calendar labels rather than YTD/12M/24M/All, with
+annualized daily sample volatility and a dash for insufficient full-period history.
+Chart volatility remains rolling 21 trading sessions; calendar buttons affect
+the displayed date range, not its fixed lookback. No existing underlying TWR,
+reporting-currency or quote rules were changed.
+
+393 unit tests passed. Read-only replay verified the new six-period volatility
+cells and drawdown minima against their plotted points in USD, EUR and BRL.
+Browser verification passed for all three view toggles, hidden period controls in
+Table mode, six matching table headings, and the left title/view switch versus
+right period alignment at desktop width. Drawdown and risk tables had no document
+horizontal overflow at 390px. Temporary viewport override was reset and all panels
+were returned to Chart mode.

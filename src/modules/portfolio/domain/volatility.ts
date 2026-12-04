@@ -61,3 +61,10 @@ export function dailyVolatilityComparison(rows:DailyReturnPair[],asOf:string,win
  if((window==='12M'||window==='24M')&&(!rows.length||rows[0].from>cutoff||Date.parse(asOf)-Date.parse(rows.at(-1)!.day)>7*86400000))return {portfolio:null,benchmark:null};
  return dailyMeasure(selected);
 }
+/** Full calendar periods for the standardized table; both series always share the selected sessions. */
+export function dailyVolatilityForPeriod(rows:DailyReturnPair[],asOf:string,period:DrawdownPeriod){
+ const cutoff=analysisPeriodStart(asOf,period);
+ const selected=rows.filter(row=>row.day<=asOf&&(!cutoff||row.from>=cutoff));
+ if(period!=='All'&&(!rows.length||rows[0].from>cutoff||Date.parse(asOf)-Date.parse(rows.at(-1)!.day)>7*86400000))return {portfolio:null,benchmark:null};
+ return dailyMeasure(selected);
+}

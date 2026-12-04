@@ -61,3 +61,11 @@ test('daily returns retain weekend movements and remove funding; missing prices 
  assert.equal(incomplete[9].portfolio,null);
  assert.equal(dailyRollingVolatility(incomplete,days.at(-1)!)[0].portfolio,null);
 });
+
+test('standardized volatility table periods match independently selected daily observations',async()=>{
+ const {dailyVolatilityForPeriod}=await import('../../src/modules/portfolio/domain/volatility');
+ const paired=pairedDailyReturns(obs,market,days.at(-1)!);
+ assert.deepEqual(dailyVolatilityForPeriod(paired,days.at(-1)!,'All'),dailyVolatilityComparison(paired,days.at(-1)!,'All'));
+ assert.equal(dailyVolatilityForPeriod(paired,days.at(-1)!,'10Y').portfolio,null);
+ assert.equal(dailyVolatilityForPeriod(paired,days.at(-1)!,'1Y').benchmark,null);
+});
