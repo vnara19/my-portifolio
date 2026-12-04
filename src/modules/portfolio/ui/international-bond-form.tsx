@@ -77,7 +77,6 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
     if(governmentCountry==='United States'&&fields.currency!=='USD')validation.errors.currency='U.S. Treasuries use USD.';
     if(governmentCountry==='United States'&&identifier&&!isUsTreasuryIdentifier(identifier))validation.errors.identifier='Enter a U.S. Treasury CUSIP or ISIN.';
   }
-  if(!governmentCountry && defaultIssuerCountry==='United States' && fields.family==='Sovereign')validation.errors.family='Choose U.S. Treasuries for U.S. government bonds.';
   const issueNames = Object.keys(validation.errors).map((key) => bondEntryLabels[key] ?? "Bond details");
   const issueKey = JSON.stringify(issueNames);
   useEffect(() => { onValidationChange(JSON.parse(issueKey)); }, [issueKey, onValidationChange]);
@@ -104,7 +103,6 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
     {governmentCountry==='United States'?<div className="space-y-3">
       <Field label="U.S. Treasury Security"><Picker aria-label="U.S. Treasury Security" value={selectedPrice?.cusip??null} options={treasuryPrices.map(row=>({value:row.cusip,label:`${row.type==='Bill'?'T-Bill':row.type==='Note'?'T-Note':row.type==='Bond'?'T-Bond':row.type} ${row.couponRate}% · ${formatChartDay(row.maturityDate)}`,hint:row.cusip}))} placeholder={priceStatus==='loading'?'Loading Official Securities…':'Search CUSIP or Maturity'} onValueChange={cusip=>{setAutomatic([]);setLookupResult(null);setLookupState('idle');setModel({fields:{...initialFields(),identifier:cusip},touched:new Set()});}} /></Field>
       {selectedPrice?<div className="rounded-xl border border-border bg-muted/20 p-3 text-xs leading-5"><p className="font-medium text-primary">Reference Bid · USD {Number(selectedPrice.referenceBidPer100).toFixed(6)} per USD 100 Face</p><p className="text-muted-foreground">{formatChartDay(selectedPrice.quoteDate)} · <a href="https://www.treasurydirect.gov/GA-FI/FedInvest/todaySecurityPriceDetail" target="_blank" rel="noreferrer" className="underline">U.S. Treasury</a></p><p className="text-muted-foreground">Daily Reference · Not an Execution Price</p></div>:<p className="text-xs text-muted-foreground">{priceStatus==='loading'?'Checking the Official Daily Reference…':priceStatus==='error'?'Official Daily Reference Unavailable':identifier?'No Current Reference for This Security':'Select a Security or Enter Its CUSIP'}</p>}
-      <p className="text-xs text-muted-foreground">Portfolio Valuation: Purchase Cost · Reference Prices Are Informational</p>
     </div>:null}
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div className="space-y-1.5">{text("identifier", "ISIN / CUSIP", governmentCountry==='United States'?'U.S. Treasury CUSIP or ISIN':'US172967KU42')}
@@ -115,7 +113,7 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
           {lookupResult?.unavailable.length ? " · Some sources unavailable." : ""}
         </> : null}
       </div></div>
-      <Field label="Bond Type"><Picker aria-label="Bond type" searchable={false} options={Object.entries(BOND_FAMILIES).filter(([value])=>governmentCountry?value==='Sovereign':defaultIssuerCountry!=='United States'||value!=='Sovereign').map(([value, label]) => ({ value, label }))} value={fields.family || null} onValueChange={(v) => updateField("family", v)} /></Field>
+      <Field label="Bond Type"><Picker aria-label="Bond type" searchable={false} options={Object.entries(BOND_FAMILIES).filter(([value])=>!governmentCountry||value==='Sovereign').map(([value, label]) => ({ value, label }))} value={fields.family || null} onValueChange={(v) => updateField("family", v)} /></Field>
       {text("issuer", "Issuer", "Citigroup Inc.")}{text("issuerCountry", "Issuer Country", "United States")}
       <Field label="Bond Currency"><Picker aria-label="Bond currency" searchable={false} value={fields.currency || null} onValueChange={(v) => updateField("currency", v)} options={[{ value: "USD", label: "USD · US Dollar" }, { value: "EUR", label: "EUR · Euro" }]} /></Field>
       <Field label="Structure"><Picker aria-label="Bond structure" searchable={false} value={fields.structure || null} onValueChange={(v) => { updateField("structure", v); }} options={Object.entries(structures).map(([value, label]) => ({ value, label }))} /></Field>

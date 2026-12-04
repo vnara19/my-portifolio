@@ -1301,3 +1301,7 @@ cancelled without saving any position. Local build/typecheck and changed-file li
 passed. Official reference display is connected; portfolio mark-to-market remains
 explicitly incomplete, as described above, and is not claimed to be equivalent to
 the existing Tesouro Direto valuation pipeline.
+
+### Bond form parity review (2026-12-04)
+
+Generic U.S. and European Bonds retain all existing bond families, reference lookup sources, fields and cost-based valuation. Country/region navigation supplies identity defaults only; Europe does not imply EUR. Dedicated U.S. Treasuries remain Sovereign/USD. Removed the portfolio purchase-cost informational sentence at the user's request; daily official reference bids remain informational and do not yet drive portfolio market valuation. Brazil Treasury and bank-deposit financial forms and calculations were not changed by this review. A Treasury market-value implementation requires explicit clean/dirty price semantics, Treasury-specific accrued interest, historical prices and coupon cash-flow treatment before enabling it.
