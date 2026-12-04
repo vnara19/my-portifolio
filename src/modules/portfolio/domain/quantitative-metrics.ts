@@ -3,7 +3,7 @@ import { riskMetrics, type MonthlyProfitability } from './overview-analytics';
 import { timeWeightedReturns, type TwrObservation } from './time-weighted-return';
 import type { BenchmarkPoint } from '@/modules/quotes/application/sp500-benchmark';
 
-export const QUANTITATIVE_PERIODS = ['1Y','3Y','5Y','10Y','All'] as const;
+export const QUANTITATIVE_PERIODS = ['YTD','1Y','3Y','5Y','10Y','All'] as const;
 export type QuantitativePeriod = typeof QUANTITATIVE_PERIODS[number];
 export type QuantitativeMetric = {key:string;portfolio:number|null;benchmark:number|null};
 const mean=(a:number[])=>a.reduce((s,n)=>s+n,0)/a.length;
@@ -32,8 +32,10 @@ function benchmarkDrawdown(points:BenchmarkPoint[],from:string,through:string){
 /** Paired completed calendar months; no omission of missing months or partial-period extrapolation. */
 export function quantitativeMetrics(rows:MonthlyProfitability[],observations:TwrObservation[],benchmark:BenchmarkPoint[],annualRate:number|null,period:QuantitativePeriod='All'){
  const completed=rows.filter(row=>row.complete).sort((a,b)=>a.month.localeCompare(b.month));
- const count=period==='All'?completed.length:Number(period.slice(0,-1))*12;
- const selected=completed.slice(-count);
+ const year=[...rows].sort((a,b)=>a.month.localeCompare(b.month)).at(-1)?.month.slice(0,4);
+ const eligible=period==='YTD'?completed.filter(row=>row.month.slice(0,4)===year):completed;
+ const count=period==='All'||period==='YTD'?eligible.length:Number(period.slice(0,-1))*12;
+ const selected=count?eligible.slice(-count):[];
  const keys=['annualized','deviation','drawdown','correlation','beta','alpha','sharpe','sortino','active','upside','downside','positive'];
  const empty=keys.map(key=>({key,portfolio:null,benchmark:null}));
  const from=selected.length?monthEndBefore(selected[0].month):null,through=selected.length?monthEnd(selected.at(-1)!.month):null;

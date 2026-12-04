@@ -27,3 +27,37 @@ export function rollingVolatility(rows:MonthlyProfitability[],asOf:string){
  const completed=paired(rows).filter(r=>r.month<asOf.slice(0,7));
  return completed.slice(11).map((row,i)=>({day:new Date(Date.UTC(Number(row.month.slice(0,4)),Number(row.month.slice(5,7)),0)).toISOString().slice(0,10),...measure(completed.slice(i,i+12))}));
 }
+
+
+import {timeWeightedReturns,type TwrObservation} from './time-weighted-return';
+import type {BenchmarkPoint} from '@/modules/quotes/application/sp500-benchmark';
+import {analysisPeriodStart,type DrawdownPeriod} from './drawdown';
+export type DailyReturnPair={day:string;from:string;portfolio:number|null;benchmark:number|null};
+/** Sample both series on actual benchmark sessions. Weekend portfolio gains are retained in the next session. */
+export function pairedDailyReturns(observations:TwrObservation[],benchmark:BenchmarkPoint[],asOf:string):DailyReturnPair[]{
+ const levels=timeWeightedReturns(observations.filter(p=>p.day<=asOf));
+ const byDay=new Map(levels.map(p=>[p.day,p.percent===null?null:1+p.percent/100]));
+ const market=[...benchmark].filter(p=>p.day<=asOf&&p.day>=levels[0]?.day).sort((a,b)=>a.day.localeCompare(b.day));
+ return market.slice(1).map((current,i)=>{
+  const previous=market[i],p=byDay.get(current.day),before=byDay.get(previous.day);
+  const valid=Date.parse(current.day)-Date.parse(previous.day)<=7*86400000;
+  return {day:current.day,from:previous.day,portfolio:valid&&p!=null&&before!=null&&before>0?(p/before-1)*100:null,benchmark:valid&&current.value>0&&previous.value>0?(current.value/previous.value-1)*100:null};
+ });
+}
+function dailyMeasure(rows:DailyReturnPair[]){
+ if(rows.some(row=>row.portfolio===null||row.benchmark===null))return {portfolio:null,benchmark:null};
+ const annual=(values:number[])=>{const monthly=annualizedVolatility(values);return monthly===null?null:monthly*Math.sqrt(252/12);};
+ return {portfolio:annual(rows.map(r=>r.portfolio!)),benchmark:annual(rows.map(r=>r.benchmark!))};
+}
+/** 21 actual market-session returns, annualized with 252 sessions; date controls only change the visible range. */
+export function dailyRollingVolatility(rows:DailyReturnPair[],asOf:string,period:DrawdownPeriod='All'){
+ const cutoff=analysisPeriodStart(asOf,period);
+ return rows.slice(20).map((row,i)=>({day:row.day,...dailyMeasure(rows.slice(i,i+21))})).filter(row=>!cutoff||row.day>cutoff);
+}
+export function dailyVolatilityComparison(rows:DailyReturnPair[],asOf:string,window:VolatilityWindow){
+ const period=window==='12M'?'1Y':window==='24M'?null:window;
+ const cutoff=period?analysisPeriodStart(asOf,period):new Date(Date.UTC(Number(asOf.slice(0,4))-2,Number(asOf.slice(5,7))-1,Math.min(Number(asOf.slice(8,10)),new Date(Date.UTC(Number(asOf.slice(0,4))-2,Number(asOf.slice(5,7)),0)).getUTCDate()))).toISOString().slice(0,10);
+ const selected=rows.filter(row=>row.day<=asOf&&(!cutoff||row.from>=cutoff));
+ if((window==='12M'||window==='24M')&&(!rows.length||rows[0].from>cutoff||Date.parse(asOf)-Date.parse(rows.at(-1)!.day)>7*86400000))return {portfolio:null,benchmark:null};
+ return dailyMeasure(selected);
+}

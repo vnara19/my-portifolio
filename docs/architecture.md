@@ -1115,3 +1115,33 @@ Local browser validation passed: All/1Y scatter period changes, click tooltip wi
 both annualized values, Chart/Table switching, and no document horizontal overflow
 at 440px or 390px. The volatility table fit within 356px at the 440px viewport.
 The viewport override was reset after testing. Full unit suite: 388 passed.
+
+## Analysis chart revision (4 December 2026)
+
+This supersedes the earlier rolling-monthly volatility chart/table UI. Volatility
+now uses daily percentage TWR wealth changes sampled on actual S&P 500 sessions,
+with both series converted by the existing historical reporting-currency pipeline.
+Weekend portfolio movements are accumulated into the next common market session,
+not dropped or counted as extra market observations. The line uses 21 session
+returns and annualizes sample standard deviation by sqrt(252). Date controls
+filter the output, not the lookback window. The table uses daily sample volatility
+for YTD/12M/24M/All, also annualized by sqrt(252); it is not the final rolling line
+value. Quantitative Metrics and Risk vs. Return continue to use completed monthly
+statistics, so their standard deviation is not claimed to equal daily volatility.
+No claim is made that the third-party screenshot uses precisely this lookback.
+
+Shared visible controls are YTD/1Y/3Y/5Y/10Y/All for Quantitative Metrics, Drawdown,
+Risk vs. Return and the volatility line. Quantitative YTD uses completed months
+in the displayed year and requires at least two. Longer quantitative periods
+require their full stated history. Profit and Profitability controls are unchanged.
+Brief chart help is available on hover, keyboard focus or touch. Scatter tooltip
+uses transient hover behavior with no cursor/crosshair or click-pinned selection.
+Denser numeric-axis ticks provide more grid lines on volatility and the scatter.
+
+Read-only replay of 646 paired sessions per currency independently verified each
+of 626 rolling points and all-period sample variance in USD/EUR/BRL. Six period
+windows and missing-data behavior passed. Unit tests cover the known daily
+variance, 21-session window, weekend compounding, funding removal and YTD month
+selection. Browser checks verified six controls, short help, no scatter crosshair,
+Chart/Table switching and no horizontal document overflow at a 390px viewport.
+Full final unit suite: 391 passed. Local compilation and changed-file lint passed.

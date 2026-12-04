@@ -31,3 +31,33 @@ test('USD EUR BRL input returns are measured independently without changing scal
   assert.ok(Math.abs(result.benchmark!-2*result.portfolio!)<1e-10);
  }
 });
+
+import {pairedDailyReturns,dailyRollingVolatility,dailyVolatilityComparison} from '../../src/modules/portfolio/domain/volatility';
+import type {TwrObservation} from '../../src/modules/portfolio/domain/time-weighted-return';
+const days=Array.from({length:60},(_,i)=>new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10));
+const sessions=days.filter(day=>![0,6].includes(new Date(day).getUTCDay()));
+const obs=days.map(day=>({day,value:100,flow:0})) satisfies TwrObservation[];
+const market=sessions.map((day,i)=>({day,value:100*(i%2?1.01:1)}));
+test('daily volatility uses actual common market sessions and 21 returns',()=>{
+ const paired=pairedDailyReturns(obs,market,days.at(-1)!);
+ assert.equal(paired.length,sessions.length-1);
+ assert.ok(paired.every(row=>row.portfolio===0));
+ const chart=dailyRollingVolatility(paired,days.at(-1)!);
+ assert.equal(chart.length,paired.length-20);
+ assert.equal(chart[0].day,sessions[21]);
+ assert.equal(chart[0].portfolio,0);
+ const sample=paired.slice(0,21).map(row=>row.benchmark!);
+ const avg=sample.reduce((s,n)=>s+n,0)/21;
+ const expected=Math.sqrt(sample.reduce((s,n)=>s+(n-avg)**2,0)/20)*Math.sqrt(252);
+ assert.ok(Math.abs(chart[0].benchmark!-expected)<1e-10);
+ assert.equal(dailyVolatilityComparison(paired,days.at(-1)!,'12M').portfolio,null);
+ assert.equal(dailyVolatilityComparison(paired,days.at(-1)!,'All').portfolio,0);
+});
+test('daily returns retain weekend movements and remove funding; missing prices stay unknown',()=>{
+ const observations=[{day:'2025-01-03',value:100,flow:0},{day:'2025-01-04',value:110,flow:10},{day:'2025-01-05',value:121,flow:0},{day:'2025-01-06',value:121,flow:0}];
+ const result=pairedDailyReturns(observations,[{day:'2025-01-03',value:100},{day:'2025-01-06',value:101}],'2025-01-06');
+ assert.ok(Math.abs(result[0].portfolio!-10)<1e-10);
+ const incomplete=pairedDailyReturns(obs.filter(p=>p.day!==sessions[10]),market,days.at(-1)!);
+ assert.equal(incomplete[9].portfolio,null);
+ assert.equal(dailyRollingVolatility(incomplete,days.at(-1)!)[0].portfolio,null);
+});

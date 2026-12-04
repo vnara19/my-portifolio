@@ -1,4 +1,5 @@
 "use client";
+import { RiskHelp } from "./risk-help";
 import { useMemo, useState } from 'react';
 import type { TwrObservation } from '../domain/time-weighted-return';
 import type { MonthlyProfitability } from '../domain/overview-analytics';
@@ -21,7 +22,7 @@ export function ReturnComparisonTables({observations,benchmark,rows,asOf}:{obser
  const options=[{key:'portfolio',label:'Portfolio'},{key:'benchmark',label:'Benchmark'},{key:'difference',label:'Vs. Benchmark'}] as const;
  return <>
   <section className={panel} aria-label="Trailing Returns">
-   <h2 className="text-base font-semibold">Trailing Returns</h2>
+   <div className="flex items-center gap-2"><h2 className="text-base font-semibold">Trailing Returns</h2><RiskHelp name="Trailing Returns">Compares returns over recent periods.</RiskHelp></div>
    <p className="mt-1 text-xs leading-5 text-muted-foreground">TWR · {currency}</p>
    <div className="mt-5 max-w-full overflow-x-auto rounded-xl border border-border" tabIndex={0} role="region" aria-label="Trailing returns comparison table">
     <table className="w-full min-w-[1120px] border-collapse text-sm"><caption className="sr-only">Portfolio and S&amp;P 500 total returns in {currency}. Differences are percentage points. Multi-year returns are annualized.</caption>
@@ -31,7 +32,7 @@ export function ReturnComparisonTables({observations,benchmark,rows,asOf}:{obser
    </div>
   </section>
   <section className={panel} aria-label="Monthly Returns">
-   <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">Monthly Returns</h2><div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card/70 p-1" role="group" aria-label="Monthly returns view">{options.map(option=><button type="button" key={option.key} aria-pressed={view===option.key} onClick={()=>setView(option.key)} className={`rounded-lg px-3 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-primary ${view===option.key?'bg-primary/15 text-primary':'text-muted-foreground hover:text-foreground'}`}>{option.label}</button>)}</div></div>
+   <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><h2 className="text-base font-semibold">Monthly Returns</h2><RiskHelp name="Monthly Returns">Shows returns for each month and year.</RiskHelp></div><div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card/70 p-1" role="group" aria-label="Monthly returns view">{options.map(option=><button type="button" key={option.key} aria-pressed={view===option.key} onClick={()=>setView(option.key)} className={`rounded-lg px-3 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-primary ${view===option.key?'bg-primary/15 text-primary':'text-muted-foreground hover:text-foreground'}`}>{option.label}</button>)}</div></div>
    <p className="mt-2 text-xs text-muted-foreground">TWR · {currency}</p>
    <div className="mt-5 max-w-full overflow-x-auto rounded-xl border border-border" tabIndex={0} role="region" aria-label="Monthly returns by year table">
     <table className="w-full min-w-[1080px] border-collapse"><caption className="sr-only">Monthly and compounded annual returns. Current year is year to date; the inception year may be partial.</caption><thead className="bg-muted/40 text-muted-foreground"><tr><th scope="col" className="sticky left-0 z-10 bg-card px-3 py-3 text-left text-xs font-medium">Year</th><th scope="col" className="px-3 py-3 text-right text-xs font-medium">Annual / YTD</th>{months.map(month=><th key={month} scope="col" className="px-3 py-3 text-right text-xs font-medium">{month}</th>)}</tr></thead>

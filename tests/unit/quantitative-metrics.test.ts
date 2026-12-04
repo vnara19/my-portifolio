@@ -81,3 +81,13 @@ test('account risk-free rate affects only alpha, Sharpe and Sortino in either re
   near(metric(higher,'sortino').portfolio,riskMetrics(converted,10).sortino!);
  }
 });
+test('YTD uses only completed months of the displayed current year',()=>{
+ const prior=rows.map(row=>({...row,month:row.month.replace('2025','2024')}));
+ const current=[...rows.slice(0,3),{...rows[3],complete:false}];
+ const result=quantitativeMetrics([...prior,...current],[],[],2,'YTD');
+ assert.equal(result.months,3);
+ assert.equal(result.from,'2024-12-31');
+ assert.equal(result.through,'2025-03-31');
+ assert.equal(result.available,true);
+ assert.equal(quantitativeMetrics([...prior,{...rows[0],complete:false}],[],[],2,'YTD').available,false);
+});

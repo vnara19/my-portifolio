@@ -1,9 +1,9 @@
 import { returnBaselineDay,timeWeightedReturns,type TwrObservation } from './time-weighted-return';
 import type { BenchmarkPoint } from '@/modules/quotes/application/sp500-benchmark';
-export const DRAWDOWN_PERIODS=['YTD','1Y','3Y','5Y','All'] as const;
+export const DRAWDOWN_PERIODS=['YTD','1Y','3Y','5Y','10Y','All'] as const;
 export type DrawdownPeriod=typeof DRAWDOWN_PERIODS[number];
 export type DrawdownPoint={day:string;portfolio:number|null;benchmark:number|null};
-function cutoff(asOf:string,period:DrawdownPeriod){
+export function analysisPeriodStart(asOf:string,period:DrawdownPeriod){
  if(period==='All')return '';
  const date=new Date(asOf),year=date.getUTCFullYear(),month=date.getUTCMonth();
  if(period==='YTD')return new Date(Date.UTC(year,0,0)).toISOString().slice(0,10);
@@ -16,7 +16,7 @@ export function drawdownHistory(observations:TwrObservation[],benchmark:Benchmar
  if(!inception)return [];
  const levels=timeWeightedReturns(history).map(p=>({day:p.day,value:p.percent===null?null:1+p.percent/100}));
  if(inception<levels[0].day)levels.unshift({day:inception,value:1});
- const requested=cutoff(asOf,period),start=requested&&requested>inception?requested:inception;
+ const requested=analysisPeriodStart(asOf,period),start=requested&&requested>inception?requested:inception;
  const before=levels.findLast(p=>p.day<=start);
  const selected=[...(before?[before]:[]),...levels.filter(p=>p.day>start)];
  const market=[...benchmark].filter(p=>p.day<=asOf).sort((a,b)=>a.day.localeCompare(b.day));
