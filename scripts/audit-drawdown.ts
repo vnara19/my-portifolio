@@ -8,7 +8,7 @@ const reports=JSON.parse(fs.readFileSync(file,'utf8')) as {currency:string;perfo
 for(const report of reports){
  for(const period of DRAWDOWN_PERIODS){
   const points=drawdownHistory(report.performance,report.benchmark.points,report.performance.at(-1)!.day,period);
-  assert.ok(points.length);
+  if(!points.length){assert.notEqual(period,'All');continue;}
   for(const point of points)for(const value of [point.portfolio,point.benchmark])assert.ok(value===null||Number.isFinite(value)&&value<=1e-10&&value>=-100);
   // Independently reconstruct daily wealth over the exact window, with initial inflows and terminal outflows.
   const first=points[0].day;let wealth=1,peak=1;let previous=report.performance.findLast(p=>p.day<=first)?.value??0;

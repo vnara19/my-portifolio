@@ -14,9 +14,11 @@ export function analysisPeriodStart(asOf:string,period:DrawdownPeriod){
 export function drawdownHistory(observations:TwrObservation[],benchmark:BenchmarkPoint[],asOf:string,period:DrawdownPeriod='All'):DrawdownPoint[]{
  const history=observations.filter(p=>p.day<=asOf),inception=returnBaselineDay(history);
  if(!inception)return [];
+ const requested=analysisPeriodStart(asOf,period);
+ if(requested&&inception>requested)return [];
  const levels=timeWeightedReturns(history).map(p=>({day:p.day,value:p.percent===null?null:1+p.percent/100}));
  if(inception<levels[0].day)levels.unshift({day:inception,value:1});
- const requested=analysisPeriodStart(asOf,period),start=requested&&requested>inception?requested:inception;
+ const start=requested||inception;
  const before=levels.findLast(p=>p.day<=start);
  const selected=[...(before?[before]:[]),...levels.filter(p=>p.day>start)];
  const market=[...benchmark].filter(p=>p.day<=asOf).sort((a,b)=>a.day.localeCompare(b.day));

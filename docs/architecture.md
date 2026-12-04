@@ -1172,3 +1172,21 @@ Table mode, six matching table headings, and the left title/view switch versus
 right period alignment at desktop width. Drawdown and risk tables had no document
 horizontal overflow at 390px. Temporary viewport override was reset and all panels
 were returned to Chart mode.
+
+## Uniform insufficient-history behavior (4 December 2026)
+
+This supersedes Drawdown's earlier fallback to the available shorter history.
+For a stated YTD/1Y/3Y/5Y/10Y window, Drawdown now requires its recorded inception
+baseline at or before the window boundary. Otherwise the chart is empty with an
+insufficient-history message and its table cells are null/dashes, including the
+paired benchmark. All still uses the available recorded history. Volatility date
+windows now follow the same full-history requirement in chart mode as in its table.
+Risk/Return retains its completed-month availability rules. No unavailable long
+period is populated by copying All. Equal results for two available windows are
+valid when both contain the same worst drawdown.
+
+394 unit tests passed, including unavailable 3Y/5Y/10Y versus available YTD/1Y/All.
+The six-period multi-currency replay passed in USD/EUR/BRL.
+Local browser confirmed that Drawdown 3Y/5Y/10Y table cells are dashes for both
+series, All retains its recorded maximum, and selecting 5Y displays the
+insufficient-history message. The view was returned to All after verification.

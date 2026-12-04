@@ -52,6 +52,7 @@ function dailyMeasure(rows:DailyReturnPair[]){
 /** 21 actual market-session returns, annualized with 252 sessions; date controls only change the visible range. */
 export function dailyRollingVolatility(rows:DailyReturnPair[],asOf:string,period:DrawdownPeriod='All'){
  const cutoff=analysisPeriodStart(asOf,period);
+ if(cutoff&&(!rows.length||rows[0].from>cutoff))return [];
  return rows.slice(20).map((row,i)=>({day:row.day,...dailyMeasure(rows.slice(i,i+21))})).filter(row=>!cutoff||row.day>cutoff);
 }
 export function dailyVolatilityComparison(rows:DailyReturnPair[],asOf:string,window:VolatilityWindow){

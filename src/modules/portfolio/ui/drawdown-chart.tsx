@@ -27,8 +27,8 @@ export function DrawdownChart({observations,benchmark,asOf}:{observations:TwrObs
    <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="rounded-xl border border-border bg-popover p-3 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p>{payload.map(item=><p key={String(item.dataKey)} style={{color:item.color}}>{item.name}: {typeof item.value==='number'?`${item.value.toFixed(2)}%`:'—'}</p>)}</div>}/>
    <Area dataKey="portfolio" name="Portfolio" type="linear" stroke="#12b5a5" fill="#12b5a5" fillOpacity={0.12} strokeWidth={2} isAnimationActive={false} connectNulls={false}/>
    <Line dataKey="benchmark" name={PORTFOLIO_BENCHMARK_LABEL} type="linear" stroke="#a1a1aa" strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls={false}/>
-  </ComposedChart></ResponsiveContainer>:<p className="text-sm text-muted-foreground">More portfolio history is needed.</p>}</div>
-  </>:<AnalysisSummaryTable caption={`Maximum drawdown in ${currency} for each chart period. Shorter histories use the available recorded period.`} rows={[
+  </ComposedChart></ResponsiveContainer>:<p className="text-sm text-muted-foreground">Insufficient history for this period.</p>}</div>
+  </>:<AnalysisSummaryTable caption={`Maximum drawdown in ${currency} for each complete chart period. A dash means insufficient history.`} rows={[
    {label:'Portfolio · Maximum Drawdown',values:summaries.map(row=>row.portfolio)},
    {label:`${PORTFOLIO_BENCHMARK_LABEL} · Maximum Drawdown`,values:summaries.map(row=>row.benchmark)},
   ]}/>}

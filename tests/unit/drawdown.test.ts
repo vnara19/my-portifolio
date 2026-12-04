@@ -25,3 +25,16 @@ test('table maximum drawdown uses the worst chart point and keeps missing segmen
  assert.equal(maximumDrawdown([{day:'2025-01-01',portfolio:0,benchmark:0},{day:'2025-01-02',portfolio:null,benchmark:-10}]).portfolio,null);
  assert.equal(maximumDrawdown([]).portfolio,null);
 });
+
+test('insufficient full periods stay empty instead of repeating All',async()=>{
+ const {maximumDrawdown}=await import('../../src/modules/portfolio/domain/drawdown');
+ const observations=[{day:'2024-01-01',value:100,flow:100},{day:'2024-12-31',value:100,flow:0},{day:'2025-01-01',value:90,flow:0}];
+ const benchmark=[{day:'2023-12-31',value:100},...observations.map(row=>({day:row.day,value:row.value}))];
+ for(const period of ['3Y','5Y','10Y'] as const){
+  const chart=drawdownHistory(observations,benchmark,'2025-01-01',period);
+  assert.deepEqual(chart,[]);assert.deepEqual(maximumDrawdown(chart),{portfolio:null,benchmark:null});
+ }
+ assert.ok(drawdownHistory(observations,benchmark,'2025-01-01','All').length);
+ assert.ok(drawdownHistory(observations,benchmark,'2025-01-01','1Y').length);
+ assert.ok(drawdownHistory(observations,benchmark,'2025-01-01','YTD').length);
+});
