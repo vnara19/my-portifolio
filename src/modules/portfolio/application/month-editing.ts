@@ -1,3 +1,4 @@
+import { prepareTreasuryMarket } from "@/modules/quotes/infrastructure/us-treasury-market";
 import { isCashKind } from "../domain/asset-kinds";
 import { treasuryUnitPriceFromTotal } from "../domain/purchase-cost";
 import { bondReferenceFx } from "./bond-reference-fx";
@@ -74,6 +75,7 @@ export type NewAccountInput = {
 export type NewAssetInput = {
   fixedIncomeContract?: BrazilianFixedIncome;
   bondContract?: InternationalBond;
+  treasuryMarketRequested?: boolean;
   name: string;
   kind: AssetKind;
   ticker: string | null;
@@ -242,8 +244,16 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
     cash.cashAccount = true;
   }
   if (newAsset?.bondContract && newAsset.kind !== "international-bond") throw new MonthEditError("Bond terms require International Bonds.");
-  const bond = newAsset?.kind === "international-bond" ? newInternationalBondSchema.parse(newAsset.bondContract) : null;
+  let bond = newAsset?.kind === "international-bond" ? newInternationalBondSchema.parse(newAsset.bondContract) : null;
   const today = toDateKey(calendarDay(new Date()));
+  if (newAsset?.treasuryMarketRequested && !bond) throw new MonthEditError('Market pricing requires U.S. Treasury terms.');
+  if (bond && newAsset?.treasuryMarketRequested) {
+    try {
+      const history=await (await getUserDb())!.positionTransaction.findMany({where:{occurredOn:{gte:new Date(bond.settlementDate),lte:new Date(today)}},select:{occurredOn:true}});
+      bond = await prepareTreasuryMarket(bond, today, history.map(row=>toDateKey(row.occurredOn)));
+    }
+    catch (error) { throw new MonthEditError(error instanceof Error ? error.message : 'Official Treasury prices are unavailable.'); }
+  }
   if (bond) {
     if (!bond.maturityDate || bond.maturityDate <= today) throw new MonthEditError("Choose a maturity date in the future.");
     if (bond.valuationMode === "Cost" && bond.costEvents?.length) throw new MonthEditError("New bond purchases cannot include legacy receipt history.");

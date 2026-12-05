@@ -90,7 +90,8 @@ export const getOverviewPerformance = cache(async function getOverviewPerformanc
   })))).map(([id]) => id));
   const flowDays=tx.filter(t=>t.occurredOn<=end).map(t=>t.occurredOn);
   const firstDay=tx[0]?.occurredOn??[...snapshots.keys()].sort()[0];
-  const days=[...new Set([...snapshots.keys(),...flowDays,...quotes.map(q=>q.quoteDate.toISOString().slice(0,10)).filter(day=>day>=firstDay&&day<=end)])].sort();
+  const treasuryDays=assets.flatMap(a=>readInternationalBond(a.fixedIncomeContract)?.treasuryMarket?.observations.map(p=>p.date)??[]).filter(day=>day>=firstDay&&day<=end);
+  const days=[...new Set([...snapshots.keys(),...flowDays,...treasuryDays,...quotes.map(q=>q.quoteDate.toISOString().slice(0,10)).filter(day=>day>=firstDay&&day<=end)])].sort();
   const assetMap=new Map(assets.map(a=>[a.id,a]));
   const bonds=new Map(assets.flatMap(asset=>{const bond=readInternationalBond(asset.fixedIncomeContract);return bond?[[asset.id,bond] as const]:[];}));
   const eur=quotes.filter(q=>q.symbol==="EUR").map(q=>({day:q.quoteDate.toISOString().slice(0,10),rate:q.valueBrl.toNumber()}));
@@ -142,6 +143,7 @@ export const getOverviewPerformance = cache(async function getOverviewPerformanc
     let flow:number|null=0;
     let inflow:number|null=0;
     let outflow:number|null=0;
+    const distributions=new Map<string,number>();
     while(cursor<tx.length && tx[cursor].occurredOn<=day){
       const entry=tx[cursor++];
       const id=entry.assetId;
@@ -167,10 +169,12 @@ export const getOverviewPerformance = cache(async function getOverviewPerformanc
         const principal=id&&bonds.has(id)?paid:exact?exact.amountBrl.minus(exact.feeBrl):entry.unitPriceBrl===null?null:new Prisma.Decimal(entry.unitPriceBrl).mul(entry.quantity);
         bought.set(id,{units:previous.units+entry.quantity,principal:previous.principal!==null&&principal!==null&&fx?previous.principal+principal.div(fx.divisor).toNumber():null});
       }
+      if(entry.moneyUnavailable){flow=null;inflow=null;outflow=null;continue;}
       const paidIncome=entry.kind==="INCOME"&&entry.quantity===0;
       if(entry.kind==="INCOME"&&!paidIncome)continue;
       const fx=tradeReportingFx(day, entry.note, currency, operationRates);
       if(!fx){flow=null;inflow=null;outflow=null;continue;}
+      if(paidIncome&&id&&bonds.get(id)?.treasuryMarket&&fx)distributions.set(id,(distributions.get(id)??0)+paid.div(fx.divisor).toNumber());
       if(flow!==null && inflow!==null && outflow!==null){
         const outward=entry.kind==="WITHDRAWAL"||paidIncome;
         const signed=paid.div(fx.divisor).mul(outward ? -1 : 1).toNumber();
@@ -194,7 +198,12 @@ export const getOverviewPerformance = cache(async function getOverviewPerformanc
         if(value!==null)value+=units*price;
       }
     }
-    if(value===null && snapshots.has(day))value=snapshots.get(day)??null;
+    const treasuryGap=[...holdings].some(([id,units])=>units>1e-8&&bonds.get(id)?.treasuryMarket&&unitReporting(id,day)===null);
+    if(value===null && snapshots.has(day)&&!treasuryGap)value=snapshots.get(day)??null;
+    if(treasuryGap&&!flowDays.includes(day)&&!snapshots.has(day)){
+      unitPricesByDay.delete(day);
+      continue;
+    }
     if(invalidMonths.has(day.slice(0,7)))value=null;
     const previousDay=new Date(Date.parse(day)-86400000).toISOString().slice(0,10);
     const daily=dailyOpenGain([...holdings].map(([id,units])=>{
@@ -208,7 +217,7 @@ export const getOverviewPerformance = cache(async function getOverviewPerformanc
           ? { units: units > 0 ? 1 : 0, oldUnits: 1, currentPrice: adjusted, previousPrice: bankValue(id, previousDay), newUnits: 0, newPrincipal: null }
           : { units: units > 0 ? 1 : 0, oldUnits: 0, currentPrice: current, previousPrice: null, newUnits: purchase ? 1 : 0, newPrincipal: purchase?.principal ?? null };
       }
-      return {units,oldUnits:Math.max(0,(before.get(id)??0)-(sold.get(id)??0)),currentPrice:unitReporting(id,day),previousPrice:unitReporting(id,previousDay),newUnits:bought.get(id)?.units??0,newPrincipal:bought.get(id)?.principal??null};
+      return {distribution:distributions.get(id)??0,units,oldUnits:Math.max(0,(before.get(id)??0)-(sold.get(id)??0)),currentPrice:unitReporting(id,day),previousPrice:unitReporting(id,previousDay),newUnits:bought.get(id)?.units??0,newPrincipal:bought.get(id)?.principal??null};
     }));
     for (const cachedDay of unitPricesByDay.keys()) {
       if (cachedDay !== day) unitPricesByDay.delete(cachedDay);

@@ -1,3 +1,4 @@
+import { treasuryEntitlements, treasuryMarketValue } from "../domain/us-treasury-market";
 import { brazilianNetValue } from "../domain/brazilian-net-value";
 import { MATURITY_EXIT_NOTE } from "./maturity-exits";
 import { nativeHistory, datedFx, type MoneyCurrency } from "../domain/position-money";
@@ -298,7 +299,18 @@ export async function getPositionHistory({
     const usdQuote = (await readMonthQuoteValues(prisma, selected.referenceDate, ["USD"])).get("USD");
 
     const displayCurrency: MoneyCurrency = asset.assetType === "crypto" ? "USD" : asset.baseCurrency === "EUR" ? "EUR" : asset.baseCurrency === "USD" ? "USD" : "BRL";
-    const prices = asset.quoteSymbol ? await getPriceHistory(asset.quoteSymbol, toDateKey(today)) : null;
+    let prices = asset.quoteSymbol ? await getPriceHistory(asset.quoteSymbol, toDateKey(today)) : null;
+    const usBond=readInternationalBond(asset.fixedIncomeContract);
+    if(usBond?.treasuryMarket){
+      const fx=await prisma.dailyQuote.findMany({where:{symbol:'USD',quoteDate:{lte:new Date(referenceDay)}},orderBy:{quoteDate:'asc'},select:{quoteDate:true,valueBrl:true}});
+      const monthly=new Map<string,NonNullable<PriceHistory>['points'][number]>();
+      for(const point of usBond.treasuryMarket.observations.filter(p=>p.date<=referenceDay)){
+        const rate=fx.findLast(p=>toDateKey(p.quoteDate)<=point.date);if(!rate||Date.parse(point.date)-+rate.quoteDate>7*86400000)continue;
+        const native=treasuryMarketValue(usBond,point.date,usBond.faceValuePerBond??'1').total.toNumber();
+        monthly.set(point.date.slice(0,7),{day:point.date,month:point.date.slice(0,7),t:Date.parse(point.date),open:point.date.slice(0,7)>=toDateKey(today).slice(0,7),valueBrl:native*rate.valueBrl.toNumber(),valueUsd:native});
+      }
+      prices={points:[...monthly.values()],carriedMonths:[]};
+    }
     let native: PositionHistoryView["native"];
     if(displayCurrency !== "BRL") {
       const [fxSeries, daily] = await Promise.all([readQuoteSeries(prisma,[displayCurrency]), prisma.dailyQuote.findMany({where:{symbol:displayCurrency},orderBy:{quoteDate:"asc"},select:{quoteDate:true,valueBrl:true}})]);
@@ -516,7 +528,8 @@ function addDay(day: string) {
 }
 
 export async function readTransactions(assetId?: string): Promise<PositionTransactionView[]> {
-  const rows = await (await getUserDb())!.positionTransaction.findMany({
+  const db = (await getUserDb())!;
+  const rows = await db.positionTransaction.findMany({
     where: assetId ? { position: { assetId } } : {},
     orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }],
     select: {
@@ -540,7 +553,7 @@ export async function readTransactions(assetId?: string): Promise<PositionTransa
     },
   });
 
-  return rows.map((row) => {
+  const result:PositionTransactionView[] = rows.map((row) => {
     const terms = readFixedIncomeContract(row.position.asset.fixedIncomeContract);
     return {
       id: row.id,
@@ -568,6 +581,28 @@ export async function readTransactions(assetId?: string): Promise<PositionTransa
       month: monthKey(row.position.portfolioMonth.referenceDate),
     };
   });
+  const treasuryRows=rows.filter(row=>readInternationalBond(row.position.asset.fixedIncomeContract)?.treasuryMarket);
+  if(treasuryRows.length){
+    const fx=await db.dailyQuote.findMany({where:{symbol:'USD'},orderBy:{quoteDate:'asc'},select:{quoteDate:true,valueBrl:true}});
+    const through=new Date().toISOString().slice(0,10);
+    const groups=new Map(treasuryRows.map(row=>[`${row.position.accountId}:${row.position.asset.id}`,row]));
+    for(const [key,row] of groups){
+      const bond=readInternationalBond(row.position.asset.fixedIncomeContract)!;
+      const moves=treasuryRows.filter(r=>`${r.position.accountId}:${r.position.asset.id}`===key);
+      for(const entitlement of treasuryEntitlements(bond,moves.map(r=>({day:toDateKey(r.occurredOn),kind:r.kind,quantity:r.quantity.toString()})),through)){
+        if(moves.some(r=>r.kind==='INCOME'&&r.quantity.eq(0)&&toDateKey(r.occurredOn)===entitlement.date))continue;
+        const rate=fx.findLast(p=>toDateKey(p.quoteDate)<=entitlement.date);
+        const verified=rate&&Date.parse(entitlement.date)-+rate.quoteDate<=7*86400000?rate.valueBrl:null;
+        const template=result.find(r=>r.id===row.id)!;
+        const month=entitlement.date.slice(0,7);
+        const monthly=moves.find(r=>monthKey(r.position.portfolioMonth.referenceDate)===month);
+        result.push({...template,id:`treasury-coupon:${row.position.asset.id}:${row.position.accountId}:${entitlement.date}`,kind:'INCOME',occurredOn:entitlement.date,month,monthId:monthly?.position.portfolioMonthId??template.monthId,
+          bondPurchase:null,quantity:0,unitPriceBrl:null,amountBrl:verified?new Prisma.Decimal(entitlement.amountUsd).mul(verified).toNumber():0,moneyUnavailable:!verified,
+          automatic:true,locked:true,transferId:null,note:`Bond coupon: USD ${entitlement.amountUsd}; Contractual Treasury distribution; no cash balance.${verified?` FX ${verified.toFixed()} BRL/USD.`:''}`});
+      }
+    }
+  }
+  return result;
 }
 
 async function readHistoryState(symbol: string): Promise<PositionHistoryView["history"]> {

@@ -1305,3 +1305,22 @@ the existing Tesouro Direto valuation pipeline.
 ### Bond form parity review (2026-12-04)
 
 Generic U.S. and European Bonds retain all existing bond families, reference lookup sources, fields and cost-based valuation. Country/region navigation supplies identity defaults only; Europe does not imply EUR. Dedicated U.S. Treasuries remain Sovereign/USD. Removed the portfolio purchase-cost informational sentence at the user's request; daily official reference bids remain informational and do not yet drive portfolio market valuation. Brazil Treasury and bank-deposit financial forms and calculations were not changed by this review. A Treasury market-value implementation requires explicit clean/dirty price semantics, Treasury-specific accrued interest, historical prices and coupon cash-flow treatment before enabling it.
+
+## Verified U.S. Treasury market valuation (5 December 2026)
+
+The prior informational-only connection is now integrated for newly added,
+verified conventional T-Bills and fixed-rate Notes/Bonds. A server-owned
+`treasuryMarket` contract stores original official terms and dated prices per
+USD 100. Valuation includes Treasury Actual/Actual accrued interest with official
+per-USD-1,000 rounding. Unsupported or unverified securities retain purchase cost.
+Generic Bonds and Brazilian financial templates retain their prior policies.
+
+Contractual coupons are read-derived, zero-unit external distributions for return
+accounting. They do not create cash, persisted receipts or reinvestment. Market
+maturity exits use nominal principal; the last coupon is separate. Quote refresh
+precedes bond FX conversion. Historical month-end/flow coverage does not invent
+a complete daily series: dependent daily risk remains unavailable when prices
+are missing. Existing Treasury lots are not automatically converted.
+
+See [Treasury market audit](us-treasury-market-audit.md) for calculation rules,
+source limitations, history coverage, security boundaries and validation.

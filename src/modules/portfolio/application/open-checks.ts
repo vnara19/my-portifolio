@@ -17,13 +17,14 @@ export async function runOpenChecks({ now = new Date() }: { now?: Date } = {}): 
   );
 
   const prisma = getPrismaClient();
-  const [selic, quotesChanged, ...incomeChanges] = await Promise.all([
-    prisma ? syncSelicReference(prisma, { now }).catch(() => null) : null,
-    refreshUserQuotes(now).catch(() => false),
-    refreshFixedIncomeForUser(now).catch(() => false),
-    refreshBondsForUser().catch(() => false),
+  const quoteCheck=refreshUserQuotes(now).catch(()=>false);
+  const [selic,quotesChanged,...incomeChanges]=await Promise.all([
+    prisma ? syncSelicReference(prisma,{now}).catch(()=>null) : null,
+    quoteCheck,
+    refreshFixedIncomeForUser(now).catch(()=>false),
+    refreshBondsForUser(quoteCheck).catch(()=>false),
   ]);
-  return { quotesChanged, fixedIncomeChanged: incomeChanges.some(Boolean) || selic?.state === "fetched", rollover, targetPlan: "disabled", summary: await getQuoteRefreshSummary(now) };
+  return {quotesChanged,fixedIncomeChanged:incomeChanges.some(Boolean)||selic?.state==='fetched',rollover,targetPlan:'disabled',summary:await getQuoteRefreshSummary(now)};
 }
 
 function describeUnexpected(error: unknown, fallback: string) {

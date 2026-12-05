@@ -1,3 +1,4 @@
+import { readInternationalBond } from "../domain/international-bond";
 import { Prisma } from "@/generated/prisma/client";
 import { currentUserId, getUserDb, SCOPED_USER } from "@/lib/user-db";
 import { calendarDay, lastDayOf, toDateKey } from "@/modules/quotes/domain/calendar";
@@ -30,7 +31,14 @@ export async function applyMaturityExits(now = new Date()) {
         const ledger = await tx.positionTransaction.findMany({ where: { occurredOn: { lte: maturity }, position: { assetId: row.assetId, accountId: row.accountId } }, select: { kind: true, quantity: true, amountBrl: true } });
         const first = await tx.position.findFirst({ where: { assetId: row.assetId, accountId: row.accountId }, orderBy: { portfolioMonth: { referenceDate: "asc" } }, select: { openingQuantity: true } });
         const units = ledger.reduce((sum, item) => sum.plus(item.kind === "WITHDRAWAL" || item.amountBrl.lt(0) ? item.quantity.neg() : item.quantity), first?.openingQuantity ?? new Prisma.Decimal(0));
-        if (units.gt(0)) await tx.positionTransaction.create({ data: { userId: SCOPED_USER, positionId: row.id, kind: "WITHDRAWAL", occurredOn: maturity, quantity: units, amountBrl: current.totalBrl, unitPriceBrl: row.asset.quoteSymbol ? current.totalBrl.div(units).toDecimalPlaces(8) : null, note: MATURITY_EXIT_NOTE } });
+        const treasury=readInternationalBond(row.asset.fixedIncomeContract)?.treasuryMarket;
+        let exitValue=current.totalBrl;
+        if(treasury){
+          const rate=await tx.dailyQuote.findFirst({where:{symbol:'USD',quoteDate:{lte:maturity,gte:new Date(+maturity-7*86400000)}},orderBy:{quoteDate:'desc'},select:{valueBrl:true}});
+          if(!rate?.valueBrl.gt(0))continue;
+          exitValue=units.mul(rate.valueBrl).toDecimalPlaces(2);
+        }
+        if (units.gt(0)) await tx.positionTransaction.create({ data: { userId: SCOPED_USER, positionId: row.id, kind: "WITHDRAWAL", occurredOn: maturity, quantity: units, amountBrl: exitValue, unitPriceBrl: row.asset.quoteSymbol || treasury ? exitValue.div(units).toDecimalPlaces(8) : null, note: MATURITY_EXIT_NOTE } });
       }
       await tx.position.update({ where: { id: row.id }, data: { quantity: 0, totalBrl: 0, calculatedIncomeBrl: 0, calculationStartDate: null, incomeCalculatedThrough: null } });
     }

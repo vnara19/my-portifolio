@@ -30,12 +30,12 @@ export const getPortfolioLedger = cache(async function getPortfolioLedger(months
  const generated=positions.flatMap(p=>automaticIncome([p]).map(t=>({...t,assetId:p.assetId,assetName:p.asset.name,ticker:p.asset.ticker,assetType:p.asset.assetType,quoteSymbol:p.asset.quoteSymbol,baseCurrency:p.asset.baseCurrency})));
  const originals=[...stored,...generated].map(t=>({...t,assetName:positionTitle(t.assetName??"",t.ticker??null)})).sort((a,b)=>b.occurredOn.localeCompare(a.occurredOn)||a.id.localeCompare(b.id));
  const convert=(entry:PositionTransactionView,currency:MoneyCurrency):PositionTransactionView=>{
-  const fx=currency==="BRL"?{rate:1,estimated:false}:datedFx(entry.occurredOn,entry.note,currency,days[currency],rates[currency]);
+  const fx=entry.moneyUnavailable?null:currency==="BRL"?{rate:1,estimated:false}:datedFx(entry.occurredOn,entry.note,currency,days[currency],rates[currency]);
   return {...entry,amountBrl:fx?entry.amountBrl/fx.rate:entry.amountBrl,unitPriceBrl:fx&&entry.unitPriceBrl!==null?entry.unitPriceBrl/fx.rate:null,moneyUnavailable:!fx};
  };
  const reportingRates = reportingFxSeries(daily);
  const transactions = originals.map(entry => {
-  const fx = tradeReportingFx(entry.occurredOn, entry.note, "USD", reportingRates);
+  const fx = entry.moneyUnavailable ? null : tradeReportingFx(entry.occurredOn, entry.note, "USD", reportingRates);
   if (!fx) return { ...entry, unitPriceBrl: null, moneyUnavailable: true };
   const unitPrice = entry.unitPriceBrl === null ? null : new Prisma.Decimal(entry.unitPriceBrl);
   const exact = recordedTradeAmounts({
@@ -75,6 +75,11 @@ export const getPortfolioLedger = cache(async function getPortfolioLedger(months
     if(slot.month===first && slot.month!==months[0].month && slot.openingQuantity && ledger.openingBrl===0){f.opening=null;f.estimated=true;}
    }else {const inferred=slot.entryBrl??(slot.month===first&&slot.month!==months[0].month?slot.valueBrl:slot.step?.flowBrl);if(inferred!==null&&inferred!==undefined){if(!rate)f.flow=null;else if(f.flow!==null)f.flow+=inferred/rate;f.estimated=true;}else if(slot.month!==months[0].month){f.flow=null;}}
   }
+ }
+ for(const entry of transactions.filter(t=>t.automatic&&t.kind==='INCOME'&&t.quantity===0&&t.assetType==='international-bond')){
+  const frame=frameMap.get(entry.month);if(!frame)continue;
+  if(entry.moneyUnavailable)frame.distributions=null;
+  else if(frame.distributions!==null)frame.distributions=(frame.distributions??0)+entry.amountBrl;
  }
  return {rows:portfolioLedgerRows(frames),transactions,originals,editEntries,targets};
 });

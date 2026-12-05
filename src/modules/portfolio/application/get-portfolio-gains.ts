@@ -1,3 +1,4 @@
+import { treasuryEntitlements } from "../domain/us-treasury-market";
 import { historicalClosingValues } from "./historical-closing-values";
 import { recordedBondAcquisition, recordedTradeAmounts, recordedTradeFeeBrl } from "../domain/purchase-cost";
 import { reportingFxSeries, reportingUnitHistory, tradeReportingFx } from "../domain/trade-reporting-fx";
@@ -35,6 +36,20 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
   const dailyRates = reportingFxSeries(rates);
   const holding = (row: { accountId: string; assetId: string }) => `${row.accountId}:${row.assetId}`;
   const bonds = new Map(bondAssets.map((asset) => [asset.id, readInternationalBond(asset.fixedIncomeContract)]));
+  const treasuryTransactions=[...transactions];
+  const groups=new Map(treasuryTransactions.filter(row=>bonds.get(row.position.assetId)?.treasuryMarket).map(row=>[holding(row.position),row]));
+  const through=new Date(Math.min(Date.now(),end.getTime()-86400000)).toISOString().slice(0,10);
+  for(const [key,template] of groups){
+    const bond=bonds.get(template.position.assetId)!;
+    const moves=treasuryTransactions.filter(row=>holding(row.position)===key);
+    for(const coupon of treasuryEntitlements(bond,moves.map(row=>({day:row.occurredOn.toISOString().slice(0,10),kind:row.kind,quantity:row.quantity.toString()})),through)){
+      if(moves.some(row=>row.kind==='INCOME'&&row.quantity.eq(0)&&row.occurredOn.toISOString().slice(0,10)===coupon.date))continue;
+      const fx=rates.filter(r=>r.symbol==='USD'&&r.quoteDate.toISOString().slice(0,10)<=coupon.date).at(-1);
+      const rate=fx&&Date.parse(coupon.date)-+fx.quoteDate<=7*86400000?fx.valueBrl:null;
+      transactions.push({...template,kind:'INCOME',occurredOn:new Date(coupon.date),createdAt:new Date(coupon.date),quantity:new Prisma.Decimal(0),unitPriceBrl:null,
+        amountBrl:new Prisma.Decimal(coupon.amountUsd).mul(rate??0),transferId:null,note:`Bond coupon: USD ${coupon.amountUsd}; Contractual Treasury distribution; no cash balance.${rate?` FX ${rate.toFixed()} BRL/USD.`:' Missing Treasury coupon FX.'}`});
+    }
+  }
   const bankDebtAssets = new Set(bondAssets.filter(asset => !asset.quoteSymbol && readFixedIncomeContract(asset.fixedIncomeContract)).map(asset => asset.id));
   const buildMovements = (target: "USD" | "EUR" | "BRL") => {
   const interest = new Map<string, { remaining: Prisma.Decimal; usdPerNative: Prisma.Decimal; units: Prisma.Decimal }>();
@@ -45,7 +60,7 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
     const exact = recordedTradeAmounts(row);
     const bond = bonds.get(row.position.assetId);
     const acquisition = bond ? recordedBondAcquisition(row) : null;
-    const fx = tradeReportingFx(row.occurredOn.toISOString().slice(0,10), row.note, target, dailyRates);
+    const fx = row.note?.includes("Missing Treasury coupon FX.") ? null : tradeReportingFx(row.occurredOn.toISOString().slice(0,10), row.note, target, dailyRates);
     const usdRate = fx?.divisor ?? null;
     const movement: GainMovement = { holding: key, kind: row.kind, quantity: row.quantity, amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note ?? "")?.[1] ?? exact?.amountBrl ?? acquisition?.amountBrl ?? row.amountBrl, usdRate, transferId: row.transferId, assetId: row.position.assetId, day: row.occurredOn.toISOString().slice(0, 10), feeBrl: exact?.feeBrl ?? recordedTradeFeeBrl(row.note), costRecoveryUsd: 0 };
     if (scope && fx && row.kind === "CONTRIBUTION") {

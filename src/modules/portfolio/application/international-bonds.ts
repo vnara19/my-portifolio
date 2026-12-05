@@ -1,3 +1,7 @@
+import { prepareTreasuryMarket } from "@/modules/quotes/infrastructure/us-treasury-market";
+import { readUsTreasuryPrices } from "@/modules/quotes/infrastructure/us-treasury-prices";
+import { treasuryCusip } from "@/modules/quotes/infrastructure/bond-reference";
+import { mergeTreasuryObservation } from "../domain/us-treasury-market";
 import { MATURITY_EXIT_NOTE } from "./maturity-exits";
 import { bondPurchaseRemovalIssue } from "../domain/bond-purchase-correction";
 import { correctedBondPurchase } from "../domain/bond-purchase-correction";
@@ -9,24 +13,41 @@ import { readMonthQuoteValues } from "@/modules/quotes/application/month-quote-v
 import { fetchReferenceFxLatest } from "@/modules/quotes/infrastructure/frankfurter";
 import { calendarDay, lastDayOf, toDateKey, currentReferenceMonth } from "@/modules/quotes/domain/calendar";
 
-export async function refreshBondsForUser() {
+export async function refreshBondsForUser(afterQuotes?: Promise<unknown>) {
   const db = await getUserDb();
   if (!db) return false;
   const positions = await db.position.findMany({ where: { portfolioMonth: { referenceDate: currentReferenceMonth(), status: "DRAFT" }, asset: { assetType: "international-bond" }, quantity: { gt: 0 } }, select: { id: true, portfolioMonthId: true, asset: { select: { fixedIncomeContract: true } } } });
   if (!positions.length) return false;
   const today = toDateKey(calendarDay(new Date()));
-  const monthQuotes = await readMonthQuoteValues(db, currentReferenceMonth(), ["USD", "EUR"]);
+  const pricesRequest = positions.some(p=>readInternationalBond(p.asset.fixedIncomeContract)?.treasuryMarket)
+    ? readUsTreasuryPrices(today).catch(()=>[]) : Promise.resolve([]);
+  // Fetch public prices in parallel, but read FX only after this check has published it.
+  await afterQuotes;
+  const [monthQuotes,prices]=await Promise.all([
+    readMonthQuoteValues(db,currentReferenceMonth(),['USD','EUR']),pricesRequest,
+  ]);
   let changed = false;
   const userId = await currentUserId();
   for (const monthId of new Set(positions.map((p) => p.portfolioMonthId))) await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}), hashtext(${"portfolio-edits"}))`;
     const current = await tx.position.findMany({ where: { portfolioMonthId: monthId, portfolioMonth: { status: "DRAFT" }, asset: { assetType: "international-bond" }, quantity: { gt: 0 } }, include: { asset: true } });
     for (const row of current) {
-      const bond = readInternationalBond(row.asset.fixedIncomeContract);
+      let bond = readInternationalBond(row.asset.fixedIncomeContract);
+      if (bond?.treasuryMarket) {
+        const point = prices.find(p=>p.cusip===treasuryCusip(bond!.identifier));
+        if(point && point.quoteDate>=bond.settlementDate && point.maturityDate===bond.maturityDate && point.type===bond.treasuryMarket.securityType && Number(point.couponRate)===Number(bond.treasuryMarket.couponRate)) {
+          const updated={...bond,treasuryMarket:mergeTreasuryObservation(bond.treasuryMarket,{date:point.quoteDate,cleanPricePer100:point.referenceBidPer100,through:today})};
+          if(JSON.stringify(updated)!==JSON.stringify(bond)) {
+            await tx.asset.update({where:{id:row.assetId},data:{fixedIncomeContract:updated}});
+            changed=true;
+          }
+          bond=updated;
+        }
+      }
       const rate = bond ? monthQuotes.get(bond.currency)?.valueBrl : null;
       if (!bond || !rate) continue;
       const result = bondValue(bond, today, rate.toString(), row.quantity.toString());
-      if (!row.totalBrl.eq(result.totalBrl) || !row.unitPriceBrl?.eq(result.unitPriceBrl)) {
+      if (!row.totalBrl.eq(result.totalBrl) || !row.unitPriceBrl?.eq(result.unitPriceBrl) || !row.exchangeRateBrl?.eq(rate)) {
         await tx.position.update({ where: { id: row.id }, data: { unitPriceBrl: result.unitPriceBrl, totalBrl: result.totalBrl, exchangeRateBrl: rate } });
         changed = true;
       }
@@ -44,11 +65,20 @@ export async function correctBondPurchase(input: { monthId: string; transactionI
   if (input.date.slice(0,7) !== terms.settlementDate.slice(0,7)) throw new MonthEditError("Keep the corrected purchase in its original reporting month.");
   if (input.date > toDateKey(calendarDay(new Date()))) throw new MonthEditError("The purchase cannot be in the future.");
   const fx = await fetchReferenceFxLatest(terms.currency, input.date);
+  let prepared=correctedBondPurchase(terms.treasuryMarket?{...terms,valuationMode:'Cost',treasuryMarket:undefined}:terms,input);
+  if(terms.treasuryMarket){
+    prepared=await prepareTreasuryMarket(prepared,toDateKey(calendarDay(new Date())));
+    if(prepared.treasuryMarket){
+      let history={...prepared.treasuryMarket,observations:terms.treasuryMarket.observations.filter(p=>p.date>=input.date)};
+      for(const point of prepared.treasuryMarket.observations)history=mergeTreasuryObservation(history,point);
+      prepared={...prepared,treasuryMarket:history};
+    }
+  }
   return withUndo(input.monthId, async tx => {
     const entry = await tx.positionTransaction.findFirst({ where: { id: input.transactionId, kind: "CONTRIBUTION", position: { portfolioMonthId: input.monthId } }, include: { position: { include: { asset: true } } } });
     const bond = readInternationalBond(entry?.position.asset.fixedIncomeContract);
     if (!entry || !bond?.faceValuePerBond || bond.settlementDate !== terms.settlementDate || bond.totalPaid !== terms.totalPaid || bond.faceAmount !== terms.faceAmount) throw new MonthEditError("The purchase changed. Refresh and try again.");
-    const updated = correctedBondPurchase(bond, input);
+    const updated = prepared;
     const rows = await tx.position.findMany({ where: { assetId: entry.position.assetId }, include: { portfolioMonth: true } });
     await tx.asset.update({ where: { id: entry.position.assetId }, data: { fixedIncomeContract: updated, appliedOn: new Date(input.date) } });
     const recordedFx = /FX (\d+(?:\.\d+)?) BRL\/(USD|EUR)\./.exec(entry.note ?? "");

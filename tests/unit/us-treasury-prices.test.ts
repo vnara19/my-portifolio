@@ -25,14 +25,16 @@ test('official English date variants resolve to the same UTC quote day',()=>{
 test('pre-publication fallback uses only the official anonymous form and validates its redirect',async()=>{
  const {readUsTreasuryPrices}=await import('../../src/modules/quotes/infrastructure/us-treasury-prices');
  const original=globalThis.fetch;let calls=0;
+ const asOf=new Date().toISOString().slice(0,10), prior=new Date(Date.parse(asOf)-86400000).toISOString().slice(0,10);
+ const heading=new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(prior));
  try{
   globalThis.fetch=async(input,init)=>{
    const url=String(input);calls++;
    if(calls===1)return new Response('Current day prices are not available yet.');
-   if(calls===2)return new Response('<input name="priceDate" value="2026-12-03"/><input name="_csrf" value="public-form-token"/>',{headers:{'set-cookie':'PUBLIC_SESSION=anonymous; Path=/; Secure'}});
-   if(calls===3){assert.equal(init?.method,'POST');assert.equal(new Headers(init?.headers).get('cookie'),'PUBLIC_SESSION=anonymous');assert.ok(String(init?.body).includes('priceDate=2026-12-03'));return new Response(null,{status:302,headers:{location:'/GA-FI/FedInvest/securityPriceDetail'}});}
-   assert.equal(new URL(url).pathname,'/GA-FI/FedInvest/securityPriceDetail');return new Response(head.replace('December 4, 2026','December 3, 2026')+row+'</table>');
+   if(calls===2)return new Response('<input name="priceDate" value="'+prior+'"/><input name="_csrf" value="public-form-token"/>',{headers:{'set-cookie':'PUBLIC_SESSION=anonymous; Path=/; Secure'}});
+   if(calls===3){assert.equal(init?.method,'POST');assert.equal(new Headers(init?.headers).get('cookie'),'PUBLIC_SESSION=anonymous');assert.ok(String(init?.body).includes(`priceDate=${prior}`));return new Response(null,{status:302,headers:{location:'/GA-FI/FedInvest/securityPriceDetail'}});}
+   assert.equal(new URL(url).pathname,'/GA-FI/FedInvest/securityPriceDetail');return new Response(head.replace('December 4, 2026',heading)+row+'</table>');
   };
-  const prices=await readUsTreasuryPrices('2026-12-04');assert.equal(prices[0].quoteDate,'2026-12-03');assert.equal(calls,4);
+  const prices=await readUsTreasuryPrices(asOf);assert.equal(prices[0].quoteDate,prior);assert.equal(calls,4);
  }finally{globalThis.fetch=original;}
 });

@@ -94,7 +94,7 @@ export function xirr(flows: DatedCashFlow[]): number | null {
   return calculateXirr(flows).percent;
 }
 
-export function dailyOpenGain(holdings: { units: number; oldUnits: number; currentPrice: number | null; previousPrice: number | null; newUnits: number; newPrincipal: number | null }[]) {
+export function dailyOpenGain(holdings: { units: number; oldUnits: number; currentPrice: number | null; previousPrice: number | null; newUnits: number; newPrincipal: number | null; distribution?:number }[]) {
   let amount=0,base=0;
   for(const h of holdings){
     if(h.units<=1e-8)continue;
@@ -103,7 +103,7 @@ export function dailyOpenGain(holdings: { units: number; oldUnits: number; curre
     if(h.currentPrice===null || (old>0&&h.previousPrice===null) || (bought>0&&(!h.newUnits||h.newPrincipal===null)))return {amount:null,percent:null};
     const principal=bought>0?h.newPrincipal!*bought/h.newUnits:0;
     const start=old*(h.previousPrice??0)+principal;
-    amount+=h.units*h.currentPrice-start;base+=start;
+    amount+=h.units*h.currentPrice-start+(h.distribution??0);base+=start;
   }
   return {amount,percent:base>0?amount/base*100:null};
 }

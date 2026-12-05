@@ -67,6 +67,7 @@ const newAccountSchema = z
 const newAssetSchema = z.object({
   fixedIncomeContract: brazilianFixedIncomeSchema.required({ purchaseQuantity: true }).optional(),
   bondContract: newInternationalBondSchema.optional(),
+  treasuryMarketRequested: z.boolean().optional(),
   name: label(80),
   kind: z.enum(ASSET_KINDS),
   ticker: z.string().trim().max(120).nullable(),

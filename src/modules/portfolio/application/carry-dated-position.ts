@@ -38,17 +38,19 @@ export async function carryDatedPositions(tx: Prisma.TransactionClient, month: {
         // A previously observed price may be carried; never substitute a future quote.
         await tx.manualQuote.createMany({ data: [{ userId: SCOPED_USER, referenceDate: target.referenceDate, symbol: asset.quoteSymbol, instrumentType: "CARRIED", baseCurrency: asset.baseCurrency, valueBrl: unitPriceBrl }], skipDuplicates: true });
       }
+      let exchangeRateBrl=held?.exchangeRateBrl??previous.exchangeRateBrl;
       let totalBrl = asset.quoteSymbol && unitPriceBrl ? quantity.mul(unitPriceBrl).toDecimalPlaces(2) : quantity.toDecimalPlaces(2);
       const bond = readInternationalBond(asset.fixedIncomeContract);
       if (bond) {
         const asOf = toDateKey(new Date(Math.min(calendarDay(new Date()).getTime(), lastDayOf(target.referenceDate).getTime())));
         const fx = quotes.get(bond.currency)?.valueBrl ?? sourceQuotes.get(bond.currency)?.valueBrl;
         if (!fx) throw new Error(`The ${bond.currency} exchange rate is unavailable for ${toDateKey(target.referenceDate).slice(0, 7)}.`);
+        exchangeRateBrl=fx;
         if (bond.valuationMode === "Cost") quantity = bondCostState(bond, asOf).face;
         const value = bondValue(bond, asOf, fx.toString(), quantity.toString()); totalBrl = value.totalBrl; unitPriceBrl = value.unitPriceBrl;
       }
-      const data = { quantity, openingQuantity, unitPriceBrl, totalBrl };
-      const saved = held ? await tx.position.update({ where: { id: held.id }, data }) : await tx.position.create({ data: { ...data, userId: SCOPED_USER, portfolioMonthId: target.id, accountId: previous.accountId, assetId: previous.assetId, strategy: previous.strategy, exchangeRateBrl: previous.exchangeRateBrl, calculationStartDate: asset.autoIncome ? target.referenceDate : null } });
+      const data = { quantity, openingQuantity, unitPriceBrl, totalBrl, exchangeRateBrl };
+      const saved = held ? await tx.position.update({ where: { id: held.id }, data }) : await tx.position.create({ data: { ...data, userId: SCOPED_USER, portfolioMonthId: target.id, accountId: previous.accountId, assetId: previous.assetId, strategy: previous.strategy, calculationStartDate: asset.autoIncome ? target.referenceDate : null } });
       if (!held && previous.allocations.length) await tx.positionAllocation.createMany({ data: previous.allocations.map(({ assetClass, subclass, duration, weight, ratePercent }) => ({ userId: SCOPED_USER, positionId: saved.id, assetClass, subclass, duration, weight, ratePercent })) });
       if (asset.autoIncome) {
         await valueCdiPositions(tx, { where: { id: saved.id }, asOf: toDateKey(new Date(Math.min(calendarDay(new Date()).getTime(), addMonths(target.referenceDate, 1).getTime()))) });

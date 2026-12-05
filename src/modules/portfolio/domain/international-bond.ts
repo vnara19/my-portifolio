@@ -1,8 +1,11 @@
 import { z } from "zod";
+import { treasuryMarketValue, treasuryCouponDates } from "./us-treasury-market";
 import { Prisma } from "@/generated/prisma/browser";
 
 const amount = z.string().regex(/^\d+(?:\.\d{1,8})?$/).refine((v) => Number(v) > 0 && Number(v) < 1e14, "Enter a positive amount.");
 export const bondDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => v >= "2000-01-01" && v <= "2100-12-31" && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v);
+/** Original Treasury issue dates can precede the portfolio's supported purchase dates. */
+export const bondTermDay=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>v>='1900-01-01'&&v<='2100-12-31'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v);
 export function validBondIdentifier(value: string) {
   if (/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(value)) {
     const digits = [...value].map((c) => parseInt(c, 36).toString()).join("");
@@ -22,7 +25,7 @@ export const fixedBondCouponSchema = z.object({
   frequency: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(12)]),
   anchorDate: bondDay,
   dayCount: z.enum(["30/360 US", "Manual"]),
-  accrualStartDate: bondDay.optional(),
+  accrualStartDate: bondTermDay.optional(),
 });
 export type FixedBondCoupon = z.infer<typeof fixedBondCouponSchema>;
 export const internationalBondSchema = z.object({
@@ -42,12 +45,26 @@ export const internationalBondSchema = z.object({
   faceValuePerBond: amount.optional(),
   valuationMode: z.enum(["Cost", "Market"]).optional(),
   costEvents: z.array(z.object({ date: bondDay, coupon: nonnegative, redeemedFace: nonnegative })).max(5000).optional(),
+  treasuryMarket: z.object({
+    securityType: z.enum(['Bill', 'Note', 'Bond']),
+    couponRate: nonnegative.refine(v => Number(v) <= 100),
+    datedDate: bondTermDay,
+    firstCouponDate: bondTermDay.nullable(),
+    observations: z.array(z.object({date: bondDay, cleanPricePer100: amount.refine(v => Number(v) <= 1000), through:bondDay.optional()})).min(1).max(40000),
+  }).optional(),
   quotes: z.array(bondQuoteSchema).max(5000),
 }).superRefine((bond, ctx) => {
   // Live form validation may reach refinements with incomplete decimal strings.
   // Let the field schemas report those before performing Decimal arithmetic.
   if (!amount.safeParse(bond.faceAmount).success || !amount.safeParse(bond.totalPaid).success || !nonnegative.safeParse(bond.accruedInterestPaid).success) return;
-  if (bond.valuationMode !== "Cost" && !bond.quotes.length) ctx.addIssue({ code: "custom", path: ["quotes"], message: "Enter a dated market valuation." });
+  if (bond.valuationMode !== "Cost" && !bond.quotes.length && !bond.treasuryMarket) ctx.addIssue({ code: "custom", path: ["quotes"], message: "Enter a dated market valuation." });
+  if (bond.treasuryMarket) {
+    const terms = bond.treasuryMarket;
+    const cusip = bond.identifier.startsWith('US') && bond.identifier.length === 12 ? bond.identifier.slice(2,11) : bond.identifier;
+    if (bond.valuationMode !== 'Market' || bond.quotes.length || bond.costEvents?.length || bond.family !== 'Sovereign' || bond.issuerCountry !== 'United States' || bond.currency !== 'USD' || !/^912[A-Z0-9]{6}$/.test(cusip) || !validBondIdentifier(cusip) || !bond.maturityDate || terms.datedDate > bond.settlementDate || (terms.securityType === 'Bill' ? bond.structure !== 'Zero' || Number(terms.couponRate) !== 0 || terms.firstCouponDate !== null || Boolean(bond.fixedCoupon) : bond.structure !== 'Fixed' || Number(terms.couponRate) <= 0 || !bond.fixedCoupon || bond.fixedCoupon.frequency !== 2 || Number(bond.fixedCoupon.annualRate) !== Number(terms.couponRate))) ctx.addIssue({code:'custom',path:['treasuryMarket'],message:'Use verified conventional U.S. Treasury terms.'});
+    if (new Set(terms.observations.map(p=>p.date)).size !== terms.observations.length || terms.observations.some(p=>p.date < bond.settlementDate || (p.through && (p.through<p.date||Date.parse(p.through)-Date.parse(p.date)>7*86400000)) || (bond.maturityDate && p.date >= bond.maturityDate))) ctx.addIssue({code:'custom',path:['treasuryMarket'],message:'Review the Treasury price dates.'});
+    if (bond.maturityDate) try { treasuryCouponDates(terms, bond.maturityDate); } catch { ctx.addIssue({code:'custom',path:['treasuryMarket'],message:'A verified regular coupon calendar is required.'}); }
+  }
   if (bond.valuationMode === "Cost" && bond.quotes.length) ctx.addIssue({ code: "custom", path: ["quotes"], message: "Cost holdings do not accept market quotations." });
   if (bond.costEvents?.length && bond.valuationMode !== "Cost") ctx.addIssue({ code: "custom", path: ["costEvents"], message: "Cost events require cost tracking." });
   if (bond.costEvents?.some((event, i, events) => event.date < bond.settlementDate || (i > 0 && event.date < events[i - 1].date))) ctx.addIssue({ code: "custom", path: ["costEvents"], message: "Cash receipts must follow the purchase and prior receipts." });
@@ -63,7 +80,7 @@ export const internationalBondSchema = z.object({
   if (bond.fixedCoupon?.accrualStartDate && bond.settlementDate < bond.fixedCoupon.accrualStartDate) ctx.addIssue({ code: "custom", path: ["settlementDate"], message: "Settlement cannot precede the bond's interest start date." });
 });
 /** New purchases are cost-only. The broader reader remains for existing backup compatibility. */
-export const newInternationalBondSchema = internationalBondSchema.refine(bond => bond.valuationMode === "Cost" && bond.quotes.length === 0 && !bond.costEvents?.length, "New bonds use purchase cost without market valuations or coupon receipts.");
+export const newInternationalBondSchema = internationalBondSchema.refine(bond => bond.valuationMode === "Cost" && bond.quotes.length === 0 && !bond.costEvents?.length && !bond.treasuryMarket, "New bonds use purchase cost without market valuations or coupon receipts.");
 export type InternationalBond = z.infer<typeof internationalBondSchema>;
 /** Entry is per bond; stored acquisition interest is for the whole holding. */
 export function purchaseBondInterest(perBond: string, quantity: string) {
@@ -103,6 +120,12 @@ export function bondCostState(bond: { settlementDate: string; faceAmount: string
 export function bondValue(bond: InternationalBond, asOf: string, fxBrl: string | number, faceHeld?: string) {
   const fx = new Prisma.Decimal(fxBrl);
   if (!fx.isFinite() || fx.lte(0)) throw new Error("The bond currency exchange rate is unavailable.");
+  if (bond.treasuryMarket) {
+    const held = faceHeld ?? bond.faceAmount;
+    const value = treasuryMarketValue(bond, asOf, held);
+    const total = value.total.mul(fx);
+    return {quote: value.quote ? {date:value.quote.date,marketValue:value.total.toFixed(),source:'U.S. Treasury'} : null, unitPriceBrl: new Prisma.Decimal(held).gt(0) ? total.div(held).toDecimalPlaces(8) : new Prisma.Decimal(0), totalBrl: total.toDecimalPlaces(2)};
+  }
   if (bond.valuationMode === "Cost") {
     const state = bondCostState(bond, asOf);
     if (faceHeld !== undefined && state.face.sub(faceHeld).abs().gt("0.00000001")) throw new Error("The holding does not match its cost history.");
