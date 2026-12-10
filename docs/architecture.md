@@ -1341,3 +1341,16 @@ are missing. Existing Treasury lots are not automatically converted.
 
 See [Treasury market audit](us-treasury-market-audit.md) for calculation rules,
 source limitations, history coverage, security boundaries and validation.
+
+### Treasury entry availability and required purchase fields
+
+New U.S. Treasury CUSIPs/ISINs always require server-verified market prices,
+terms, indexes and historical boundaries, even when the client omits the market
+request flag. Missing data prevents creation. The form keeps the daily reference
+panel and shows a red availability error instead of offering purchase-cost
+fallback or announcing successful market mode. Existing holdings are unchanged.
+All international bond forms use Purchase Date as the display label, preserving
+the stored `settlementDate` key and dated valuation semantics. Interest paid per
+bond starts blank and requires an explicit value, including 0 when none was paid,
+for every structure. Shared required feedback and submission validation agree.
+Generic bonds and Brazilian deposits retain their existing valuation models.

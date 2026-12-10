@@ -1,3 +1,4 @@
+import { isUsTreasuryIdentifier } from "../domain/fixed-income-navigation";
 import { prepareTreasuryMarket } from "@/modules/quotes/infrastructure/us-treasury-market";
 import { isCashKind } from "../domain/asset-kinds";
 import { treasuryUnitPriceFromTotal } from "../domain/purchase-cost";
@@ -247,12 +248,12 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
   let bond = newAsset?.kind === "international-bond" ? newInternationalBondSchema.parse(newAsset.bondContract) : null;
   const today = toDateKey(calendarDay(new Date()));
   if (newAsset?.treasuryMarketRequested && !bond) throw new MonthEditError('Market pricing requires U.S. Treasury terms.');
-  if (bond && newAsset?.treasuryMarketRequested) {
+  if (bond && (newAsset?.treasuryMarketRequested || isUsTreasuryIdentifier(bond.identifier))) {
     try {
       const history=await (await getUserDb())!.positionTransaction.findMany({where:{occurredOn:{gte:new Date(bond.settlementDate),lte:new Date(today)}},select:{occurredOn:true}});
       bond = await prepareTreasuryMarket(bond, today, history.map(row=>toDateKey(row.occurredOn)));
     }
-    catch (error) { throw new MonthEditError(error instanceof Error ? error.message : 'Official Treasury prices are unavailable.'); }
+    catch { throw new MonthEditError('Market value could not be verified for this purchase. Please try again later.'); }
   }
   if (bond) {
     if (!bond.maturityDate || bond.maturityDate <= today) throw new MonthEditError("Choose a maturity date in the future.");

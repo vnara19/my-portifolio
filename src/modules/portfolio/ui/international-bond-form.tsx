@@ -22,7 +22,7 @@ import type { NewAccountInput } from "../application/month-editing";
 const structures = { Fixed: "Fixed Coupon", Zero: "Zero Coupon / Treasury Bills / STRIPS", Floating: "Floating Rate / FRNs", Inflation: "Inflation Linked / TIPS", Callable: "Callable / Putable / Convertible", Amortizing: "Amortizing / Securitized", Other: "Other / Structured" };
 export function InternationalBondForm({ defaultIssuerCountry, governmentCountry, month, account, onSaved, formId, onPendingChange, onValidationChange }: { defaultIssuerCountry?: string; governmentCountry?: string; month: PositionFormMonth; account: { accountId?: string; newAccount?: NewAccountInput } | null; onSaved: (result: EditActionResult) => void; formId: string; onPendingChange: (pending: boolean) => void; onValidationChange: (issues: string[]) => void }) {
   const isTreasury=governmentCountry==='United States';
-  const entryLabels=isTreasury?{...bondEntryLabels,settlementDate:'Settlement Date',totalPaid:'Total Paid, Including Interest and Fees'}:bondEntryLabels;
+  const entryLabels=isTreasury?{...bondEntryLabels,totalPaid:'Total Paid, Including Interest and Fees'}:bondEntryLabels;
   const initialFields = () => ({...governmentBondFields(governmentCountry), ...(!governmentCountry && bondIssuerCountryDefault(defaultIssuerCountry)?{issuerCountry:bondIssuerCountryDefault(defaultIssuerCountry)}:{})});
   const [model, setModel] = useState(() => ({ fields: initialFields(), touched: new Set<string>() }));
   const fields = model.fields;
@@ -64,6 +64,8 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
   const marketTerms=marketTermResult?.identifier===identifier?marketTermResult.terms:null;
   const marketAvailable=Boolean(governmentCountry==='United States' && selectedPrice && marketTerms && marketTerms.securityType===selectedPrice.type && marketTerms.maturityDate===selectedPrice.maturityDate && (marketTerms.securityType==='FRN'||Number(marketTerms.couponRate)===Number(selectedPrice.couponRate)));
   const useMarket=marketAvailable;
+  const marketError = 'Could not retrieve market value. Please try again later.';
+  const marketLoading = priceStatus==='loading'||Boolean(selectedPrice&&marketTermResult?.identifier!==identifier);
   const locked = (key: string) => isTreasury && (["identifier", "family", "issuer", "issuerCountry", "currency", "structure", "maturityDate"].includes(key) || automatic.includes(key));
   const referenceSource = lookupResult?.sources.find((source) => source.name === "Issuer reference") ?? lookupResult?.sources.find((source) => source.name !== "OpenFIGI");
   const displayName = fields.issuer || (lookupResult?.instrumentName?.replace(/\b[A-Z][A-Z]+\b/g, (word) => ["US", "USA", "UK", "NA", "PLC", "AG", "NV", "SA"].includes(word) ? word : word[0] + word.slice(1).toLowerCase()));
@@ -88,7 +90,7 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
     return () => { clearTimeout(timer); controller.abort(); };
   }, [identifier, attempt]);
   const validation = validateBondEntry(fields, latestPurchaseDay);
-  if(isTreasury && !selectedPrice)validation.errors.identifier='Choose a U.S. Treasury from the list.';
+  if(isTreasury && !marketAvailable)validation.errors.identifier=marketLoading?'Checking market value…':marketError;
   if(governmentCountry){
     if(fields.family!=='Sovereign')validation.errors.family='Choose Government Bonds.';
     if(governmentCountry!=='Other'&&fields.issuerCountry!==governmentCountry)validation.errors.issuerCountry='Use the selected issuing country.';
@@ -99,12 +101,12 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
   const issueKey = JSON.stringify(issueNames);
   useEffect(() => { onValidationChange(JSON.parse(issueKey)); }, [issueKey, onValidationChange]);
   const calculated = validation.calculated;
-  const feedback = Object.fromEntries([...new Set([...validation.required, ...(isTreasury ? ["purchaseAccruedPerBond"] : [])])].map((key) => [entryLabels[key], { valid: !validation.errors[key], message: validation.errors[key], automatic: (automatic.includes(key) || (isTreasury && ["family","issuer","issuerCountry","currency","identifier"].includes(key))) && !model.touched.has(key) }]));
+  const feedback = Object.fromEntries(validation.required.map((key) => [entryLabels[key], { valid: !validation.errors[key], message: validation.errors[key], automatic: (automatic.includes(key) || (isTreasury && ["family","issuer","issuerCountry","currency","identifier"].includes(key))) && !model.touched.has(key) }]));
   function submit() {
     if (pending) return;
     setError(null);
     try {
-      if (isTreasury && !selectedPrice) throw new Error("Choose a U.S. Treasury from the list.");
+      if (isTreasury && !marketAvailable) throw new Error(marketLoading ? "Checking market value…" : marketError);
       if (Object.keys(validation.errors).length) throw new Error("Complete the required bond details.");
       if (!validation.parsed.success) throw new Error("Review the bond details.");
       if (!account) throw new Error("Choose a portfolio account.");
@@ -115,18 +117,18 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
       });
     } catch (e) { setError(e instanceof Error ? e.message : "Review the bond details."); }
   }
-  const fieldError = (key: keyof typeof fields) => fields[key].trim() && validation.errors[key] ? <p role="alert" className="mt-1 text-xs text-destructive">{validation.errors[key]}</p> : null;
+  const fieldError = (key: keyof typeof fields) => !(isTreasury && key === "identifier") && fields[key].trim() && validation.errors[key] ? <p role="alert" className="mt-1 text-xs text-destructive">{validation.errors[key]}</p> : null;
   const text = (key: keyof typeof fields, label: string, placeholder: string, numeric = false) => <div className={["purchaseAccruedPerBond", "totalPaid"].includes(key) ? "sm:col-span-2" : undefined}><Field label={label}><input aria-label={label} readOnly={locked(key)} className={inputClass} value={fields[key]} inputMode={numeric ? "decimal" : "text"} placeholder={placeholder} onChange={(e) => { if (key === "identifier") {  setAutomatic([]); setLookupResult(null); setLookupState("idle"); setModel({ fields: { ...initialFields(), identifier: e.target.value }, touched: new Set() }); } else updateField(key, e.target.value); }} maxLength={key === "identifier" ? 12 : 80} /></Field>{fieldError(key)}</div>;
   return <FieldFeedbackProvider fields={feedback}><form noValidate id={formId} className="space-y-5" onSubmit={(event) => { event.preventDefault(); submit(); }}>
     <h2 className="text-base font-semibold">{governmentCountry==='United States'?'U.S. Treasury Details':governmentCountry?'Government Bond Details':'Bond Details'}</h2>
     {governmentCountry==='United States'?<div className="space-y-3">
-      <Field label="U.S. Treasury Security"><Picker aria-label="U.S. Treasury Security" value={selectedPrice?.cusip??null} options={treasuryPrices.map(row=>({value:row.cusip,label:`${row.type==='Bill'?'T-Bill':row.type==='Note'?'T-Note':row.type==='Bond'?'T-Bond':row.type}${row.type==='Bill'?'':` ${row.couponRate}%`} · ${formatChartDay(row.maturityDate)}`,hint:row.cusip}))} placeholder={priceStatus==='loading'?'Loading Official Securities…':'Search CUSIP or Maturity'} onValueChange={cusip=>{setAutomatic([]);setLookupResult(null);setLookupState('idle');const row=treasuryPrices.find(price=>price.cusip===cusip);if(!row)return;setAutomatic(['identifier','family','issuer','issuerCountry','currency','structure','maturityDate']);setModel({fields:{...initialFields(),identifier:cusip,maturityDate:row.maturityDate,structure:row.type==='Bill'?'Zero':row.type==='TIPS'?'Inflation':row.type==='FRN'?'Floating':'Fixed',...(row.type==='Bill'?{purchaseAccruedPerBond:'0'}:{})},touched:new Set()});}} /></Field>
+      <Field label="U.S. Treasury Security"><Picker aria-label="U.S. Treasury Security" value={selectedPrice?.cusip??null} options={treasuryPrices.map(row=>({value:row.cusip,label:`${row.type==='Bill'?'T-Bill':row.type==='Note'?'T-Note':row.type==='Bond'?'T-Bond':row.type}${row.type==='Bill'?'':` ${row.couponRate}%`} · ${formatChartDay(row.maturityDate)}`,hint:row.cusip}))} placeholder={priceStatus==='loading'?'Loading Official Securities…':'Search CUSIP or Maturity'} onValueChange={cusip=>{setAutomatic([]);setLookupResult(null);setLookupState('idle');const row=treasuryPrices.find(price=>price.cusip===cusip);if(!row)return;setAutomatic(['identifier','family','issuer','issuerCountry','currency','structure','maturityDate']);setModel({fields:{...initialFields(),identifier:cusip,maturityDate:row.maturityDate,structure:row.type==='Bill'?'Zero':row.type==='TIPS'?'Inflation':row.type==='FRN'?'Floating':'Fixed'},touched:new Set()});}} /></Field>
       {selectedPrice?<div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3 text-sm">
         <p className="text-xs text-muted-foreground">Daily Reference per USD 100 Face Value</p>
         <p className="font-mono font-medium text-primary">USD {Number(selectedPrice.referenceBidPer100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6})}</p>
         <p className="text-xs text-muted-foreground">{formatChartDay(selectedPrice.quoteDate)} · <a href="https://www.treasurydirect.gov/GA-FI/FedInvest/todaySecurityPriceDetail" target="_blank" rel="noreferrer" className="underline">U.S. Treasury</a></p>
-      </div>:<p className="text-xs text-muted-foreground">{priceStatus==='loading'?'Checking Official Price…':priceStatus==='error'?'Official Price Unavailable':identifier?'No Official Price Found':'Choose a Security From the List'}</p>}
-      {selectedPrice?<p role="status" className={`text-sm font-medium ${marketAvailable ? "text-primary" : "text-muted-foreground"}`}>{priceStatus==='loading'||marketTermResult?.identifier!==identifier ? 'Checking Market Valuation…' : marketAvailable ? 'This Treasury Will Use Market Value.' : 'This Treasury Will Use Purchase Cost. Market Valuation Is Unavailable.'}</p>:null}
+      </div>:<p className="text-xs text-muted-foreground">{priceStatus==='loading'?'Checking Official Price…':priceStatus==='error'||identifier||treasuryPrices.length===0?'':'Choose a Security From the List'}</p>}
+      {!marketLoading&&!marketAvailable&&(priceStatus==='error'||Boolean(identifier)||treasuryPrices.length===0)?<p role="alert" className="text-sm text-destructive">{marketError}</p>:null}
     </div>:null}
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div className="space-y-1.5">{text("identifier", "ISIN / CUSIP", governmentCountry==='United States'?'U.S. Treasury CUSIP or ISIN':'US172967KU42')}
@@ -157,9 +159,8 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
       <h3 className="text-sm font-semibold">Your Purchase</h3>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">{text("quantity", "Number of Bonds", "10", true)}
-          <p className="text-[10px] leading-snug text-muted-foreground">Nominal amount ÷ Face Value per Bond. Example: 10,000 ÷ 1,000 = 10 bonds.</p>
         </div>
-        <div><Field label={governmentCountry==='United States'?'Settlement Date':'Purchase Date'}><DatePicker aria-label={governmentCountry==='United States'?'Settlement date':'Purchase date'} max={latestPurchaseDay} value={fields.settlementDate} onChange={(v) => updateField("settlementDate", v)} /></Field>{governmentCountry==='United States'?<p className="mt-1 text-[10px] text-muted-foreground">Use the settlement date on your trade confirmation.</p>:null}</div>
+        <div><Field label="Purchase Date"><DatePicker aria-label="Purchase date" max={latestPurchaseDay} value={fields.settlementDate} onChange={(v) => updateField("settlementDate", v)} /></Field>{fieldError("settlementDate")}</div>
         {text("totalPaid", `Total Paid, Including ${governmentCountry==='United States'?'Interest and ':''}Fees (${fields.currency || "USD / EUR"})`, "992.31", true)}
         {fields.structure !== "Fixed" ? text("purchaseAccruedPerBond", `Interest Paid at Purchase / Bond (${fields.currency || "USD / EUR"})`, fields.structure === "Zero" ? "0" : "10.43", true) : null}
       </div>

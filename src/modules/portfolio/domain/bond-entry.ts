@@ -8,7 +8,7 @@ export const bondEntryLabels: Record<string, string> = { identifier: "ISIN / CUS
 export function validateBondEntry(fields: BondEntryFields, latestPurchaseDay = new Date().toISOString().slice(0, 10)) {
   const number = (key: keyof BondEntryFields) => normalizeLocaleNumberInput(fields[key]) ?? fields[key];
   const errors: Record<string, string> = {};
-  const required = Object.keys(bondEntryLabels).filter((key) => fields.structure === "Fixed" || !["annualRate", "frequency", "anchorDate"].includes(key)).filter((key) => fields.structure !== "Zero" || key !== "purchaseAccruedPerBond");
+  const required = Object.keys(bondEntryLabels).filter((key) => fields.structure === "Fixed" || !["annualRate", "frequency", "anchorDate"].includes(key));
   for (const key of required) if (!fields[key as keyof BondEntryFields].trim()) errors[key] = `Enter ${bondEntryLabels[key].toLowerCase()}.`;
   let faceAmount = "", accruedInterestPaid = "";
   try {
@@ -19,7 +19,7 @@ export function validateBondEntry(fields: BondEntryFields, latestPurchaseDay = n
     if (!errors.quantity && !errors.faceValuePerBond) {
       const { Decimal } = Prisma;
       faceAmount = new Decimal(quantity).mul(face).toFixed();
-      accruedInterestPaid = purchaseBondInterest(fields.structure === "Zero" && !fields.purchaseAccruedPerBond.trim() ? "0" : number("purchaseAccruedPerBond"), quantity);
+      accruedInterestPaid = purchaseBondInterest(number("purchaseAccruedPerBond"), quantity);
     }
   } catch { errors.purchaseAccruedPerBond = "Enter purchase accrued interest, or 0 if none was paid."; }
   const coupon = fields.structure === "Fixed" ? fixedBondCouponSchema.safeParse({ annualRate: number("annualRate"), frequency: Number(fields.frequency), anchorDate: fields.anchorDate, dayCount: fields.dayCount, accrualStartDate: bondReference(fields.identifier)?.fixedCoupon?.accrualStartDate }) : null;

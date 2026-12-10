@@ -67,7 +67,11 @@ test("entry readiness checks required fields, coupon schedules, zero values and 
   assert.ok(validateBondEntry({ ...complete, purchaseAccruedPerBond: "1000" }).errors.purchaseAccruedPerBond);
   assert.ok(validateBondEntry({ ...complete, settlementDate: "2099-01-01" }, "2026-10-23").errors.settlementDate);
   assert.ok(validateBondEntry({ ...complete, frequency: "" }).errors.frequency);
-  assert.equal(validateBondEntry({ ...complete, structure: "Zero", purchaseAccruedPerBond: "", annualRate: "", frequency: "", anchorDate: "" }).parsed.success, true);
+  const zero = { ...complete, structure: "Zero", purchaseAccruedPerBond: "", annualRate: "", frequency: "", anchorDate: "" };
+  assert.ok(validateBondEntry(zero).errors.purchaseAccruedPerBond);
+  assert.equal(validateBondEntry(zero).parsed.success, false);
+  assert.deepEqual(validateBondEntry({ ...zero, purchaseAccruedPerBond: "0" }).errors, {});
+  assert.equal(validateBondEntry({ ...zero, purchaseAccruedPerBond: "0" }).parsed.success, true);
 });
 
 test("multi-country control cases use valid identifiers and never infer terms from country prefixes", async () => {

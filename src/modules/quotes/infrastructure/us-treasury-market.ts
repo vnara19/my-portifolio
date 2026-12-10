@@ -45,12 +45,12 @@ export function readTreasuryMarketTerms(identifier: string) {
 export async function prepareTreasuryMarket(bond: InternationalBond, today: string, boundaryDates: string[] = []): Promise<InternationalBond> {
   if(bond.currency!=='USD'||bond.issuerCountry!=='United States'||bond.family!=='Sovereign'||!['Fixed','Zero','Inflation','Floating'].includes(bond.structure)) throw new Error('Market pricing requires verified U.S. Treasury terms.');
   const cusip=treasuryCusip(bond.identifier),terms=await readTreasuryMarketTerms(bond.identifier);
-  if(!cusip||!terms||!('maturityDate' in terms)||terms.maturityDate!==bond.maturityDate||terms.datedDate>bond.settlementDate)throw new Error('Official Treasury terms could not be verified. Keep this security at purchase cost.');
+  if(!cusip||!terms||!('maturityDate' in terms)||terms.maturityDate!==bond.maturityDate||terms.datedDate>bond.settlementDate)throw new Error('Official Treasury terms could not be verified. Please try again later.');
   if(bond.structure !== (terms.securityType==='Bill'?'Zero':terms.securityType==='TIPS'?'Inflation':terms.securityType==='FRN'?'Floating':'Fixed'))throw new Error('The Treasury structure differs from its official terms.');
   if(['Note','Bond'].includes(terms.securityType)&&(!bond.fixedCoupon||Number(bond.fixedCoupon.annualRate)!==Number(terms.couponRate)||bond.fixedCoupon.frequency!==2))throw new Error('Use the official semi-annual Treasury coupon rate.');
   const cutoffs=new Set([bond.settlementDate,today,...boundaryDates.filter(day=>day>=bond.settlementDate&&day<=today),...treasuryCouponDates({...terms,observations:[]},bond.maturityDate!).filter(day=>day>bond.settlementDate&&day<=today)]);
   const latest=(await readUsTreasuryPrices(today)).find(point=>point.cusip===cusip);
-  if(!latest)throw new Error('No current Treasury price is available. Keep purchase-cost tracking.');
+  if(!latest)throw new Error('No current Treasury price is available. Please try again later.');
   const previous=new Date(Date.parse(latest.quoteDate)-86400000).toISOString().slice(0,10);if(previous>=bond.settlementDate)cutoffs.add(previous);
   // Month-end coverage keeps carried holdings dated. Do not interpolate daily prices between observations.
   for(let day=new Date(`${bond.settlementDate.slice(0,7)}-01T00:00:00Z`);;){
@@ -58,18 +58,18 @@ export async function prepareTreasuryMarket(bond: InternationalBond, today: stri
     if(end>=today)break;if(end>=bond.settlementDate)cutoffs.add(end);
     day=new Date(Date.UTC(day.getUTCFullYear(),day.getUTCMonth()+1,1));
   }
-  if(cutoffs.size>125)throw new Error('This purchase needs more historical prices than can be loaded at once. Keep purchase-cost tracking.');
+  if(cutoffs.size>125)throw new Error('This purchase needs more historical prices than can be loaded at once. Please try again later.');
   let market:TreasuryMarket={...await withTreasuryIndexes(terms,cusip,bond.settlementDate,today),observations:[]};
   const dates=[...cutoffs].sort();
   for(let i=0;i<dates.length;i+=3){
     const results=await Promise.all(dates.slice(i,i+3).map(async date=>{
       const point=(await readUsTreasuryPrices(date)).find(row=>row.cusip===cusip);
-      if(!point||point.maturityDate!==bond.maturityDate||point.type!==terms.securityType||(terms.securityType!=='FRN'&&Number(point.couponRate)!==Number(terms.couponRate)))throw new Error(`No verified Treasury price is available for ${date}. Keep this security at purchase cost.`);
+      if(!point||point.maturityDate!==bond.maturityDate||point.type!==terms.securityType||(terms.securityType!=='FRN'&&Number(point.couponRate)!==Number(terms.couponRate)))throw new Error(`No verified Treasury price is available for ${date}. Please try again later.`);
       return {...point,through:date};
     }));
     for(const point of results)if(point.quoteDate>=bond.settlementDate)market=mergeTreasuryObservation(market,{date:point.quoteDate,cleanPricePer100:point.referenceBidPer100,through:point.through});
   }
-  if(!market.observations.length||market.observations[0].date>bond.settlementDate)throw new Error('No purchase-date Treasury price is available. Use a valid settlement date or keep purchase-cost tracking.');
+  if(!market.observations.length||market.observations[0].date>bond.settlementDate)throw new Error('No purchase-date Treasury price is available. Check the purchase date or try again later.');
   const ready={...bond,treasuryMarket:market};
   for(const date of dates) treasuryMarketValue(ready,date,bond.faceAmount);
   for(const date of treasuryCouponDates(market,bond.maturityDate!).filter(day=>day>bond.settlementDate&&day<=today)) treasuryCouponAmount(ready,bond.faceAmount,date);

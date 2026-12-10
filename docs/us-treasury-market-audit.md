@@ -1,5 +1,29 @@
 # U.S. Treasury market valuation — 5 December 2026
 
+## Required market pricing and purchase fields — 10 December 2026
+
+New U.S. Treasury purchases require verified market pricing. The server recognizes
+Treasury CUSIPs/ISINs independently of the client pricing flag and always prepares
+verified terms, dated indexes and price boundaries before any purchase writes.
+Unavailable data blocks creation; there is no purchase-cost fallback for new
+Treasuries. Existing holdings and generic U.S./European bonds remain unchanged.
+The form retains the daily reference panel, removes the successful market-mode
+notice and shows a red error if the requested market data cannot be verified.
+It does not claim the provider is offline when the cause is unknown.
+
+The date label is consistently Purchase Date across bond forms. The stored
+`settlementDate` contract and its dated calculation semantics are unchanged;
+no historical dates are rewritten. User purchase fields start empty, including
+interest paid per bond for Bills. An explicit 0 confirms no interest was paid;
+blank interest is required/invalid for all structures. The quantity formula hint
+is removed. Blank/invalid purchase fields use the shared red required feedback
+and keep Add position disabled.
+
+This supersedes earlier purchase-cost fallback and Settlement Date UI wording
+below. Generic bonds still use their existing cost-based model; Brazilian bank
+deposits use their existing contractual accrual model, not public market quotes.
+No database migration, data writes or valuation-policy migration is included.
+
 ## Indexed Treasury extension — 10 December 2026
 
 TIPS and FRNs now use the same official daily bid-reference valuation path as
