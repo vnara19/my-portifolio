@@ -42,6 +42,8 @@ development account and database, so preserve your real holdings.
 The launcher uses the pinned runtime already present beside this checkout and
 stores development build files in `.next-vscode`. It does not publish to Vercel.
 The VS Code terminal also adds that runtime directory to PATH for `node`/`pnpm`.
+The launcher allows one second for each IPv4/IPv6 connection attempt, avoiding
+premature database connection timeouts on higher-latency local networks.
 
 ## Development
 

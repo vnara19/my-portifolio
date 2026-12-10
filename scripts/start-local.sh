@@ -33,4 +33,6 @@ export BETTER_AUTH_URL="http://localhost:3000"
 export AUTH_ALLOWED_HOSTS="localhost:3000,127.0.0.1:3000"
 echo "Starting local portfolio at http://localhost:3000"
 echo "Keep this terminal open. Press Control+C to stop the site."
-exec "$node_bin" node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port 3000
+# Allow a real TCP handshake before advancing to another IPv4/IPv6 candidate.
+# The Node default (250 ms) can abandon the remote database on this local network.
+exec "$node_bin" --network-family-autoselection-attempt-timeout=1000 node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port 3000

@@ -1,6 +1,7 @@
 
 /** Scope the PostgreSQL adapter and search_path to the schema explicitly supplied in DATABASE_URL. */
 import { PrismaPg } from "@prisma/adapter-pg";
+import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 
 import { PrismaClient } from "@/generated/prisma/client";
 
@@ -19,6 +20,11 @@ export function databaseSchema(connectionString: string) {
 }
 
 export function getPrismaClient() {
+  // Local database round trips can exceed Node's 250 ms address-selection window.
+  // Preserve IPv4/IPv6 fallback and any explicitly longer timeout; production is unchanged.
+  if (process.env.NODE_ENV !== "production" && getDefaultAutoSelectFamilyAttemptTimeout() < 1000) {
+    setDefaultAutoSelectFamilyAttemptTimeout(1000);
+  }
   const connectionString = process.env.DATABASE_URL;
 
   if (!connectionString) {
