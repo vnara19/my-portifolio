@@ -2,6 +2,14 @@
 
 ## Scope
 
+Entry update, 10 December 2026: new U.S. Treasury entries must come from the
+official price list. The identifier and Treasury identity are read-only; published
+maturity, structure and automatically resolved terms cannot be edited. The form
+automatically selects market valuation when price and terms match, otherwise
+explicitly reports purchase-cost tracking. No user valuation toggle remains.
+Personal purchase amounts remain user-entered; Treasury Bills use zero purchase
+accrued interest. Generic bond entry is unchanged. The user performs visual checks.
+
 Only newly added U.S. Treasuries with a verified official CUSIP, matching official
 terms and dated price can select Market Value. The supported securities are
 T-Bills and conventional fixed-principal, fixed-rate Notes and Bonds with regular
