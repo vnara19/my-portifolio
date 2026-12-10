@@ -45,6 +45,20 @@ The VS Code terminal also adds that runtime directory to PATH for `node`/`pnpm`.
 The launcher allows one second for each IPv4/IPv6 connection attempt, avoiding
 premature database connection timeouts on higher-latency local networks.
 
+## New chats and the local code map
+
+Start new Codex chats in this same workspace. `AGENTS.md` records data protection,
+manual visual testing, backend verification and release boundaries; the graph
+helps locate relevant code without rereading the entire repository. Conversations
+are not a replacement for these saved instructions.
+
+Use `./scripts/graphify-local.sh query "specific English symbols"` for bounded
+code navigation and `./scripts/graphify-local.sh update` after relevant changes.
+Updates extract code locally and disable LLM community labeling. Generated maps
+exclude secrets and personal exports and are not committed. To view the map, run
+**Terminal → Run Task → Portfolio: Open Code Map Server**, then open
+http://127.0.0.1:8766/graph.html in the integrated browser.
+
 ## Development
 
 Use Node 24.20.x and the pnpm version pinned in `package.json`.

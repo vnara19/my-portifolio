@@ -77,3 +77,34 @@ Keep one root `CLAUDE.md`; use `AGENTS.md` for any future local instructions.
 
 Read the relevant guides in `node_modules/next/dist/docs/` before changing framework
 code. This repository uses Next.js 16; do not assume older APIs or conventions.
+
+## Continuity across new chats
+
+- This checkout is the active Portfolio codebase on `feat/reporting-currency`.
+  A fresh chat should continue here; do not switch to the older sibling checkout
+  `../my-portifolio` or treat that copy's graph as current.
+- Preserve real local/development and production holdings, purchases, sales,
+  accounts, balances, authentication records and backups. Never reset, reseed,
+  delete or rewrite user data unless the user specifically requests that operation.
+  Verified automatic quote/FX refresh and normal valuation recalculation remain
+  enabled. Financial tests that write use disposable isolated schemas only.
+- The user does visual testing. The agent performs targeted backend, FX,
+  calculation, statistics and metric checks. Minimize redundant reads and tests.
+- Before exploring code relationships, use the local Graphify map first:
+  `./scripts/graphify-local.sh query "relevant English symbols"` (1,000-token target; output capped at 4,000 characters).
+  Read only the relevant source files afterward; the graph is a navigation aid,
+  not proof that a calculation is correct or a record of this conversation.
+- Build/update the map with `./scripts/graphify-local.sh update` after relevant
+  code changes or if stale. This uses deterministic code extraction and disables
+  LLM community labeling. Do not run costly semantic extraction or rebuild the
+  entire graph for every question. Keep secrets, databases and personal exports
+  excluded by `.graphifyignore`; do not commit generated graph output.
+- Runtime and manual testing: `./scripts/start-local.sh`; browser localhost:3000.
+  Graph viewer: `./scripts/graphify-local.sh serve`, localhost:8766/graph.html.
+- For financial changes, consult the relevant sections of
+  `docs/performance-methodology.md`, `docs/reporting-currency-validation.md`, and
+  `docs/us-treasury-market-audit.md`. USD/EUR/BRL reporting uses dated acquisition
+  FX, dated current FX and the shared benchmark conventions. Treat missing data
+  as unavailable rather than inventing quotes, returns or distributions.
+- Completed work is pushed to the working GitHub branch. Production release,
+  destructive migrations and environment deletion require specific authorization.

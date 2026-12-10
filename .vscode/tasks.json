@@ -5,11 +5,37 @@
       "label": "Portfolio: Start Local",
       "type": "process",
       "command": "/bin/bash",
-      "args": ["${workspaceFolder}/scripts/start-local.sh"],
-      "options": { "cwd": "${workspaceFolder}" },
+      "args": [
+        "${workspaceFolder}/scripts/start-local.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "isBackground": true,
       "problemMatcher": [],
-      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Portfolio: Open Code Map Server",
+      "type": "process",
+      "command": "/bin/bash",
+      "args": [
+        "${workspaceFolder}/scripts/graphify-local.sh",
+        "serve"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
     }
   ]
 }
