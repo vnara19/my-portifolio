@@ -20,7 +20,11 @@ Pension investments can still be held and classified within the portfolio.
 Open `Portfolio.code-workspace` in this checkout. Only one VS Code window is
 needed: keep the code in the editor and the local server in its integrated terminal.
 Choose **Terminal → Run Task → Portfolio: Start Local**, then open
-http://localhost:3000 in your browser.
+http://localhost:3000 in your browser. To keep the page inside VS Code, press
+**Command+Shift+P**, choose **Browser: Open Integrated Browser**, and enter that
+address. You can also select **Portfolio: Open Local Browser** in **Run and Debug**
+and press **F5** after starting the server. This configuration opens the browser;
+it does not start a second server.
 
 Alternatively, in the integrated terminal run:
 

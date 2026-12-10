@@ -25,6 +25,11 @@ longer the source of truth. Do not act on archived account identifiers.
 - Current user workflow (2 December 2026): implement, verify and commit locally. Do not automatically publish Vercel Preview deployments. Production remains a separately approved manual release.
 - Data entered in the Vercel test environment is real user data. Preserve all holdings, transactions, authentication records and backups. Never reset, reseed, replace or delete it for testing.
 - Keep checks proportional to the change; avoid redundant builds and repeated broad test runs.
+- Workflow confirmed on 10 December 2026: the user owns visual/manual UI testing.
+  The agent owns relevant backend, FX, financial calculation, statistics and metric
+  tests. Minimize Codex usage with targeted reads and checks; do not run browser
+  visual verification unless requested. Push completed changes to the working GitHub
+  branch when requested; production releases still require separate approval.
 - Require explicit approval before publishing a reviewed change to `main` or
   applying production migrations. Approval for a Preview does not approve release.
 - Store credentials only in ignored local files or service secrets. Never print,
