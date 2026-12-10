@@ -1,3 +1,4 @@
+import { databaseReads } from "@/lib/database-reads";
 
 /** Carry the previous month's positions and allocations forward automatically. Stored month statuses are retained for backup compatibility. */
 import { PortfolioMonthStatus, Prisma } from "@/generated/prisma/client";
@@ -113,10 +114,10 @@ async function copyMonth(
 
   await valueCdiPositions(transaction, { where: { portfolioMonthId: source.id }, asOf: toDateKey(month) });
 
-  const [positions, sharedQuotes, manualQuotes] = await Promise.all([
+  const [positions, sharedQuotes, manualQuotes] = await databaseReads(transaction, [
 
 
-    transaction.position.findMany({
+    () => transaction.position.findMany({
       where: { portfolioMonthId: source.id, quantity: { gt: 0 } },
       orderBy: { id: "asc" },
       select: {
@@ -135,7 +136,7 @@ async function copyMonth(
         },
       },
     }),
-    transaction.marketQuote.findMany({
+    () => transaction.marketQuote.findMany({
       where: { referenceDate: source.referenceDate },
       orderBy: { symbol: "asc" },
       select: {
@@ -147,7 +148,7 @@ async function copyMonth(
         carriedFrom: true,
       },
     }),
-    transaction.manualQuote.findMany({
+    () => transaction.manualQuote.findMany({
       where: { referenceDate: source.referenceDate },
       orderBy: { symbol: "asc" },
       select: { symbol: true, instrumentType: true, baseCurrency: true, valueBrl: true },

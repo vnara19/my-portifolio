@@ -31,5 +31,12 @@ test('opening keeps one slow request active, retains failures and clears the not
   await new Promise(setImmediate);
   assert.equal(closed,'quotes-unreachable');assert.equal(refreshes,1);
   assert.equal(getQuoteRefreshState().running,false);
+  const run={id:'failed-provider',status:'COMPLETED_WITH_ISSUES',quoteDate:'2026-12-10',startedAt:'2026-12-10T12:00:00Z',finishedAt:'2026-12-10T12:00:10Z',succeeded:1,failures:[{symbol:'TD:test',assets:[],provider:'tesouro',errorCode:'TIMEOUT',errorMessage:'The provider timed out.'}],errorMessage:null,repricedMonth:null};
+  now+=QUOTE_OPEN_CHECK_INTERVAL_MS;runOpenCheck(()=>refreshes++);
+  finish(Response.json({rollover:{state:'up-to-date',latestMonth:null},targetPlan:'disabled',summary:{generatedAt:new Date(now).toISOString(),lastUpdatedAt:new Date(now).toISOString(),lastRun:run}}));
+  await new Promise(setImmediate);assert.equal(shown,'quotes-update');
+  now+=QUOTE_OPEN_CHECK_INTERVAL_MS;runOpenCheck(()=>refreshes++);
+  finish(Response.json({rollover:{state:'up-to-date',latestMonth:null},targetPlan:'disabled',summary:{generatedAt:new Date(now).toISOString(),lastUpdatedAt:new Date(now).toISOString(),lastRun:{...run,id:'recovered-provider',status:'COMPLETED',failures:[],succeeded:2}}}));
+  await new Promise(setImmediate);assert.equal(closed,'quotes-update','a successful update must remove the obsolete provider-failure notice');
  } finally {globalThis.fetch=originalFetch;}
 });

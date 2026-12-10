@@ -1,3 +1,4 @@
+import { databaseReads } from "@/lib/database-reads";
 
 /** Recalculate eligible positions from covered rates and dated transactions. Missing data must not silently replace the known balance. */
 import { PortfolioMonthStatus, Prisma, type PrismaClient } from "@/generated/prisma/client";
@@ -165,12 +166,12 @@ export async function valueCdiPositions(
   );
 
   const [rates, coverage] = earliest
-    ? await Promise.all([
-        client.rateObservation.findMany({
+    ? await databaseReads(client, [
+        () => client.rateObservation.findMany({
           where: { indexer: INDEXER, date: { gte: earliest } },
           select: { date: true, dailyPercent: true },
         }),
-        client.rateCoverage.findMany({ where: { indexer: INDEXER }, select: { fromDate: true, throughDate: true } }),
+        () => client.rateCoverage.findMany({ where: { indexer: INDEXER }, select: { fromDate: true, throughDate: true } }),
       ])
     : [[], []];
   const rateList = rates.map((rate) => ({ date: toDateKey(rate.date), dailyPercent: rate.dailyPercent.toString() }));

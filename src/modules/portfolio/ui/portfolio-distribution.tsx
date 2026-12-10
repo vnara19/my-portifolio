@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils";
 
 const VIEWS = [{key:"assets",label:"Assets",column:"Asset"},{key:"classes",label:"Asset Classes",column:"Asset Class"},{key:"products",label:"Product Types",column:"Product Type"},{key:"sectors",label:"Sectors",column:"Sector"},{key:"currencies",label:"Currency",column:"Currency"}] as const;
 const formatSharePercent=(value:number)=>`${value.toFixed(2)}%`;
-const point=(angle:number,radius:number)=>({x:260+Math.cos(angle)*radius,y:260+Math.sin(angle)*radius});
+const svgCoordinate=(value:number)=>Number(value.toFixed(3));
+const point=(angle:number,radius:number)=>({x:svgCoordinate(260+Math.cos(angle)*radius),y:svgCoordinate(260+Math.sin(angle)*radius)});
 
 const RING_RADIUS = 196;
 const CHART_LEFT = -118;
@@ -85,8 +86,8 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
           {slices.map(({row,start})=>{
             const circumference=2*Math.PI*RING_RADIUS, length=row.share/100*circumference;
             return <g key={row.key}>
-              {hover===row.key?<circle cx="260" cy="260" r={RING_RADIUS} fill="none" stroke={row.color} strokeWidth="90" strokeOpacity="0.22" strokeDasharray={`${length} ${circumference-length}`} transform={`rotate(${start*180/Math.PI} 260 260)`}/>:null}
-              <circle data-distribution-slice={row.key} cx="260" cy="260" r={RING_RADIUS} fill="none" stroke={row.color} strokeWidth="64" strokeDasharray={`${length} ${circumference-length}`} transform={`rotate(${start*180/Math.PI} 260 260)`} tabIndex={0} role="img" aria-label={`${row.label}: ${formatCurrency(row.valueUsd,currency)}, ${formatSharePercent(row.share)}`} onMouseEnter={()=>activate(row)} onClick={()=>activate(row)} onFocus={()=>activate(row)} onBlur={()=>setHover(null)} className="outline-none"/>
+              {hover===row.key?<circle cx="260" cy="260" r={RING_RADIUS} fill="none" stroke={row.color} strokeWidth="90" strokeOpacity="0.22" strokeDasharray={`${svgCoordinate(length)} ${svgCoordinate(circumference-length)}`} transform={`rotate(${svgCoordinate(start*180/Math.PI)} 260 260)`}/>:null}
+              <circle data-distribution-slice={row.key} cx="260" cy="260" r={RING_RADIUS} fill="none" stroke={row.color} strokeWidth="64" strokeDasharray={`${svgCoordinate(length)} ${svgCoordinate(circumference-length)}`} transform={`rotate(${svgCoordinate(start*180/Math.PI)} 260 260)`} tabIndex={0} role="img" aria-label={`${row.label}: ${formatCurrency(row.valueUsd,currency)}, ${formatSharePercent(row.share)}`} onMouseEnter={()=>activate(row)} onClick={()=>activate(row)} onFocus={()=>activate(row)} onBlur={()=>setHover(null)} className="outline-none"/>
             </g>;
           })}
           {[...slices].sort((a, b) => b.row.share - a.row.share).map(({ row, middle }) => <DistributionLabel key={row.key} row={row} angle={middle} />)}
@@ -131,7 +132,7 @@ function DistributionLabel({ row, angle }: { row: DistributionRow; angle: number
       {row.share >= 3 ? (
         <text x={percentage.x} y={percentage.y} dy="0.35em" textAnchor="middle" fill="white" fontSize="16" fontWeight="500">{Math.round(row.share)}%</text>
       ) : null}
-      <foreignObject data-slice-label="" x={x} y={y} width={width} height={height}>
+      <foreignObject data-slice-label="" x={svgCoordinate(x)} y={svgCoordinate(y)} width={width} height={height}>
         <div className={cn("flex h-full text-[13px] leading-tight font-semibold text-muted-foreground [overflow-wrap:anywhere]",
           nearVertical ? cn("justify-center text-center", anchor.y < 260 ? "items-end" : "items-start") :
             cn("items-center", left ? "justify-end text-right" : "text-left"))}>

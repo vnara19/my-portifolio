@@ -1,3 +1,4 @@
+import { databaseReads } from "@/lib/database-reads";
 import type { Prisma } from "@/generated/prisma/client";
 
 
@@ -25,8 +26,8 @@ export async function readMonthQuoteValues(
   symbols?: string[],
 ): Promise<Map<string, MonthQuoteValue>> {
   const symbolFilter = symbols ? { symbol: { in: symbols } } : {};
-  const [shared, manual] = await Promise.all([
-    db.marketQuote.findMany({
+  const [shared, manual] = await databaseReads(db, [
+    () => db.marketQuote.findMany({
       where: { referenceDate, ...symbolFilter },
       orderBy: { symbol: "asc" },
       select: {
@@ -38,7 +39,7 @@ export async function readMonthQuoteValues(
         carriedFrom: true,
       },
     }),
-    db.manualQuote.findMany({
+    () => db.manualQuote.findMany({
       where: { referenceDate, ...symbolFilter },
       select: { symbol: true, instrumentType: true, baseCurrency: true, valueBrl: true },
     }),
@@ -60,8 +61,8 @@ export async function readMonthQuoteValues(
 
 
 export async function readQuoteSeries(db: QuoteReader, symbols: string[]): Promise<QuoteSeriesPoint[]> {
-  const [shared, manual] = await Promise.all([
-    db.marketQuote.findMany({
+  const [shared, manual] = await databaseReads(db, [
+    () => db.marketQuote.findMany({
       where: { symbol: { in: symbols } },
       select: {
         referenceDate: true,
@@ -73,7 +74,7 @@ export async function readQuoteSeries(db: QuoteReader, symbols: string[]): Promi
         carriedFrom: true,
       },
     }),
-    db.manualQuote.findMany({
+    () => db.manualQuote.findMany({
       where: { symbol: { in: symbols } },
       select: { referenceDate: true, symbol: true, instrumentType: true, baseCurrency: true, valueBrl: true },
     }),

@@ -101,3 +101,17 @@ performance; do not reduce these to save quota without agreeing on the tradeoff.
 The earlier 0.5 CU ceiling and fifteen-minute interval are superseded. No database
 region was moved: it remains in São Paulo. Vercel region configuration concerns
 future application functions, not a database migration.
+
+## Local reliability — 10 December 2026
+
+Local Node address-selection attempts allow 1 second instead of the default
+250 ms; measured database handshakes took about 320 ms. Production is unchanged.
+Read groups on interactive transactions now run sequentially on their single
+PostgreSQL connection; independent pool reads remain concurrent. Quote failure
+notifications are replaced and dismissed after a verified successful run.
+Distribution SVG coordinates use stable rendering precision to avoid server/client
+floating-point hydration differences; financial values retain full precision.
+The audit observed a previous Tesouro provider timeout followed by a successful
+nine-quote run at 19:44 UTC. This is a point-in-time check, not an availability
+guarantee. Five-minute visible-page checks and provider error reporting remain.
+Validation: 425 unit tests, TypeScript, lint and read-only database checks passed.

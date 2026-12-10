@@ -1,3 +1,4 @@
+import { databaseReads } from "@/lib/database-reads";
 import { retryTransaction } from "@/lib/retry-transaction";
 import { activeQuotePositionWhere, REQUIRED_REFERENCE_QUOTES } from "../domain/active-quote-usage";
 
@@ -357,18 +358,18 @@ async function registerMissingSymbols(transaction: Transaction, inUse: string[])
   }
 
   const metadataSymbols = missing.filter((symbol) => symbol !== "USD" && symbol !== "EUR");
-  const [monthly, daily, assets] = metadataSymbols.length === 0 ? [[], [], []] : await Promise.all([
-    transaction.marketQuote.findMany({
+  const [monthly, daily, assets] = metadataSymbols.length === 0 ? [[], [], []] : await databaseReads(transaction, [
+    () => transaction.marketQuote.findMany({
       where: { symbol: { in: metadataSymbols } },
       orderBy: { referenceDate: "desc" },
       select: { symbol: true, instrumentType: true, baseCurrency: true },
     }),
-    transaction.dailyQuote.findMany({
+    () => transaction.dailyQuote.findMany({
       where: { symbol: { in: metadataSymbols } },
       orderBy: { quoteDate: "desc" },
       select: { symbol: true, instrumentType: true, baseCurrency: true },
     }),
-    transaction.asset.findMany({
+    () => transaction.asset.findMany({
       where: { quoteSymbol: { in: metadataSymbols }, quoteProviderId: { not: null } },
       orderBy: { createdAt: "asc" },
       select: { quoteSymbol: true, quoteProviderId: true },

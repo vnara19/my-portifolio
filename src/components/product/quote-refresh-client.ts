@@ -23,6 +23,7 @@ const SERVER_STATE: QuoteRefreshClientState = { running: false, summary: null, p
 export const QUOTE_OPEN_CHECK_TIMEOUT_MS = 310 * 1000;
 
 export const QUOTE_OPEN_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+const RUN_NOTICE_ID = "quotes-update";
 const ANNOUNCED_RUN_KEY = "quotes:announced-run";
 
 let state: QuoteRefreshClientState = SERVER_STATE;
@@ -180,16 +181,22 @@ function announceRollover(outcome: MonthRolloverOutcome) {
 
 
 function announceRun(run: QuoteRefreshRunView) {
-  if (run.status === "RUNNING" || (run.failures.length === 0 && run.status !== "FAILED") || wasAnnounced(run.id)) {
+  if (run.status === "RUNNING") return;
+  if (run.failures.length === 0 && run.status !== "FAILED") {
+    appToasts.close(RUN_NOTICE_ID);
+    return;
+  }
+  if (wasAnnounced(run.id)) {
     return;
   }
 
+  appToasts.close(RUN_NOTICE_ID);
   markAnnounced(run.id);
 
   if (run.failures.length > 0) {
     const [first] = run.failures;
     showAppToast({
-      id: `quotes-${run.id}`,
+      id: RUN_NOTICE_ID,
       tone: "error",
       title:
         run.failures.length === 1
@@ -212,7 +219,7 @@ function announceRun(run: QuoteRefreshRunView) {
 
   if (run.status === "FAILED") {
     showAppToast({
-      id: `quotes-${run.id}`,
+      id: RUN_NOTICE_ID,
       tone: "error",
       title: "Could not update quotes",
       description: run.errorMessage ?? "The update failed before contacting providers.",
