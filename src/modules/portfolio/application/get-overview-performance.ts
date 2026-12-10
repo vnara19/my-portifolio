@@ -17,24 +17,30 @@ import { reportingFxSeries, tradeReportingFx } from "../domain/trade-reporting-f
 import { recordedBondAcquisition, recordedTradeAmounts } from "../domain/purchase-cost";
 
 /** Values at every external-flow boundary are mandatory; absent coverage is never interpolated. */
-export const getOverviewPerformance = cache(async function getOverviewPerformance(overview:OverviewData|null,ledger:PortfolioLedger|null,currency:"USD"|"EUR"|"BRL"="USD"):Promise<TwrObservation[]> {
+type PerformanceHistories = { portfolio:TwrObservation[]; assets:Record<string,TwrObservation[]> };
+export const getOverviewPerformance = cache(async (overview:OverviewData|null,ledger:PortfolioLedger|null,currency:"USD"|"EUR"|"BRL"="USD") =>
+  (await getPerformanceHistories(overview,ledger,currency)).portfolio);
+export const getOverviewPerformanceWithAssets = cache(async (overview:OverviewData|null,ledger:PortfolioLedger|null,currency:"USD"|"EUR"|"BRL"="USD") =>
+  getPerformanceHistories(overview,ledger,currency,true));
+async function getPerformanceHistories(overview:OverviewData|null,ledger:PortfolioLedger|null,currency:"USD"|"EUR"|"BRL",includeAssets=false):Promise<PerformanceHistories> {
   const db=await getUserDb();
-  if (!db || !overview || !ledger) return [];
+  if (!db || !overview || !ledger) return {portfolio:[],assets:{}};
   const history=historyThroughMonth(overview.history,overview.referenceDate);
-  if (!history.length) return [];
+  if (!history.length) return {portfolio:[],assets:{}};
   const tx=[...ledger.originals].sort((a,b)=>a.occurredOn.localeCompare(b.occurredOn)||a.id.localeCompare(b.id));
   const [assets, monthlyPositions] = await Promise.all([
     db.asset.findMany({select:{id:true,quoteSymbol:true,assetType:true,baseCurrency:true,fixedIncomeContract:true,autoIncome:true,appliedOn:true,maturityDate:true}}),
     db.position.findMany({select:{assetId:true,quantity:true,incomeCalculatedThrough:true,incomeCalculationError:true,allocations:{select:{subclass:true,weight:true,ratePercent:true}},portfolioMonth:{select:{referenceDate:true}}}}),
   ]);
   const invalidMonths=new Set<string>();
+  const invalidAssetMonths=new Set<string>();
   for(const h of history){
     const end=h.day??`${h.month}-31`;
     const units=new Map<string,number>();
     for(const entry of tx.filter(t=>t.occurredOn<=end))if(entry.assetId)units.set(entry.assetId,(units.get(entry.assetId)??0)+(entry.kind==="WITHDRAWAL"||(entry.kind==="INCOME"&&entry.amountBrl<0)?-1:1)*entry.quantity);
     const saved=new Map(monthlyPositions.filter(p=>p.portfolioMonth.referenceDate.toISOString().slice(0,7)===h.month).map(p=>[p.assetId,0]));
     for(const p of monthlyPositions.filter(p=>p.portfolioMonth.referenceDate.toISOString().slice(0,7)===h.month))saved.set(p.assetId,(saved.get(p.assetId)??0)+p.quantity.toNumber());
-    for(const id of new Set([...saved.keys(),...units.keys()]))if(Math.abs((saved.get(id)??0)-(units.get(id)??0))>1e-7)invalidMonths.add(h.month);
+    for(const id of new Set([...saved.keys(),...units.keys()]))if(Math.abs((saved.get(id)??0)-(units.get(id)??0))>1e-7){invalidMonths.add(h.month);invalidAssetMonths.add(`${id}:${h.month}`);}
   }
   const symbols=[...new Set(["USD","EUR",...assets.flatMap(a=>a.quoteSymbol?[a.quoteSymbol]:[])])];
   const quotes=await db.dailyQuote.findMany({where:{symbol:{in:symbols}},orderBy:{quoteDate:"asc"},select:{symbol:true,quoteDate:true,valueBrl:true,baseCurrency:true,provider:true,fetchedAt:true}});
@@ -135,9 +141,16 @@ export const getOverviewPerformance = cache(async function getOverviewPerformanc
   };
   const holdings=new Map<string,number>();
   const observations:TwrObservation[]=[];
+  const assetObservations:Record<string,TwrObservation[]>=Object.fromEntries(includeAssets?overview.holdingResults.filter(asset=>!asset.sold).map(asset=>[asset.assetId,[]]):[]);
   let cursor=0;
   for (const day of days) {
     const before=new Map(holdings);
+    const assetFlows=new Map<string,{flow:number|null;inflow:number|null;outflow:number|null}>();
+    const assetFlow=(id:string|null|undefined,signed:number|null)=>{
+      if(!id||!Object.hasOwn(assetObservations,id))return;
+      const previous=assetFlows.get(id)??{flow:0,inflow:0,outflow:0};
+      assetFlows.set(id,signed===null||previous.flow===null?{flow:null,inflow:null,outflow:null}:{flow:previous.flow+signed,inflow:previous.inflow!+Math.max(signed,0),outflow:previous.outflow!+Math.max(-signed,0)});
+    };
     const bought=new Map<string,{units:number;principal:number|null}>();
     const sold=new Map<string,number>();
     let flow:number|null=0;
@@ -156,6 +169,7 @@ export const getOverviewPerformance = cache(async function getOverviewPerformanc
       if (entry.occurredOn !== day) continue;
       if (entry.transferId) {
         if (ambiguousTransfers.has(entry.transferId)) {
+          assetFlow(id,null);
           flow = null;
           inflow = null;
           outflow = null;
@@ -169,18 +183,38 @@ export const getOverviewPerformance = cache(async function getOverviewPerformanc
         const principal=id&&bonds.has(id)?paid:exact?exact.amountBrl.minus(exact.feeBrl):entry.unitPriceBrl===null?null:new Prisma.Decimal(entry.unitPriceBrl).mul(entry.quantity);
         bought.set(id,{units:previous.units+entry.quantity,principal:previous.principal!==null&&principal!==null&&fx?previous.principal+principal.div(fx.divisor).toNumber():null});
       }
-      if(entry.moneyUnavailable){flow=null;inflow=null;outflow=null;continue;}
+      if(entry.moneyUnavailable){assetFlow(id,null);flow=null;inflow=null;outflow=null;continue;}
       const paidIncome=entry.kind==="INCOME"&&entry.quantity===0;
       if(entry.kind==="INCOME"&&!paidIncome)continue;
       const fx=tradeReportingFx(day, entry.note, currency, operationRates);
-      if(!fx){flow=null;inflow=null;outflow=null;continue;}
+      if(!fx){assetFlow(id,null);flow=null;inflow=null;outflow=null;continue;}
       if(paidIncome&&id&&bonds.get(id)?.treasuryMarket&&fx)distributions.set(id,(distributions.get(id)??0)+paid.div(fx.divisor).toNumber());
+      const outward=entry.kind==="WITHDRAWAL"||paidIncome;
+      const signed=paid.div(fx.divisor).mul(outward ? -1 : 1).toNumber();
+      assetFlow(id,signed);
       if(flow!==null && inflow!==null && outflow!==null){
-        const outward=entry.kind==="WITHDRAWAL"||paidIncome;
-        const signed=paid.div(fx.divisor).mul(outward ? -1 : 1).toNumber();
         flow+=signed;
         inflow+=Math.max(signed,0);outflow+=Math.max(-signed,0);
       }
+    }
+    // Independent asset TWR uses the same dated fills, fees, FX and valuation sources.
+    // Never use an aggregate portfolio snapshot to fill an individual asset's missing price.
+    for(const [id,series] of Object.entries(assetObservations)){
+      if(!holdings.has(id))continue;
+      const units=holdings.get(id)!;
+      let assetValue:number|null=0;
+      if(Math.abs(units)>=1e-8){
+        const price=unitReporting(id,day);
+        assetValue=units<0?null:bankBalances.has(id)?bankValue(id,day):price===null?null:units*price;
+        const asset=assetMap.get(id);
+        if(assetValue===null&&asset&&!asset.autoIncome&&['brl-cash','usd-balance','eur-balance'].includes(asset.assetType??'')){
+          const native=readFx(day,asset.baseCurrency as 'USD'|'EUR'|'BRL'),reporting=readFx(day,currency);
+          assetValue=native&&reporting?units*native.rate/reporting.rate:null;
+        }
+      }
+      if(assetValue===null&&bonds.get(id)?.treasuryMarket&&!assetFlows.has(id)&&!snapshots.has(day))continue;
+      if(invalidAssetMonths.has(`${id}:${day.slice(0,7)}`))assetValue=null;
+      series.push({day,value:assetValue,...(assetFlows.get(id)??{flow:0,inflow:0,outflow:0})});
     }
     // Reconciled daily closes take precedence over older monthly valuation snapshots.
     let value:number|null=0;
@@ -224,5 +258,5 @@ export const getOverviewPerformance = cache(async function getOverviewPerformanc
     }
     observations.push({day,value,flow,inflow,outflow,dailyGainUsd:invalidMonths.has(day.slice(0,7))?null:daily.amount,dailyGainPercent:invalidMonths.has(day.slice(0,7))?null:daily.percent});
   }
-  return observations;
-});
+  return {portfolio:observations,assets:assetObservations};
+}

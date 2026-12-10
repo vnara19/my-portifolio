@@ -1354,3 +1354,15 @@ the stored `settlementDate` key and dated valuation semantics. Interest paid per
 bond starts blank and requires an explicit value, including 0 when none was paid,
 for every structure. Shared required feedback and submission validation agree.
 Generic bonds and Brazilian deposits retain their existing valuation models.
+
+### Individual holdings in Risk vs. Return
+
+Analysis collects current-holding TWR observations alongside portfolio history
+using the existing bulk reads and dated reporting-currency conversion. Server-side
+summaries provide the same six completed-month periods as Portfolio/S&P 500;
+only Risk vs. Return adds asset series. Sold holdings are excluded, and holdings
+with insufficient data remain in the clickable legend without fabricated points.
+Hover and selection show annualized return and sample annualized risk. Settings'
+USD/EUR/BRL choice applies to every series. The chart's empty message is centered.
+Trailing Returns reuses Monthly Returns' positive/negative cell backgrounds.
+See performance-methodology.md for period, FX and missing-data conventions.

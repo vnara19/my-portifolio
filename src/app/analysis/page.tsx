@@ -1,3 +1,4 @@
+import { assetRiskReturns } from "@/modules/portfolio/domain/asset-risk-return";
 import { getReportingCurrency } from "@/modules/portfolio/application/reporting-preference";
 import type { Metadata } from "next";
 import { OverviewAnalytics } from "@/modules/portfolio/ui/overview-analytics";
@@ -5,7 +6,7 @@ import { EmptyPortfolio } from "@/modules/portfolio/ui/empty-portfolio";
 import { overviewAssetLabel } from "@/modules/portfolio/presentation/position-display";
 import { getRiskFreeRate } from "@/modules/portfolio/application/risk-free-rate";
 import { getPortfolioLedger } from "@/modules/portfolio/application/get-portfolio-ledger";
-import { getOverviewPerformance } from "@/modules/portfolio/application/get-overview-performance";
+import { getOverviewPerformanceWithAssets } from "@/modules/portfolio/application/get-overview-performance";
 import { getSp500Benchmark } from "@/modules/quotes/application/sp500-benchmark";
 import { getOverviewBenchmark } from "@/modules/portfolio/application/get-overview-benchmark";
 import { AppShell } from "@/components/product/app-shell";
@@ -26,18 +27,22 @@ export default async function AnalysisPage({
   const currency = await getReportingCurrency();
   const { months, selected } = await getMonthContext(mes);
   const [overview, ledger, benchmark] = await Promise.all([getOverviewData(selected?.referenceDate, currency), getPortfolioLedger(months), getSp500Benchmark()]);
-  const [performance, riskFreeRate] = await Promise.all([
-    getOverviewPerformance(overview, ledger, currency),
+  const [histories, riskFreeRate] = await Promise.all([
+    getOverviewPerformanceWithAssets(overview, ledger, currency),
     getRiskFreeRate(),
   ]);
+  const performance=histories.portfolio;
   const reportingBenchmark = await getOverviewBenchmark(benchmark, returnBaselineDay(performance), performance.at(-1)?.day, currency);
 
   const asOf = overview?.history.find(p=>p.month===(selected?.month??""))?.day??performance.at(-1)?.day??overview?.referenceDate.toISOString().slice(0,10)??"";
   const observations = performance.filter(p=>p.day<=asOf);
 
+  const labels=Object.fromEntries((ledger?.originals??[]).filter(t=>t.assetId).map(t=>[t.assetId!,overviewAssetLabel(t.assetName??"Asset",t.ticker??null)]));
+  const assetRisks=assetRiskReturns((overview?.holdingResults??[]).filter(asset=>!asset.sold).map(asset=>({id:asset.assetId,name:overview?.distribution.assets.find(row=>row.key===asset.assetId)?.label??labels[asset.assetId]??asset.name,observations:histories.assets[asset.assetId]??[]})),reportingBenchmark.points,asOf);
+
   return (
     <AppShell active="analysis" months={months} selectedMonth={selected?.month ?? null} performance={selected?.month === months.at(-1)?.month ? performance : undefined}>
-      {overview ? <div className="relative mx-auto w-full max-w-[1472px] px-5 py-5 sm:px-7 sm:py-6 xl:px-12"><header className="border-b border-border/70 pb-4"><p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">Analysis</p><h1 className="mt-1 text-xl font-semibold tracking-[-0.04em] sm:text-2xl">Portfolio Analysis</h1></header><OverviewAnalytics overview={overview} observations={observations} usd={observations} benchmark={reportingBenchmark} rate={riskFreeRate} labels={Object.fromEntries((ledger?.originals??[]).filter(t=>t.assetId).map(t=>[t.assetId!,overviewAssetLabel(t.assetName??"Asset",t.ticker??null)]))} asOf={asOf}/></div> : <EmptyPortfolio /> }
+      {overview ? <div className="relative mx-auto w-full max-w-[1472px] px-5 py-5 sm:px-7 sm:py-6 xl:px-12"><header className="border-b border-border/70 pb-4"><p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">Analysis</p><h1 className="mt-1 text-xl font-semibold tracking-[-0.04em] sm:text-2xl">Portfolio Analysis</h1></header><OverviewAnalytics assetRisks={assetRisks} overview={overview} observations={observations} usd={observations} benchmark={reportingBenchmark} rate={riskFreeRate} labels={labels} asOf={asOf}/></div> : <EmptyPortfolio /> }
     </AppShell>
   );
 }

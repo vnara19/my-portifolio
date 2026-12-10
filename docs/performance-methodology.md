@@ -100,3 +100,41 @@ precision, historical FX, missing data and an independently constructed
 units/price path. Matching these calculations does not establish identical
 TradingView source prices, FX fixes or cash-flow timing. No output is tuned to a
 target return percentage.
+
+## Analysis: individual holding risk and return — 10 December 2026
+
+Risk vs. Return includes Portfolio, S&P 500 and the assets still held in the
+selected reporting month. Multiple accounts for one asset share one point;
+fully sold assets are excluded. Changing Settings reporting currency rebuilds
+asset values and external flows in USD, EUR or BRL using dated valuation FX and
+the existing acquisition/execution FX rules. Fees, paid distributions, gross
+same-day purchases/sales, bank accrual and Treasury valuations use the same
+sources and conventions as the portfolio TWR reconstruction. These asset TWR
+series are distinct from the existing Modified Dietz asset-page monthly returns.
+
+The scatter uses completed monthly TWRs, geometrically annualized by
+`(product(1 + monthly return)^(12 / month count) - 1)`, and sample monthly
+standard deviation times `sqrt(12)`. Fixed periods require their full history;
+at least two contiguous completed months with valid portfolio/asset and benchmark
+observations are required. YTD uses the displayed year. All uses each series'
+available completed history, so inception dates may differ. Partial months and
+future observations are excluded. Missing prices, historical FX, ambiguous
+transfers or unreconciled quantities remain unavailable, never zero estimates.
+Aggregate portfolio snapshots cannot fill an individual asset's missing price.
+Treasury non-boundary gaps retain the existing boundary-based coverage convention.
+
+Asset histories are collected during the same bulk read and reconstruction as
+the portfolio. Only the six period summaries reach the client, not every asset's
+daily history. The existing portfolio-only path remains available to other pages.
+The Risk vs. Return legend and table retain unavailable holdings with no plotted
+point. Hover shows annualized return/risk; clicking a point or its keyboard-accessible
+legend button selects its details. Colors follow asset identity. The empty chart
+centers “Not enough data for this period.” in muted text. Other analysis charts
+retain their scope. Trailing Returns now shares Monthly Returns' signed cell
+backgrounds without changing its calculations.
+
+Validation: 45 targeted unit tests, targeted ESLint and TypeScript checks passed.
+Tests include independent geometric-return/sample-risk controls in USD/EUR/BRL,
+fees and gross same-day flows, missing FX/valuations, incomplete periods,
+future-data exclusion, stable asset identities/colors, and the shared bank and
+indexed/conventional Treasury calculation suites. User performs visual testing.

@@ -1,4 +1,5 @@
 "use client";
+import type { AssetRiskSummary } from "../domain/asset-risk-return";
 import { formatChartDay } from "../presentation/chart-date";
 import { RiskReturnVolatility } from "./risk-return-volatility";
 import { DrawdownChart } from "./drawdown-chart";
@@ -25,7 +26,7 @@ const button="rounded-full px-3 py-2 text-xs font-medium text-muted-foreground h
 const selected=" bg-primary/15 text-primary";
 const panel="premium-panel mt-6 min-w-0 rounded-[24px] p-5 sm:p-7";
 
-export function OverviewAnalytics({overview,observations,usd,benchmark,rate,labels,asOf}:{overview:OverviewData;observations:TwrObservation[];usd:TwrObservation[];benchmark:Sp500Benchmark;rate:number|null;labels:Record<string,string>;asOf:string}){
+export function OverviewAnalytics({overview,observations,usd,benchmark,rate,labels,asOf,assetRisks=[]}:{assetRisks?:AssetRiskSummary[];overview:OverviewData;observations:TwrObservation[];usd:TwrObservation[];benchmark:Sp500Benchmark;rate:number|null;labels:Record<string,string>;asOf:string}){
  const currency = useReportingCurrency();
  const [profitSeries,setProfitSeries]=useState<"both"|"profit"|"realized">("both");
  const [year,setYear]=useState("all");
@@ -71,7 +72,7 @@ export function OverviewAnalytics({overview,observations,usd,benchmark,rate,labe
   <ReturnComparisonTables observations={observations} benchmark={benchmark} rows={rows} asOf={asOf}/>
   <QuantitativeMetricsTable observations={observations} benchmark={benchmark} rows={rows} rate={rate}/>
   <DrawdownChart observations={observations} benchmark={benchmark} asOf={asOf}/>
-  <RiskReturnVolatility rows={rows} observations={observations} benchmark={benchmark} rate={rate} asOf={asOf}/>
+  <RiskReturnVolatility assets={assetRisks} rows={rows} observations={observations} benchmark={benchmark} rate={rate} asOf={asOf}/>
  </>;
 }
 
