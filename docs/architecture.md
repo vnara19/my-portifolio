@@ -591,6 +591,23 @@ headers protect the download. The existing JSON backup API and restore format
 remain unchanged for compatibility; the CSV is a positions snapshot, not a
 replacement serialization of transaction history or authentication data.
 
+The transaction-history download at `/api/transactions/export` uses the compact
+columns `Symbol, Side, Qty, Fill Price, Commission, Closing Time, Currency, Amount`.
+`Side` also identifies opening balances, deposits, withdrawals, income, transfers
+and modeled maturity events. `Qty` is units; `Amount` is the recorded native-currency
+total, including purchase fees or net of sale fees when recorded. Keep this total
+for events without a fill or separately known commission; unknown fees stay blank.
+Exchange-qualified quote symbols take precedence over bare tickers; assets without
+a symbol use their name. `Account` is appended only when exported events span
+multiple accounts, preserving legacy account distinctions. Automatic accrual
+summary rows are excluded as before. Dated FX, recorded fills and retained source
+execution times are preserved; missing historical FX blocks the download.
+This deliberately changes the former eleven-column transaction CSV: duplicate
+`Type` and `Asset` columns are removed. Consumers must read headers. The CSV is
+migration history, not a complete application backup or a guarantee of direct
+import into third-party tools. JSON backup v5 remains the full restore contract;
+no CSV upload/restore functionality is introduced by this export change.
+
 ## Portfolio Distribution
 
 The Overview replaces its separate asset-type strip and allocation bars with a

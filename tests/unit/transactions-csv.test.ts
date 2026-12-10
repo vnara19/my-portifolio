@@ -5,14 +5,14 @@ const row:TransactionExport={kind:'CONTRIBUTION',occurredOn:new Date('2024-06-07
 test('transaction CSV retains original fills, fees and time instead of using current FX',()=>{
  const csv=transactionsCsv([row],[{day:'2024-06-07',currency:'EUR',rate:'9'}]);
  assert.ok(csv.includes('"Symbol","Side","Qty","Fill Price","Commission","Closing Time"'));
- assert.ok(csv.includes('"ETF","Buy","2","10","1","2024-06-07 14:30:00","EUR","Buy","21"'));
+ assert.ok(csv.includes('"ETF.DE","Buy","2","10","1","2024-06-07 14:30:00","EUR","21"'));
 });
 test('sales, cash, income and transfers keep their distinct meaning; automatic summaries are excluded',()=>{
  const sale={...row,kind:'WITHDRAWAL',amountBrl:'95',note:'Sale: 2 × EUR 10; commission EUR 1; FX 5 BRL/EUR.'};
- assert.ok(transactionsCsv([sale],[]).includes('"Sell","2","10","1","2024-06-07","EUR","Sell","19"'));
+ assert.ok(transactionsCsv([sale],[]).includes('"Sell","2","10","1","2024-06-07","EUR","19"'));
  const cash={...row,note:null,asset:{...row.asset,baseCurrency:'BRL',assetType:'brl-cash'}};
- assert.ok(transactionsCsv([cash],[]).includes('"BRL","Deposit","105"'));
- assert.ok(transactionsCsv([{...cash,kind:'INCOME',quantity:'0'}],[]).includes('"BRL","Income"'));
+ assert.ok(transactionsCsv([cash],[]).includes('"Deposit","2","","","2024-06-07","BRL","105"'));
+ assert.ok(transactionsCsv([{...cash,kind:'INCOME',quantity:'0'}],[]).includes('"Income","0"'));
  assert.ok(transactionsCsv([{...cash,transferId:'internal'}],[]).includes('"Transfer In"'));
  assert.equal(transactionsCsv([{...cash,note:'Automatic accrual through 2024-06-07'}],[]).split('\r\n').length,2);
 });
@@ -25,7 +25,19 @@ test('missing historical FX blocks an incomplete export and unknown commissions 
 
 test('net proceeds and modeled maturity are exported without inventing a sale execution',()=>{
  const raw={...row,kind:'WITHDRAWAL',note:'Net withdrawal: BRL 90; remaining value recorded separately.',asset:{...row.asset,baseCurrency:'BRL'}};
- assert.ok(transactionsCsv([raw],[]).includes('"BRL","Sell","90"'));
- assert.ok(transactionsCsv([{...raw,note:'Maturity exit at recorded value; no cash balance or tax settlement'}],[]).includes('"BRL","Automatic Maturity"'));
- assert.ok(transactionsCsv([{...raw,kind:'INCOME',quantity:'1',note:null}],[]).includes('"BRL","Capitalized Income"'));
+ assert.ok(transactionsCsv([raw],[]).includes('"Sell","2","50","","2024-06-07","BRL","90"'));
+ assert.ok(transactionsCsv([{...raw,note:'Maturity exit at recorded value; no cash balance or tax settlement'}],[]).includes('"Automatic Maturity"'));
+ assert.ok(transactionsCsv([{...raw,kind:'INCOME',quantity:'1',note:null}],[]).includes('"Capitalized Income"'));
+});
+
+test('minimal export keeps listing identity and only includes accounts when needed',()=>{
+ const single=transactionsCsv([row],[]).replace(/^\uFEFF/,'').split('\r\n');
+ assert.equal(single[0],'"Symbol","Side","Qty","Fill Price","Commission","Closing Time","Currency","Amount"');
+ assert.equal(single[1],'"ETF.DE","Buy","2","10","1","2024-06-07 14:30:00","EUR","21"');
+ const multiple=transactionsCsv([row,{...row,account:'Legacy'}],[]).split('\r\n');
+ assert.ok(multiple[0].endsWith(',"Account"'));
+ assert.ok(multiple[1].endsWith(',"Main"'));
+ assert.ok(multiple[2].endsWith(',"Legacy"'));
+ const manual={...row,asset:{...row.asset,ticker:null,quoteSymbol:null}};
+ assert.ok(transactionsCsv([manual],[]).includes('"Example","Buy"'));
 });
