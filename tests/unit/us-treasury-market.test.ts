@@ -60,14 +60,14 @@ test('generic bonds stay at cost; inbound market payloads, wrong countries and u
  assert.equal(bondValue(cost,'2026-12-04',5).totalBrl.toString(),'49505.5');
  assert.equal(newInternationalBondSchema.safeParse(note()).success,false);
  for(const change of [{family:'Corporate'},{currency:'EUR'},{structure:'Inflation'},{issuerCountry:'Ireland'},{valuationMode:'Cost'}])assert.equal(internationalBondSchema.safeParse({...note(),...change}).success,false);
- await assert.rejects(()=>prepareTreasuryMarket({...cost,family:'Corporate'},'2026-12-04'),/conventional/);
+ await assert.rejects(()=>prepareTreasuryMarket({...cost,family:'Corporate'},'2026-12-04'),/verified U.S. Treasury/);
  const merged=mergeTreasuryObservation(market,{date:'2026-12-04',cleanPricePer100:'100'});
  assert.equal(merged.observations.length,2);assert.equal(merged.observations.at(-1)?.cleanPricePer100,'100');
 });
-test('official terms require a verified regular coupon calendar and exclude TIPS, FRNs and irregular first coupons',()=>{
+test('official terms require a verified regular coupon calendar and support indexed structures while rejecting irregular first coupons',()=>{
  const row={cusip:'91282CJE2',security_type:'Note',dated_date:'2025-11-15',issue_date:'2025-11-17',maturity_date:'2027-11-15',first_int_payment_date:'2026-05-15',first_int_period:'Normal',int_payment_frequency:'Semi-Annual',int_rate:'4.000000',inflation_index_security:'No',floating_rate:'No',callable:'No'};
  assert.equal(parseTreasuryMarketTerms({data:[row]},row.cusip)?.datedDate,'2025-11-15');
- for(const change of [{floating_rate:'Yes'},{inflation_index_security:'Yes'},{callable:'Yes'},{first_int_period:'Short'},{first_int_payment_date:'2026-05-14'},{cusip:'wrong'}])assert.equal(parseTreasuryMarketTerms({data:[{...row,...change}]},row.cusip),null);
+ for(const change of [{floating_rate:'Yes'},{callable:'Yes'},{first_int_period:'Short'},{first_int_payment_date:'2026-05-14'},{cusip:'wrong'}])assert.equal(parseTreasuryMarketTerms({data:[{...row,...change}]},row.cusip),null);
  assert.equal(parseTreasuryMarketTerms({data:[{...row,security_type:'Bill',callable:'null',dated_date:'null',int_rate:'null',first_int_payment_date:'null',first_int_period:'null'}]},row.cusip)?.securityType,'Bill');
 });
 

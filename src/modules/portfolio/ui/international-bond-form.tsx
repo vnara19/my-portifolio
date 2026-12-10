@@ -62,7 +62,7 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
     return()=>controller.abort();
   },[identifier,governmentCountry]);
   const marketTerms=marketTermResult?.identifier===identifier?marketTermResult.terms:null;
-  const marketAvailable=Boolean(governmentCountry==='United States' && selectedPrice && marketTerms && marketTerms.securityType===selectedPrice.type && marketTerms.maturityDate===selectedPrice.maturityDate && Number(marketTerms.couponRate)===Number(selectedPrice.couponRate));
+  const marketAvailable=Boolean(governmentCountry==='United States' && selectedPrice && marketTerms && marketTerms.securityType===selectedPrice.type && marketTerms.maturityDate===selectedPrice.maturityDate && (marketTerms.securityType==='FRN'||Number(marketTerms.couponRate)===Number(selectedPrice.couponRate)));
   const useMarket=marketAvailable;
   const locked = (key: string) => isTreasury && (["identifier", "family", "issuer", "issuerCountry", "currency", "structure", "maturityDate"].includes(key) || automatic.includes(key));
   const referenceSource = lookupResult?.sources.find((source) => source.name === "Issuer reference") ?? lookupResult?.sources.find((source) => source.name !== "OpenFIGI");
@@ -126,7 +126,6 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
         <p className="font-mono font-medium text-primary">USD {Number(selectedPrice.referenceBidPer100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6})}</p>
         <p className="text-xs text-muted-foreground">{formatChartDay(selectedPrice.quoteDate)} · <a href="https://www.treasurydirect.gov/GA-FI/FedInvest/todaySecurityPriceDetail" target="_blank" rel="noreferrer" className="underline">U.S. Treasury</a></p>
       </div>:<p className="text-xs text-muted-foreground">{priceStatus==='loading'?'Checking Official Price…':priceStatus==='error'?'Official Price Unavailable':identifier?'No Official Price Found':'Choose a Security From the List'}</p>}
-      <p className="text-xs text-muted-foreground">Market Value: T-Bills and Fixed-Rate Notes &amp; Bonds.</p>
       {selectedPrice?<p role="status" className={`text-sm font-medium ${marketAvailable ? "text-primary" : "text-muted-foreground"}`}>{priceStatus==='loading'||marketTermResult?.identifier!==identifier ? 'Checking Market Valuation…' : marketAvailable ? 'This Treasury Will Use Market Value.' : 'This Treasury Will Use Purchase Cost. Market Valuation Is Unavailable.'}</p>:null}
     </div>:null}
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -172,7 +171,8 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
       try {
         const face=Number(calculated.faceAmount);
         const accrued=treasuryAccrued({...marketTerms,observations:[]},marketTerms.maturityDate,latestPurchaseDay,calculated.faceAmount).toNumber();
-        const total=face*Number(selectedPrice.referenceBidPer100)/100+accrued;
+        const ratio=marketTerms.securityType==='TIPS'?Number(marketTerms.indexes?.find(p=>p.date===latestPurchaseDay)?.indexRatio):1;
+        const total=face*Number(selectedPrice.referenceBidPer100)/100*ratio+accrued;
         if(!Number.isFinite(total)||!normalizeLocaleNumberInput(fields.quantity))return null;
         return <div className="space-y-1 rounded-xl border border-border p-3 text-sm"><p className="text-xs text-muted-foreground">Estimated Position Value</p><p className="font-mono text-primary">{formatCurrency(total,'USD')}</p><p className="text-xs text-muted-foreground">Includes {formatCurrency(accrued,'USD')} accrued interest.</p></div>;
       } catch {return null;}

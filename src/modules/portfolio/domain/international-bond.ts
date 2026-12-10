@@ -46,7 +46,9 @@ export const internationalBondSchema = z.object({
   valuationMode: z.enum(["Cost", "Market"]).optional(),
   costEvents: z.array(z.object({ date: bondDay, coupon: nonnegative, redeemedFace: nonnegative })).max(5000).optional(),
   treasuryMarket: z.object({
-    securityType: z.enum(['Bill', 'Note', 'Bond']),
+    securityType: z.enum(['Bill', 'Note', 'Bond', 'TIPS', 'FRN']),
+    inflationBaseCpi: amount.optional(),
+    indexes: z.array(z.object({date: bondDay, indexRatio: amount.optional(), accruedPer100: z.string().regex(/^\d+(?:\.\d{1,12})?$/).optional()})).max(40000).optional(),
     couponRate: nonnegative.refine(v => Number(v) <= 100),
     datedDate: bondTermDay,
     firstCouponDate: bondTermDay.nullable(),
@@ -61,7 +63,12 @@ export const internationalBondSchema = z.object({
   if (bond.treasuryMarket) {
     const terms = bond.treasuryMarket;
     const cusip = bond.identifier.startsWith('US') && bond.identifier.length === 12 ? bond.identifier.slice(2,11) : bond.identifier;
-    if (bond.valuationMode !== 'Market' || bond.quotes.length || bond.costEvents?.length || bond.family !== 'Sovereign' || bond.issuerCountry !== 'United States' || bond.currency !== 'USD' || !/^912[A-Z0-9]{6}$/.test(cusip) || !validBondIdentifier(cusip) || !bond.maturityDate || terms.datedDate > bond.settlementDate || (terms.securityType === 'Bill' ? bond.structure !== 'Zero' || Number(terms.couponRate) !== 0 || terms.firstCouponDate !== null || Boolean(bond.fixedCoupon) : bond.structure !== 'Fixed' || Number(terms.couponRate) <= 0 || !bond.fixedCoupon || bond.fixedCoupon.frequency !== 2 || Number(bond.fixedCoupon.annualRate) !== Number(terms.couponRate))) ctx.addIssue({code:'custom',path:['treasuryMarket'],message:'Use verified conventional U.S. Treasury terms.'});
+    const conventional = terms.securityType === 'Note' || terms.securityType === 'Bond';
+    const structure = terms.securityType === 'Bill' ? 'Zero' : terms.securityType === 'TIPS' ? 'Inflation' : terms.securityType === 'FRN' ? 'Floating' : 'Fixed';
+    if (bond.valuationMode !== 'Market' || bond.quotes.length || bond.costEvents?.length || bond.family !== 'Sovereign' || bond.issuerCountry !== 'United States' || bond.currency !== 'USD' || !/^912[A-Z0-9]{6}$/.test(cusip) || !validBondIdentifier(cusip) || !bond.maturityDate || terms.datedDate > bond.settlementDate || bond.structure !== structure || (terms.securityType === 'Bill' ? Number(terms.couponRate) !== 0 || terms.firstCouponDate !== null || Boolean(bond.fixedCoupon) : terms.securityType === 'FRN' ? Number(terms.couponRate) !== 0 || Boolean(bond.fixedCoupon) : Number(terms.couponRate) <= 0 || (conventional && (!bond.fixedCoupon || bond.fixedCoupon.frequency !== 2 || Number(bond.fixedCoupon.annualRate) !== Number(terms.couponRate))))) ctx.addIssue({code:'custom',path:['treasuryMarket'],message:'Use verified U.S. Treasury terms.'});
+    if (terms.securityType === 'TIPS' || terms.securityType === 'FRN') {
+      if (!terms.indexes?.length || new Set(terms.indexes.map(p=>p.date)).size !== terms.indexes.length || terms.indexes.some(p=>terms.securityType === 'TIPS' ? !p.indexRatio || p.accruedPer100 !== undefined : p.accruedPer100 === undefined || p.indexRatio !== undefined)) ctx.addIssue({code:'custom',path:['treasuryMarket'],message:'Verified dated Treasury indexes are required.'});
+    }
     if (new Set(terms.observations.map(p=>p.date)).size !== terms.observations.length || terms.observations.some(p=>p.date < bond.settlementDate || (p.through && (p.through<p.date||Date.parse(p.through)-Date.parse(p.date)>7*86400000)) || (bond.maturityDate && p.date >= bond.maturityDate))) ctx.addIssue({code:'custom',path:['treasuryMarket'],message:'Review the Treasury price dates.'});
     if (bond.maturityDate) try { treasuryCouponDates(terms, bond.maturityDate); } catch { ctx.addIssue({code:'custom',path:['treasuryMarket'],message:'A verified regular coupon calendar is required.'}); }
   }

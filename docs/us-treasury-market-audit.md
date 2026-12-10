@@ -1,5 +1,47 @@
 # U.S. Treasury market valuation — 5 December 2026
 
+## Indexed Treasury extension — 10 December 2026
+
+TIPS and FRNs now use the same official daily bid-reference valuation path as
+Bills, Notes and Bonds, when all required terms, prices and dated indexes are
+verified. This supersedes the conventional-only scope below. Existing cost-only
+positions are not silently migrated. Generic bonds and Brazilian products are
+unchanged.
+
+- TIPS clean value scales original nominal principal by the exact date's index
+  ratio before applying the clean price. Earned interest and each paid coupon
+  use their own dated inflation factor. Only redemption principal has a floor
+  at the original nominal amount; coupons have no such floor.
+- FRNs use Treasury's published cumulative interest per USD 100, keyed by the
+  **end of the accrual period**, rather than the dataset publication date. Coupon
+  periods are quarterly. Accrued interest resets on coupon dates; the completed
+  period's published amount becomes a distribution, never a fixed-rate forecast.
+- Both current and legacy Fiscal Data index tables are supported. For a TIPS
+  whose current ratio is absent, the ratio may be calculated to five decimals
+  from the official reference CPI for that effective date divided by the verified
+  original dated-date CPI. CPI observations must agree across securities. No
+  stale ratio, auction price, forecast or interpolated market price is substituted.
+- The inclusion path verifies historical coupon and valuation boundaries, and
+  the refresh path retrieves indexes before publishing updated values. Maturity
+  exits use the inflation-adjusted TIPS principal, including its statutory floor.
+- Future indexed coupon amounts and a guaranteed gross return to maturity are
+  not displayed. Contractual past distributions still enter performance once,
+  without creating cash holdings, receipt records or reinvestment.
+- Missing indexes leave the valuation unavailable. Therefore the form retains a
+  compact availability indication; supporting all five types cannot guarantee
+  that every security and historical purchase has complete public data.
+
+Sources: Fiscal Data `tips_cpi_data_detail_v2` / `tips_cpi_data_detail` and
+`frn_daily_indexes_v2` / `frn_daily_indexes`, the original auction terms, and the
+same FedInvest price reference documented below. Public, read-only checks used
+CUSIPs 912828V49 (TIPS) and 91282CMJ7 (FRN). No user positions were created.
+
+Validation: 423 unit tests passed, including independent numeric checks of
+inflation, deflation, maturity floors, variable coupons, the official reopening
+rounding example, missing effective dates,
+USD/EUR/BRL conversion, partial holdings and coupon-adjusted TWR. TypeScript and
+targeted lint passed. Visual checks are performed by the user.
+
 ## Scope
 
 Entry update, 10 December 2026: new U.S. Treasury entries must come from the

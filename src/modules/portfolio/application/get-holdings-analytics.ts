@@ -156,7 +156,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
   if(usBond){
     let index=1;
     const totalReturn=history.map((point,i)=>{
-      if(i){const paid=treasuryDistributionDates(usBond,point.day).filter(day=>day>history[i-1].day).length*treasuryCouponAmount(usBond,'1').toNumber();index*=(point.value+paid)/history[i-1].value;}
+      if(i){const paid=treasuryDistributionDates(usBond,point.day).filter(day=>day>history[i-1].day).reduce((sum,day)=>sum+treasuryCouponAmount(usBond,'1',day).toNumber(),0);index*=(point.value+paid)/history[i-1].value;}
       return {day:point.day,value:index};
     });
     const risk=holdingMarketMetrics(totalReturn,asOf,nativeBenchmark,'close');

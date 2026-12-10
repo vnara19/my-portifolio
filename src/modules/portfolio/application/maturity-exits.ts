@@ -1,3 +1,4 @@
+import { treasuryPrincipal } from '../domain/us-treasury-market';
 import { readInternationalBond } from "../domain/international-bond";
 import { Prisma } from "@/generated/prisma/client";
 import { currentUserId, getUserDb, SCOPED_USER } from "@/lib/user-db";
@@ -36,7 +37,7 @@ export async function applyMaturityExits(now = new Date()) {
         if(treasury){
           const rate=await tx.dailyQuote.findFirst({where:{symbol:'USD',quoteDate:{lte:maturity,gte:new Date(+maturity-7*86400000)}},orderBy:{quoteDate:'desc'},select:{valueBrl:true}});
           if(!rate?.valueBrl.gt(0))continue;
-          exitValue=units.mul(rate.valueBrl).toDecimalPlaces(2);
+          try {exitValue=treasuryPrincipal(treasury,toDateKey(maturity),units.toFixed()).mul(rate.valueBrl).toDecimalPlaces(2);} catch {continue;}
         }
         if (units.gt(0)) await tx.positionTransaction.create({ data: { userId: SCOPED_USER, positionId: row.id, kind: "WITHDRAWAL", occurredOn: maturity, quantity: units, amountBrl: exitValue, unitPriceBrl: row.asset.quoteSymbol || treasury ? exitValue.div(units).toDecimalPlaces(8) : null, note: MATURITY_EXIT_NOTE } });
       }

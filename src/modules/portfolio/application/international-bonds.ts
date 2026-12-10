@@ -1,3 +1,5 @@
+import { withTreasuryIndexes } from '@/modules/quotes/infrastructure/us-treasury-indexes';
+import { treasuryMarketValue, treasuryCouponAmount, treasuryDistributionDates } from '../domain/us-treasury-market';
 import { prepareTreasuryMarket } from "@/modules/quotes/infrastructure/us-treasury-market";
 import { readUsTreasuryPrices } from "@/modules/quotes/infrastructure/us-treasury-prices";
 import { treasuryCusip } from "@/modules/quotes/infrastructure/bond-reference";
@@ -21,11 +23,19 @@ export async function refreshBondsForUser(afterQuotes?: Promise<unknown>) {
   const today = toDateKey(calendarDay(new Date()));
   const pricesRequest = positions.some(p=>readInternationalBond(p.asset.fixedIncomeContract)?.treasuryMarket)
     ? readUsTreasuryPrices(today).catch(()=>[]) : Promise.resolve([]);
+  const indexRequests=new Map(positions.flatMap(row=>{
+    const bond=readInternationalBond(row.asset.fixedIncomeContract),terms=bond?.treasuryMarket;
+    if(!bond||!terms||!['TIPS','FRN'].includes(terms.securityType))return [];
+    const through=bond.maturityDate && bond.maturityDate<today?bond.maturityDate:today;
+    const from=terms.indexes?.at(-1)?.date ?? bond.settlementDate;
+    return [[bond.identifier,withTreasuryIndexes(terms,treasuryCusip(bond.identifier)!,from>through?through:from,through).catch(()=>null)] as const];
+  }));
   // Fetch public prices in parallel, but read FX only after this check has published it.
   await afterQuotes;
   const [monthQuotes,prices]=await Promise.all([
     readMonthQuoteValues(db,currentReferenceMonth(),['USD','EUR']),pricesRequest,
   ]);
+  const freshIndexes=new Map(await Promise.all([...indexRequests].map(async([key,value])=>[key,await value] as const)));
   let changed = false;
   const userId = await currentUserId();
   for (const monthId of new Set(positions.map((p) => p.portfolioMonthId))) await db.$transaction(async (tx) => {
@@ -35,14 +45,17 @@ export async function refreshBondsForUser(afterQuotes?: Promise<unknown>) {
       let bond = readInternationalBond(row.asset.fixedIncomeContract);
       if (bond?.treasuryMarket) {
         const point = prices.find(p=>p.cusip===treasuryCusip(bond!.identifier));
-        if(point && point.quoteDate>=bond.settlementDate && point.maturityDate===bond.maturityDate && point.type===bond.treasuryMarket.securityType && Number(point.couponRate)===Number(bond.treasuryMarket.couponRate)) {
-          const updated={...bond,treasuryMarket:mergeTreasuryObservation(bond.treasuryMarket,{date:point.quoteDate,cleanPricePer100:point.referenceBidPer100,through:today})};
-          if(JSON.stringify(updated)!==JSON.stringify(bond)) {
-            await tx.asset.update({where:{id:row.assetId},data:{fixedIncomeContract:updated}});
-            changed=true;
-          }
-          bond=updated;
+        const terms=freshIndexes.get(bond.identifier)??bond.treasuryMarket;
+        let updated={...bond,treasuryMarket:{...bond.treasuryMarket,...(terms.indexes?{indexes:terms.indexes}:{})}};
+        if(point && point.quoteDate>=bond.settlementDate && point.maturityDate===bond.maturityDate && point.type===bond.treasuryMarket.securityType && (bond.treasuryMarket.securityType==='FRN'||Number(point.couponRate)===Number(bond.treasuryMarket.couponRate))) {
+          updated={...updated,treasuryMarket:mergeTreasuryObservation(updated.treasuryMarket,{date:point.quoteDate,cleanPricePer100:point.referenceBidPer100,through:today})};
         }
+        try {treasuryMarketValue(updated,today,updated.faceAmount);for(const date of treasuryDistributionDates(updated,today))treasuryCouponAmount(updated,updated.faceAmount,date);} catch {continue;}
+        if(JSON.stringify(updated)!==JSON.stringify(bond)) {
+          await tx.asset.update({where:{id:row.assetId},data:{fixedIncomeContract:updated}});
+          changed=true;
+        }
+        bond=updated;
       }
       const rate = bond ? monthQuotes.get(bond.currency)?.valueBrl : null;
       if (!bond || !rate) continue;
