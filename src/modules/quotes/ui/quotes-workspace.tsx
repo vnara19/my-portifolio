@@ -28,7 +28,6 @@ import type { QuoteRunHistoryPage } from "@/modules/quotes/application/get-run-h
 import { providerLabel, type QuoteRefreshSummary } from "@/modules/quotes/domain/quote-refresh";
 import { LastRefreshCard } from "@/modules/quotes/ui/last-refresh-card";
 import { RefreshRunHistory } from "@/modules/quotes/ui/refresh-run-history";
-import { DevQuoteSyncButton } from "@/modules/quotes/ui/dev-quote-sync-button";
 
 
 
@@ -64,7 +63,6 @@ export function QuotesWorkspace({
           <CurrencyCircleDollarIcon aria-hidden="true" size={22} weight="duotone" />
         </span>
         <h1 className="mt-6 text-2xl font-semibold tracking-[-0.04em]">No quotes in this reporting month</h1>
-        <DevQuoteSyncButton className="mt-6" />
       </div>
     );
   }
@@ -96,7 +94,6 @@ export function QuotesWorkspace({
           <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] sm:text-[2.65rem]">Quotes</h1>
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
-          <DevQuoteSyncButton />
         </div>
       </header>
 

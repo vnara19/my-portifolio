@@ -13,11 +13,10 @@ import { OverviewQuotes } from "@/modules/portfolio/ui/overview-quotes";
 import { OverviewKpis } from "@/modules/portfolio/ui/overview-kpis";
 import { PortfolioEvolutionChart } from "@/modules/portfolio/ui/portfolio-evolution-chart";
 import type { SelicMonthView } from "@/modules/quotes/application/selic-reference";
-import { DevQuoteSyncButton } from "@/modules/quotes/ui/dev-quote-sync-button";
 
 export function OverviewDashboard({ overview, selic, performance, benchmark, ledger, marketStrip }: { overview: OverviewData | null;marketStrip:OverviewMarketStrip; selic: SelicMonthView | null; performance: TwrObservation[]; benchmark: Sp500Benchmark; ledger:PortfolioLedger|null; }) {
   if (!overview) {
-    return <><div className="mx-auto max-w-[1472px] px-5 pt-6 sm:px-7 xl:px-12"><DevQuoteSyncButton /></div><EmptyPortfolio /></>;
+    return <EmptyPortfolio />;
   }
 
   const monthParam = toMonthParam(overview.referenceDate);
@@ -35,7 +34,6 @@ export function OverviewDashboard({ overview, selic, performance, benchmark, led
           <h1 className="mt-1 text-xl font-semibold tracking-[-0.04em] sm:text-2xl">Portfolio Overview
           </h1>
         </div>
-        <DevQuoteSyncButton />
       </header>
 
       <div className="mt-4">
