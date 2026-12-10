@@ -31,6 +31,8 @@ export function validateBondEntry(fields: BondEntryFields, latestPurchaseDay = n
   const parsed = internationalBondSchema.safeParse({ type: "international-bond", ...fields, faceAmount, accruedInterestPaid, faceValuePerBond: number("faceValuePerBond"), totalPaid: number("totalPaid"), ...(coupon?.success ? { fixedCoupon: coupon.data } : {}), valuationMode: "Cost", quotes: [] });
   if (!parsed.success) for (const issue of parsed.error.issues) {
     const field = String(issue.path[0]);
+    // Do not flag purchase interest before quantity and face value allow a total.
+    if (field === "accruedInterestPaid" && !accruedInterestPaid) continue;
     const key = field === "accruedInterestPaid" ? "purchaseAccruedPerBond" : field === "fixedCoupon" ? "anchorDate" : field === "faceAmount" ? "quantity" : field;
     errors[key] ??= issue.message;
   }

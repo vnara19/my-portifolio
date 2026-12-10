@@ -2,7 +2,7 @@ import { z } from "zod";
 import { treasuryMarketValue, treasuryCouponDates } from "./us-treasury-market";
 import { Prisma } from "@/generated/prisma/browser";
 
-const amount = z.string().regex(/^\d+(?:\.\d{1,8})?$/).refine((v) => Number(v) > 0 && Number(v) < 1e14, "Enter a positive amount.");
+const amount = z.string().regex(/^\d+(?:\.\d{1,8})?$/, "Enter a valid amount using up to 8 decimal places.").refine((v) => Number(v) > 0 && Number(v) < 1e14, "Enter a positive amount.");
 export const bondDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => v >= "2000-01-01" && v <= "2100-12-31" && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v);
 /** Original Treasury issue dates can precede the portfolio's supported purchase dates. */
 export const bondTermDay=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>v>='1900-01-01'&&v<='2100-12-31'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v);
@@ -17,7 +17,7 @@ export function validBondIdentifier(value: string) {
   return (10 - sum % 10) % 10 === Number(value[8]);
 }
 export const BOND_FAMILIES = { Sovereign: "Government Bonds", Corporate: "Corporate Bonds", Agency: "Agency Bonds", Municipal: "Municipal Bonds", Supranational: "Supranational Bonds", CD: "Negotiable CDs", Covered: "Covered Bonds", Securitized: "Securitized Bonds", Other: "Other Debt Securities" } as const;
-const nonnegative = z.string().regex(/^\d+(?:\.\d{1,8})?$/).refine((v) => Number(v) >= 0 && Number(v) < 1e14);
+const nonnegative = z.string().regex(/^\d+(?:\.\d{1,8})?$/, "Enter a valid amount, or 0 if none.").refine((v) => Number(v) >= 0 && Number(v) < 1e14, "Enter an amount of zero or more below 100 trillion.");
 export const bondQuoteSchema = z.object({ date: bondDay, marketValue: nonnegative, source: z.string().trim().min(1).max(80) });
 // Regular, non-amortizing fixed coupons only. Other structures retain actual cash receipts.
 export const fixedBondCouponSchema = z.object({

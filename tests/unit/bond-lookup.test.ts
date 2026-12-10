@@ -111,3 +111,20 @@ test("December 18 coupons and June 20 maturity are accepted without inventing a 
   assert.equal(schedule.at(-1)?.date, "2030-06-18");
   assert.ok(schedule.every(coupon => coupon.date <= "2030-06-20"));
 });
+
+
+test("Treasury Bill entry does not blame zero interest for an incomplete purchase", () => {
+  const bill = { ...emptyBondFields(), identifier: "912797TC1", issuer: "U.S. Treasury", issuerCountry: "United States", currency: "USD", family: "Sovereign", structure: "Zero", maturityDate: "2028-07-25", purchaseAccruedPerBond: "0" };
+  const partial = validateBondEntry(bill, "2026-12-10");
+  assert.ok(partial.errors.quantity);
+  assert.ok(partial.errors.faceValuePerBond);
+  assert.ok(partial.errors.totalPaid);
+  assert.equal(partial.errors.purchaseAccruedPerBond, undefined);
+  const invalid = validateBondEntry({ ...bill, quantity: "1", faceValuePerBond: "1000", totalPaid: "abc", settlementDate: "2026-12-10" }, "2026-12-10");
+  assert.equal(invalid.errors.totalPaid, "Enter a valid amount using up to 8 decimal places.");
+  assert.ok(!Object.values(invalid.errors).some(message => message.includes("pattern") || message.includes("Invalid string")));
+  const valid = validateBondEntry({ ...bill, quantity: "1", faceValuePerBond: "1000", totalPaid: "990,50", settlementDate: "2026-12-10" }, "2026-12-10");
+  assert.deepEqual(valid.errors, {});
+  assert.equal(valid.parsed.success, true);
+  assert.equal(valid.calculated?.accruedInterestPaid, "0");
+});
