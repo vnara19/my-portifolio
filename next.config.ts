@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Keep the project's existing agent instructions under manual control.
+  agentRules: false,
 
   poweredByHeader: false,
   distDir: process.env.PORTFOLIO_TEST_DIST_DIR ?? ".next",

@@ -9,11 +9,35 @@ Direto, Selic, CDI and IPCA, retain their official names.
 
 - Overview: consolidated value, history, allocation and rebalancing projections.
 - Positions: assets, accounts, classifications, transactions and market quotes.
-- Settings: allocation targets, tolerance, account access and JSON backups.
+- Settings: allocation targets, tolerance, account access and transaction CSV export.
 
 Family expenses, payroll/income and the separate pension dashboard are retired.
 Their database tables remain intact; this change does not delete financial data.
 Pension investments can still be held and classified within the portfolio.
+
+## Run locally from VS Code
+
+Open `Portfolio.code-workspace` in this checkout. Only one VS Code window is
+needed: keep the code in the editor and the local server in its integrated terminal.
+Choose **Terminal → Run Task → Portfolio: Start Local**, then open
+http://localhost:3000 in your browser.
+
+Alternatively, in the integrated terminal run:
+
+```sh
+./scripts/start-local.sh
+```
+
+Keep that terminal open while testing. Press **Control+C** to stop the server;
+run the same task or command to restart it. The server is a normal local Node
+process and does not require Codex credits, an active chat or the ChatGPT app.
+The current setup still needs internet access to Neon and market-data providers;
+it does not create an offline database. Local changes use the configured
+development account and database, so preserve your real holdings.
+
+The launcher uses the pinned runtime already present beside this checkout and
+stores development build files in `.next-vscode`. It does not publish to Vercel.
+The VS Code terminal also adds that runtime directory to PATH for `node`/`pnpm`.
 
 ## Development
 

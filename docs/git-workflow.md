@@ -14,7 +14,7 @@ Keep checks proportional and avoid redundant builds or repeated broad test runs.
 Local development from the repository folder, using the existing bundled runtime:
 
 ```sh
-../bin/node node_modules/next/dist/bin/next dev --webpack
+./scripts/start-local.sh
 ```
 
 Open http://localhost:3000 and stop the server with Ctrl+C. Local execution uses
@@ -40,3 +40,10 @@ Never rewrite old commit authorship or messages just to change their language.
 
 Each commit should express a coherent change. Use `feat`, `fix`, `docs`, `refactor`,
 `test`, `build` or `ci` as appropriate; mark breaking changes explicitly.
+
+VS Code local workflow (10 December 2026): open `Portfolio.code-workspace`,
+then choose Terminal → Run Task → Portfolio: Start Local. The task runs the
+normal local development server in an integrated terminal using the pinned
+runtime already present next to the checkout. It needs no active Codex chat.
+Keep the terminal open while testing and use Control+C to stop the server.
+No preview or production deployment is performed by this task.

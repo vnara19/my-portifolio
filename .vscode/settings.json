@@ -1,0 +1,12 @@
+{
+  "terminal.integrated.env.osx": {
+    "PATH": "${workspaceFolder}/../bin:${env:PATH}"
+  },
+  "files.exclude": {
+    "**/.next*": true
+  },
+  "search.exclude": {
+    "**/.next*": true,
+    "**/node_modules": true
+  }
+}
