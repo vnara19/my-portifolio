@@ -7,7 +7,7 @@ import { englishLabel } from "@/lib/english-labels";
 
 import { CHART_PERIODS, periodStart, type ChartPeriod } from "../domain/chart-period";
 import { useState } from "react";
-import { Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { cn } from "@/lib/utils";
 import { monthFromKey } from "@/modules/portfolio/domain/position-history";
@@ -18,7 +18,7 @@ import { useTouchTooltip } from "@/modules/portfolio/ui/use-touch-tooltip";
 
 type Currency = "BRL" | "USD";
 
-export type PriceMarker = { day: string; kind: "CONTRIBUTION" | "WITHDRAWAL"; unitPriceBrl: number };
+export type PriceMarker = { day: string; kind: "CONTRIBUTION" | "WITHDRAWAL"; unitPriceBrl: number; quantity:number|null; amountBrl:number|null };
 type RangeKey = ChartPeriod;
 
 type PriceRow = {
@@ -52,6 +52,7 @@ export function AssetPriceChart({
 
   const touch = useTouchTooltip();
   const [rangeKey, setRangeKey] = useState<RangeKey>("all");
+  const [hovered,setHovered]=useState<{marker:PriceMarker}|{average:true}|null>(null);
   const activeCurrency: Currency = "BRL";
   const activeRange: RangeKey = rangeKey;
 
@@ -113,7 +114,7 @@ export function AssetPriceChart({
           label="Chart period"
           options={ranges}
           value={activeRange}
-          onChange={(next) => setRangeKey(next as RangeKey)}
+          onChange={(next) => {setHovered(null);setRangeKey(next as RangeKey);}}
         />
       </div>
 
@@ -135,9 +136,10 @@ export function AssetPriceChart({
         ) : null}
       </ul>
 
-      <div className="h-[260px] w-full" data-testid="asset-price-chart" {...touch.containerProps}>
+      <div className="relative h-[300px] w-full sm:h-[320px]" data-testid="asset-price-chart" {...touch.containerProps} onTouchCancel={event=>{setHovered(null);touch.containerProps.onTouchCancel(event);}}>
         <ResponsiveContainer height="100%" width="100%">
           <LineChart data={rows} margin={{ top: 16, right: 8, bottom: 0, left: 4 }}>
+            <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" strokeOpacity={0.55}/>
             <XAxis
               axisLine={false}
               dataKey="t"
@@ -150,8 +152,9 @@ export function AssetPriceChart({
               tickLine={false}
             />
             <YAxis
-              tickCount={10}
-              minTickGap={18}
+              tickCount={12}
+              interval={0}
+              minTickGap={12}
               axisLine={false}
               domain={["auto", "auto"]}
               tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
@@ -177,6 +180,10 @@ export function AssetPriceChart({
                 strokeOpacity={1}
                 strokeDasharray="5 4"
                 ifOverflow="extendDomain"
+                shape={({x1,y1,x2,y2}:{x1:number;y1:number;x2:number;y2:number})=><g tabIndex={0} role="button" aria-label={`${averageLabel}: ${format(averagePriceBrl)}`} className="outline-none focus-visible:stroke-foreground" onMouseEnter={()=>{if(!touch.isTouch())setHovered({average:true});}} onMouseLeave={()=>setHovered(null)} onFocus={()=>setHovered({average:true})} onBlur={()=>setHovered(null)} onTouchStart={()=>setHovered({average:true})} onTouchEnd={()=>setHovered(null)} onKeyDown={event=>{if(event.key==='Escape')setHovered(null);}}>
+                  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={14} pointerEvents="stroke"/>
+                  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#a78bfa" strokeDasharray="5 4" pointerEvents="none"/>
+                </g>}
               />
             ) : null}
             <Tooltip
@@ -184,7 +191,7 @@ export function AssetPriceChart({
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as PriceRow | undefined;
 
-                if (!active || !row) {
+                if (hovered || !active || !row) {
                   return null;
                 }
 
@@ -209,6 +216,10 @@ export function AssetPriceChart({
                 stroke="var(--card)"
                 strokeWidth={1.5}
                 ifOverflow="extendDomain"
+                shape={({cx,cy})=><g tabIndex={0} role="button" aria-label={`${marker.kind==='CONTRIBUTION'?'Contribution':'Withdrawal'} on ${dayFormat.format(new Date(marker.t))}, price ${format(marker.unitPriceBrl)}`} className="cursor-pointer outline-none focus-visible:[&>circle:last-child]:stroke-foreground" onMouseEnter={()=>{if(!touch.isTouch())setHovered({marker});}} onMouseLeave={()=>setHovered(null)} onFocus={()=>setHovered({marker})} onBlur={()=>setHovered(null)} onClick={()=>{if(!touch.isTouch())setHovered({marker});}} onTouchStart={()=>setHovered({marker})} onTouchEnd={()=>setHovered(null)} onKeyDown={event=>{if(event.key==='Escape')setHovered(null);if(event.key==='Enter'||event.key===' '){event.preventDefault();setHovered({marker});}}}>
+                  <circle cx={cx} cy={cy} r={13} fill="transparent" pointerEvents="all"/>
+                  <circle cx={cx} cy={cy} r={4.5} fill={marker.kind==='CONTRIBUTION'?'var(--chart-up)':'var(--chart-down)'} stroke="var(--card)" strokeWidth={1.5} pointerEvents="none"/>
+                </g>}
               />
             ))}
             <Line
@@ -223,6 +234,15 @@ export function AssetPriceChart({
             />
           </LineChart>
         </ResponsiveContainer>
+        {hovered?<div role="tooltip" className="pointer-events-none absolute top-2 right-2 z-20 max-w-[min(280px,calc(100%-16px))] rounded-xl border border-border bg-card/95 p-3 text-xs leading-5 shadow-lg backdrop-blur">
+          {'marker' in hovered?<>
+            <p className="font-medium" style={{color:hovered.marker.kind==='CONTRIBUTION'?'var(--chart-up)':'var(--chart-down)'}}>{hovered.marker.kind==='CONTRIBUTION'?'Contribution':'Withdrawal'}</p>
+            <p className="text-muted-foreground">{dayFormat.format(new Date(hovered.marker.day))}</p>
+            {hovered.marker.quantity!==null?<p>Quantity: <span className="font-mono">{new Intl.NumberFormat('en-GB',{maximumFractionDigits:8}).format(hovered.marker.quantity)}</span></p>:null}
+            <p>Execution price: <span className="font-mono">{format(hovered.marker.unitPriceBrl)}</span></p>
+            {hovered.marker.amountBrl!==null?<p>{hovered.marker.kind==='CONTRIBUTION'?'Total paid':'Proceeds'}: <span className="font-mono">{formatBrl(hovered.marker.amountBrl)}</span></p>:null}
+          </>:<><p className="text-[#a78bfa]">{averageLabel}</p><p className="font-mono">{averagePriceBrl===null?'—':format(averagePriceBrl)}</p></>}
+        </div>:null}
       </div>
 
       <table className="sr-only">

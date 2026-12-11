@@ -384,7 +384,7 @@ function PositionDetailContent({
               averageLabel={averagePriceLabel(summary.costSource, dollarBalance)}
               markers={transactions.flatMap((entry) =>
                 (entry.kind === "CONTRIBUTION" || entry.kind === "WITHDRAWAL") && entry.unitPriceBrl
-                  ? [{ day: entry.occurredOn, kind: entry.kind, unitPriceBrl: entry.unitPriceBrl*priceUnitScale }]
+                  ? [{ day: entry.occurredOn, kind: entry.kind, unitPriceBrl: entry.unitPriceBrl*priceUnitScale,quantity:entry.quantity/priceUnitScale,amountBrl:entry.moneyUnavailable?null:entry.amountBrl }]
                   : [],
               )}
             />

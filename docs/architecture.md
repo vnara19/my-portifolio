@@ -1401,3 +1401,16 @@ transaction. The shared public cache may retain a longer listing history for
 market statistics, but private quote payloads are clipped before rendering;
 account-specific views may narrow that range further. Price changes in this
 chart are explicitly labeled Price change, distinct from position TWR.
+
+### Shared quote-chart inspection — 11 December 2026
+
+Every individual asset quote chart uses the shared AssetPriceChart interactions.
+Contribution/Withdrawal dots retain their visible size but have a 26px hit target;
+hover or keyboard focus shows the recorded date, execution unit price, quantity
+and available total paid/proceeds in that page's native currency. Treasury nominal
+quantities and unit prices use the existing per-bond scale. Missing money stays
+unavailable rather than being inferred. The average-price line has a wider hit
+region and exposes its value on hover/focus. Touch previews clear on release or
+cancel. Charts are slightly taller (300px phone / 320px desktop), with subtle
+horizontal price gridlines and denser Y-axis labels. No valuation, performance,
+FX, transaction or quote-storage calculations change.
