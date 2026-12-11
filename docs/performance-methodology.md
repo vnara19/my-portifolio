@@ -141,3 +141,33 @@ Tests include independent geometric-return/sample-risk controls in USD/EUR/BRL,
 fees and gross same-day flows, missing FX/valuations, incomplete periods,
 future-data exclusion, stable asset identities/colors, and the shared bank and
 indexed/conventional Treasury calculation suites. User performs visual testing.
+
+## Individual position 1M — 11 December 2026
+
+The individual position chart now reconstructs exactly 30 days of position NAV
+from daily prices and the selected scope's transaction quantities. It uses the
+asset page's existing native currency and historically converted transaction
+amounts, independently of the portfolio reporting-currency preference. Settings'
+reporting currency continues to govern portfolio/Analysis metrics and the gain
+composition; this change does not relabel native prices as reporting prices.
+Provider-native daily prices are used directly only after verifying their currency.
+For Treasury contracts, per-bond prices are divided by face value to match the
+ledger's nominal quantity. Paid contractual distributions enter outward flows;
+funding includes purchase commission and sales use recorded proceeds.
+
+Daily TWR uses the common inflow-at-start/outflow-at-end convention. The point
+exactly 30 days before the selected as-of day is a baseline whose movements are
+not applied twice. Dates after the selected as-of day are excluded. Inactive
+zero-unit days remain zero NAV, not missing prices. Remaining Invested amount
+uses proportional average cost after withdrawals. Unknown transfers or money,
+missing/stale prices, overselling or unreconciled final units invalidate the result.
+This replaces the previous unavailable 1M calculation based on monthly buckets;
+other individual position-chart periods keep their existing monthly methodology.
+Quote-only charts show daily market prices, not returns or a synthetic smooth curve.
+Provider sources and reference times can differ from TradingView/CoinMarketCap.
+
+Validation: 36 targeted tests passed, including independent USD/EUR/BRL controls
+for daily NAV and TWR with changing FX, purchase/sale fees and partial sales,
+missing boundaries and FX, sparse monthly history, future-data exclusion,
+Treasury per-bond scaling, native currency validation, and shared Treasury tests.
+TypeScript and targeted ESLint passed. Visual checks remain user-owned.

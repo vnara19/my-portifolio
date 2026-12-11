@@ -1,3 +1,4 @@
+import { getPublicListingHistory } from "@/modules/quotes/application/public-listing-history";
 import { treasuryEntitlements, treasuryMarketValue } from "../domain/us-treasury-market";
 import { brazilianNetValue } from "../domain/brazilian-net-value";
 import { MATURITY_EXIT_NOTE } from "./maturity-exits";
@@ -6,7 +7,7 @@ import { readSavings, type Savings, type SavingsCalculation } from "../domain/sa
 import { savingsState } from "./savings";
 import { readInternationalBond, type InternationalBond } from "../domain/international-bond";
 
-/** Assemble user-scoped position, cost and transaction history without contacting market-data providers. */
+/** Assemble user-scoped position, cost and transaction history with cached public daily listing history where supported. */
 import { readFixedIncomeContract, type BrazilianFixedIncome } from "@/modules/portfolio/domain/brazilian-fixed-income";
 import { Prisma, type PortfolioMonthStatus } from "@/generated/prisma/client";
 import { getUserDb } from "@/lib/user-db";
@@ -21,7 +22,7 @@ import {
   type PositionSummary,
 } from "@/modules/portfolio/domain/position-history";
 import { calendarDay, lastDayOf, toDateKey } from "@/modules/quotes/domain/calendar";
-import { buildPriceHistory, type PriceHistory } from "@/modules/quotes/domain/price-history";
+import { nativeDailyPriceHistory, buildPriceHistory, type PriceHistory } from "@/modules/quotes/domain/price-history";
 import { emptyRecordedMonth, recordedByMonth } from "@/modules/portfolio/domain/position-transactions";
 import { autoIncomeParts, indexerOfSubclass, type AutoIncomeIndexer } from "@/modules/portfolio/domain/fixed-income-policy";
 import { businessDaysBetween } from "@/modules/portfolio/domain/business-days";
@@ -303,14 +304,19 @@ export async function getPositionHistory({
     const usBond=readInternationalBond(asset.fixedIncomeContract);
     if(usBond?.treasuryMarket){
       const fx=await prisma.dailyQuote.findMany({where:{symbol:'USD',quoteDate:{lte:new Date(referenceDay)}},orderBy:{quoteDate:'asc'},select:{quoteDate:true,valueBrl:true}});
-      const monthly=new Map<string,NonNullable<PriceHistory>['points'][number]>();
+      const marketPoints:NonNullable<PriceHistory>['points']=[];
       for(const point of usBond.treasuryMarket.observations.filter(p=>p.date<=referenceDay)){
         const rate=fx.findLast(p=>toDateKey(p.quoteDate)<=point.date);if(!rate||Date.parse(point.date)-+rate.quoteDate>7*86400000)continue;
         const native=treasuryMarketValue(usBond,point.date,usBond.faceValuePerBond??'1').total.toNumber();
-        monthly.set(point.date.slice(0,7),{day:point.date,month:point.date.slice(0,7),t:Date.parse(point.date),open:point.date.slice(0,7)>=toDateKey(today).slice(0,7),valueBrl:native*rate.valueBrl.toNumber(),valueUsd:native});
+        marketPoints.push({source:'daily',day:point.date,month:point.date.slice(0,7),t:Date.parse(point.date),open:point.date.slice(0,7)>=toDateKey(today).slice(0,7),valueBrl:native*rate.valueBrl.toNumber(),valueUsd:native});
       }
-      prices={points:[...monthly.values()],carriedMonths:[]};
+      prices={points:marketPoints,carriedMonths:[]};
     }
+    const listingSymbol=asset.quoteSymbol&&['crypto','us-stock','us-etf','br-stock','br-etf','eu-market','us-market','br-market'].includes(asset.assetType??'')
+      ? asset.assetType==='crypto'?`${asset.quoteSymbol.replace(/(?:-?USD|-?EUR|-?BRL)$/,'')}-USD`:asset.quoteSymbol:null;
+    const listing=listingSymbol?await getPublicListingHistory(listingSymbol):null;
+    const listingPrices=listing?nativeDailyPriceHistory(listing.points,listing.currency,displayCurrency,toDateKey(today)):null;
+    if(displayCurrency==='BRL'&&listingPrices?.points.length)prices=listingPrices;
     let native: PositionHistoryView["native"];
     if(displayCurrency !== "BRL") {
       const [fxSeries, daily] = await Promise.all([readQuoteSeries(prisma,[displayCurrency]), prisma.dailyQuote.findMany({where:{symbol:displayCurrency},orderBy:{quoteDate:"asc"},select:{quoteDate:true,valueBrl:true}})]);
@@ -318,8 +324,8 @@ export async function getPositionHistory({
       const dailyFx=daily.map(p=>({day:toDateKey(p.quoteDate),rate:p.valueBrl.toNumber()}));
       try {
         const converted=nativeHistory({currency:displayCurrency,observations,months:monthTotals,transactions,monthly,daily:dailyFx,accountId,selectedMonth,quoted});
-        const nativePrices=prices?{...prices,points:prices.points.flatMap(point=>{const fx=datedFx(point.day,null,displayCurrency,dailyFx,monthly);return fx?[{...point,valueBrl:point.valueBrl/fx.rate,valueUsd:null}]:[];})}:null;
-        native={...converted,prices:nativePrices};
+        const nativePrices=prices?{...prices,points:prices.points.flatMap(point=>{const fx=datedFx(point.day,null,displayCurrency,dailyFx,point.source==='daily'?new Map():monthly);return fx?[{...point,valueBrl:point.valueBrl/fx.rate,valueUsd:null}]:[];})}:null;
+        native={...converted,prices:listingPrices?.points.length?listingPrices:nativePrices};
       }catch(error){native={account:{slots:[],summary:summarizeHistory([],selectedMonth,quoted),transactions:[]},all:{slots:[],summary:summarizeHistory([],selectedMonth,quoted),transactions:[]},prices:null,estimated:false,error:error instanceof Error?error.message:"Historical currency conversion is unavailable."};}
     }
     return {

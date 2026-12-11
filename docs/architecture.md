@@ -1366,3 +1366,30 @@ Hover and selection show annualized return and sample annualized risk. Settings'
 USD/EUR/BRL choice applies to every series. The chart's empty message is centered.
 Trailing Returns reuses Monthly Returns' positive/negative cell backgrounds.
 See performance-methodology.md for period, FX and missing-data conventions.
+
+### Daily asset quotes and the position 1M window — 11 December 2026
+
+Individual listed-asset and cryptocurrency quote charts use provider-native daily
+price observations from the shared public listing-history cache (five minutes).
+Currency must match the listing's verified native display currency. The cache is
+shared with Holdings analytics and contains no private positions or transactions.
+No daily price is reconstructed using today's or month-end FX. If public daily
+history is unavailable, the chart retains stored observations without creating
+new prices. Stored daily observations are no longer collapsed to one per month;
+manual monthly observations remain sparse fallbacks. Treasury market-contract
+charts retain their actual observation dates and use per-bond units consistently
+with average prices and trade markers. Quote charts retain the average-price line
+and Contribution/Withdrawal markers, and label the price series Market price.
+
+Position Value Over Time's 1M uses an exact 30-day daily reconstruction in the
+asset page's existing native currency. The selected account/all-accounts ledger
+provides quantities, dated funding, sale proceeds, fees and paid income. Average
+remaining purchase cost supplies Invested amount. TWR links daily factors with
+inflows at day start and outflows at day end. This fixes the former requirement
+that a monthly snapshot land exactly on the 30-day boundary. Other position-chart
+periods retain their existing monthly calculations. Daily closes may carry over
+at most seven calendar days, using only observations on or before the date.
+Missing boundaries, unsupported histories, ambiguous transfers, unavailable FX
+or quantities that do not reconcile with the selected holding leave 1M unavailable
+with a centered explanation. CDBs and generic cost-only bonds do not receive
+invented market-price histories. No holdings, quote records or backups are written.

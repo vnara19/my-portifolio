@@ -16,7 +16,7 @@ import { unstable_cache } from "next/cache";
 import { getUserDb } from "@/lib/user-db";
 import { getPortfolioGains } from "./get-portfolio-gains";
 import { fetchCoinGeckoMarketCap, resolveCoinGeckoCoin } from "@/modules/quotes/infrastructure/coingecko";
-import { fetchYahooHoldingHistory } from '@/modules/quotes/infrastructure/yahoo';
+import { getPublicListingHistory, type Listing } from '@/modules/quotes/application/public-listing-history';
 import { portfolioGains } from '../domain/portfolio-gains';
 import { timeWeightedReturns, type TwrObservation } from '../domain/time-weighted-return';
 import { xirr } from '../domain/overview-performance-metrics';
@@ -26,18 +26,6 @@ import type { PortfolioLedger } from './get-portfolio-ledger';
 export type HoldingAnalytics=HoldingMarketMetrics&{invested:number|null;average:number|null;unrealized:number|null;unrealizedPercent:number|null;daily:number|null;dailyPercent:number|null;dailyDate?:string;totalGain:number|null;totalPercent:number|null;annualized:number|null;positionMoney?:{USD:PositionMoneyMetrics;native:PositionMoneyMetrics}};
 const capCache=new Map<string,{until:number;value:Promise<number|null>}>();
 function cryptoCap(symbol:string,currency:"USD"|"EUR"|"BRL"){const key=`${symbol}:${currency}`,cached=capCache.get(key);if(cached&&cached.until>Date.now())return cached.value;const value=resolveCoinGeckoCoin(symbol).then(coin=>coin?fetchCoinGeckoMarketCap(coin.id,currency):null).catch(()=>null);if(capCache.size>100)capCache.delete(capCache.keys().next().value!);capCache.set(key,{until:Date.now()+300000,value});return value;}
-type Listing=Awaited<ReturnType<typeof fetchYahooHoldingHistory>>;
-const cachedListing = unstable_cache(fetchYahooHoldingHistory, ["public-holding-history-v1"], { revalidate: 300 });
-const cache=new Map<string,{until:number;value:Promise<Listing|null>}>();
-function listing(symbol:string){
- const saved=cache.get(symbol);
- if(saved&&saved.until>Date.now())return saved.value;
- const value=(process.env.NEXT_RUNTIME ? cachedListing(symbol) : fetchYahooHoldingHistory(symbol)).catch(()=>null);
- if(cache.size>100)cache.delete(cache.keys().next().value!);
- cache.set(symbol,{until:Date.now()+300000,value});
- return value;
-}
-
 // Cache only public security origins, without portfolio identifiers or private balances.
 async function loadTreasuryOrigins(): Promise<Record<string, MarketPoint>> {
  const book = await readTreasuryBook();
@@ -128,7 +116,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
  const publicSymbols = [...new Set([...symbols, "^GSPC", "EURUSD=X", "BRL=X"])];
  for (let index = 0; index < publicSymbols.length; index += 4) {
   await Promise.all(publicSymbols.slice(index, index + 4).map(async symbol => {
-   results.set(symbol, await listing(symbol));
+   results.set(symbol, await getPublicListingHistory(symbol));
   }));
  }
  const benchmark = results.get("^GSPC");

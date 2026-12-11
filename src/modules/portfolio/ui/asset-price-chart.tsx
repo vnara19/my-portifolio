@@ -1,7 +1,7 @@
 "use client";
 import { usePositionMoney } from "./position-money-context";
 
-/** Show month-end prices alongside the position's cost basis and dated cash movements. */
+/** Show observed market prices alongside the position's cost basis and dated cash movements. */
 
 import { englishLabel } from "@/lib/english-labels";
 
@@ -90,6 +90,7 @@ export function AssetPriceChart({
           .filter((marker) => marker.t >= domain[0] && marker.t <= domain[1] + DAY_MS * 31)
       : [];
 
+  const tableRows=rows.length>180?[...new Map(rows.map(row=>[row.point.month,row])).values()]:rows;
   const ranges = [...CHART_PERIODS];
 
   return (
@@ -104,7 +105,7 @@ export function AssetPriceChart({
                 change >= 0 ? "bg-chart-up/12 text-chart-up" : "bg-chart-down/12 text-chart-down",
               )}
             >
-              {formatPercent(change)}over the period
+              {formatPercent(change)} over the period
             </span>
           ) : null}
         </div>
@@ -118,7 +119,7 @@ export function AssetPriceChart({
 
       <ul aria-label="Legend" className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span className="h-0.5 w-3.5 rounded-full bg-primary" />Month-end price
+          <span className="h-0.5 w-3.5 rounded-full bg-primary" />Market price
         </li>
         {averagePriceBrl !== null && activeCurrency === "BRL" ? (
           <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -145,7 +146,7 @@ export function AssetPriceChart({
               domain={domain}
               ticks={ticks}
               tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-              tickFormatter={(value: number) => monthLabel(new Date(value).toISOString().slice(0, 7))}
+              tickFormatter={(value: number) => new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',...(domain[1]-domain[0]<=90*DAY_MS?{day:'2-digit' as const,month:'short' as const}:{month:'short' as const,year:'2-digit' as const})}).format(new Date(value))}
               tickLine={false}
             />
             <YAxis
@@ -212,20 +213,20 @@ export function AssetPriceChart({
             ))}
             <Line
               dataKey="value"
-              name="Month-end price"
+              name="Market price"
               type="linear"
               stroke="var(--primary)"
               strokeWidth={2}
-              dot={{ r: 2, fill: "var(--primary)", strokeWidth: 0 }}
+              dot={rows.length===1?{ r: 3, fill: "var(--primary)", strokeWidth: 0 }:false}
               activeDot={{ r: 4, fill: "var(--primary)", stroke: "var(--card)", strokeWidth: 2 }}
-              connectNulls
+              connectNulls={false}
             />
           </LineChart>
         </ResponsiveContainer>
       </div>
 
       <table className="sr-only">
-        <caption>Quote for {symbol}per month</caption>
+        <caption>{rows.length>180?"Monthly summary of quote history":"Quote history"} for {symbol}</caption>
         <thead>
           <tr>
             <th scope="col">Date</th>
@@ -234,8 +235,8 @@ export function AssetPriceChart({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.point.month}>
+          {tableRows.map((row) => (
+            <tr key={row.point.day}>
               <th scope="row">{dayFormat.format(new Date(row.t))}</th>
               <td>{pointLabel(row.point)}</td>
               <td>{format(row.value!)}</td>
@@ -284,6 +285,10 @@ function timeTicks(start: number, end: number) {
     return [start];
   }
 
+  if(end-start<=90*DAY_MS){
+    const step=Math.max(1,Math.ceil((end-start)/DAY_MS/6));
+    return Array.from({length:Math.floor((end-start)/DAY_MS/step)+1},(_,index)=>start+index*step*DAY_MS);
+  }
   const startDate = new Date(start);
   const endDate = new Date(end);
   const months =
@@ -316,5 +321,6 @@ function timeTicks(start: number, end: number) {
 }
 
 function pointLabel(point: PricePoint) {
+  if(point.source==='daily')return `Market price on ${dayFormat.format(new Date(point.t))}`;
   return point.open ? `Latest quote for ${monthLabel(point.month)}` : `Closing price for ${monthLabel(point.month)}`;
 }

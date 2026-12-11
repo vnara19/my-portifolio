@@ -1,4 +1,8 @@
 "use client";
+import type { PriceHistory } from '@/modules/quotes/domain/price-history';
+import type { PositionTransactionView } from '../application/get-position-history';
+import { positionTrailingHistory } from '../domain/position-trailing-history';
+import { PositionTrailingChart } from './position-trailing-chart';
 import { usePositionMoney } from "./position-money-context";
 
 import { englishLabel } from "@/lib/english-labels";
@@ -30,8 +34,9 @@ const GAP_FILL = "oklch(1 0 0 / 0.035)";
 export function PositionEvolutionChart({
   slots,
   selectedMonth,
-  scopeLabel,
+  scopeLabel,prices=null,transactions=[],asOf,priceUnitScale=1,
 }: {
+  prices?:PriceHistory|null;transactions?:PositionTransactionView[];asOf?:string;priceUnitScale?:number;
   slots: HistorySlot[];
   selectedMonth: string;
   quoted: boolean;
@@ -45,6 +50,8 @@ export function PositionEvolutionChart({
   const touch = useTouchTooltip();
 
   const { rows, bridges, missingRuns, defaultEnd } = useMemo(() => buildRows(slots, selectedMonth), [slots, selectedMonth]);
+  const selectedSlot=slots.find(slot=>slot.month===selectedMonth&&slot.kind==='present');
+  const trailing=useMemo(()=>positionTrailingHistory(prices,transactions,asOf??'',selectedSlot?.kind==='present'?selectedSlot.quantity:null,priceUnitScale),[prices,transactions,asOf,selectedSlot,priceUnitScale]);
   const [selectedPeriod, setSelectedPeriod] = useState("all");
   const [rangeState, setRange] = useState<{ key: string; range: [number, number] } | null>(null);
   const rangeKey = `${rows.length}:${rows[0]?.month ?? ""}`;
@@ -56,6 +63,7 @@ export function PositionEvolutionChart({
   }
 
   const selectedRow = rows.find((row) => row.month === selectedMonth);
+  const gainLabel=(months:number|'ytd'|'all')=>months===1?(trailing.percent===null?'—':`${trailing.percent>=0?'+':''}${trailing.percent.toFixed(2)}%`):periodGain(rows,months,defaultEnd);
 
   const hasApplied = rows.some((row) => row.applied !== null);
   const appliedEstimated = rows.some(
@@ -111,7 +119,7 @@ export function PositionEvolutionChart({
       </div>
 
 
-      <div className="h-[300px] w-full" data-testid="position-evolution-chart" {...touch.containerProps}>
+      {selectedPeriod==='1m'?<PositionTrailingChart points={trailing.points}/>:<div className="h-[300px] w-full" data-testid="position-evolution-chart" {...touch.containerProps}>
         <ResponsiveContainer height="100%" width="100%">
           <AreaChart
             data={rows.slice(range[0], range[1] + 1)}
@@ -218,7 +226,7 @@ export function PositionEvolutionChart({
             ))}
           </AreaChart>
         </ResponsiveContainer>
-      </div>
+      </div>}
         <div className="mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
           {PRESETS.map((preset) => (
             <button
@@ -229,7 +237,7 @@ export function PositionEvolutionChart({
               className={`rounded-md px-2.5 py-1 text-[11px] font-medium outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 ${selectedPeriod === preset.key ? "bg-white/[0.06] text-foreground" : "text-muted-foreground"}`}
             >
               {englishLabel(preset.label)}
-              <span className={cn("mt-1 block font-mono text-[10px]", periodGain(rows, preset.months, defaultEnd).startsWith("-") ? "text-destructive" : "text-primary")}>{periodGain(rows, preset.months, defaultEnd)}</span>
+              <span className={cn("mt-1 block font-mono text-[10px]", gainLabel(preset.months).startsWith("-") ? "text-destructive" : "text-primary")}>{gainLabel(preset.months)}</span>
             </button>
           ))}
         </div>

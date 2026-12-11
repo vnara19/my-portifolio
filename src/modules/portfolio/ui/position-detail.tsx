@@ -153,6 +153,8 @@ function PositionDetailContent({
 
 
   const transactions = view.transactions;
+  const chartSymbol=history.quoteSymbol??(history.bond?.treasuryMarket?history.bond.identifier:null);
+  const priceUnitScale=history.bond?.treasuryMarket?Number(history.bond.faceValuePerBond??'1'):1;
   const quoted = Boolean(history.quoteSymbol);
   const atCost = history.bond?.valuationMode === "Cost";
   const costReturn = atCost && summary.current ? bondCostReturn(summary.current.valueBrl, transactions.filter((entry) => entry.occurredOn <= history.referenceDay)) : null;
@@ -352,6 +354,10 @@ function PositionDetailContent({
         </h2>
         <div className="mt-5">
           <PositionEvolutionChart
+            prices={storedHistory?.native?.estimated?null:history.prices}
+            priceUnitScale={priceUnitScale}
+            transactions={transactions}
+            asOf={history.referenceDay}
             slots={slots}
             selectedMonth={history.selectedMonth}
             quoted={quoted}
@@ -362,22 +368,22 @@ function PositionDetailContent({
         </div>
       </section>
 
-      {history.prices && history.quoteSymbol ? (
+      {history.prices && chartSymbol ? (
         <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-7" aria-labelledby="asset-price-title">
           <h2 id="asset-price-title" className="text-base font-semibold tracking-[-0.025em]">
-            {history.quoteSymbol === "USD" ? "USD exchange rate" : `Quote for ${history.quoteSymbol?.startsWith("TD:") ? history.assetName : history.ticker ?? history.quoteSymbol}`}
+            {history.quoteSymbol === "USD" ? "USD exchange rate" : `Quote for ${chartSymbol.startsWith("TD:") ? history.assetName : history.ticker ?? chartSymbol}`}
           </h2>
           <PriceHistoryNotice state={history.history} />
           <div className="mt-5">
             <AssetPriceChart
               prices={history.prices}
-              symbol={history.quoteSymbol.startsWith("TD:") ? history.assetName : history.quoteSymbol}
+              symbol={chartSymbol.startsWith("TD:") ? history.assetName : chartSymbol}
               selectedMonth={history.selectedMonth}
-              averagePriceBrl={summary.averagePriceBrl}
+              averagePriceBrl={summary.averagePriceBrl===null?null:summary.averagePriceBrl*priceUnitScale}
               averageLabel={averagePriceLabel(summary.costSource, dollarBalance)}
               markers={transactions.flatMap((entry) =>
                 (entry.kind === "CONTRIBUTION" || entry.kind === "WITHDRAWAL") && entry.unitPriceBrl
-                  ? [{ day: entry.occurredOn, kind: entry.kind, unitPriceBrl: entry.unitPriceBrl }]
+                  ? [{ day: entry.occurredOn, kind: entry.kind, unitPriceBrl: entry.unitPriceBrl*priceUnitScale }]
                   : [],
               )}
             />
