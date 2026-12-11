@@ -22,7 +22,7 @@ import {
   type PositionSummary,
 } from "@/modules/portfolio/domain/position-history";
 import { calendarDay, lastDayOf, toDateKey } from "@/modules/quotes/domain/calendar";
-import { nativeDailyPriceHistory, buildPriceHistory, type PriceHistory } from "@/modules/quotes/domain/price-history";
+import { portfolioQuoteHistory, nativeDailyPriceHistory, buildPriceHistory, type PriceHistory } from "@/modules/quotes/domain/price-history";
 import { emptyRecordedMonth, recordedByMonth } from "@/modules/portfolio/domain/position-transactions";
 import { autoIncomeParts, indexerOfSubclass, type AutoIncomeIndexer } from "@/modules/portfolio/domain/fixed-income-policy";
 import { businessDaysBetween } from "@/modules/portfolio/domain/business-days";
@@ -315,7 +315,10 @@ export async function getPositionHistory({
     const listingSymbol=asset.quoteSymbol&&['crypto','us-stock','us-etf','br-stock','br-etf','eu-market','us-market','br-market'].includes(asset.assetType??'')
       ? asset.assetType==='crypto'?`${asset.quoteSymbol.replace(/(?:-?USD|-?EUR|-?BRL)$/,'')}-USD`:asset.quoteSymbol:null;
     const listing=listingSymbol?await getPublicListingHistory(listingSymbol):null;
-    const listingPrices=listing?nativeDailyPriceHistory(listing.points,listing.currency,displayCurrency,toDateKey(today)):null;
+    const firstTransactionDay=transactions.filter(entry=>!entry.automatic).map(entry=>entry.occurredOn).sort()[0]??`${observations.map(entry=>entry.month).sort()[0]??selectedMonth}-01`;
+    if(prices)prices=portfolioQuoteHistory(prices,firstTransactionDay);
+    const listingHistory=listing?nativeDailyPriceHistory(listing.points,listing.currency,displayCurrency,toDateKey(today)):null;
+    const listingPrices=listingHistory?portfolioQuoteHistory(listingHistory,firstTransactionDay):null;
     if(displayCurrency==='BRL'&&listingPrices?.points.length)prices=listingPrices;
     let native: PositionHistoryView["native"];
     if(displayCurrency !== "BRL") {

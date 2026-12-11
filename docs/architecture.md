@@ -1381,15 +1381,23 @@ charts retain their actual observation dates and use per-bond units consistently
 with average prices and trade markers. Quote charts retain the average-price line
 and Contribution/Withdrawal markers, and label the price series Market price.
 
-Position Value Over Time's 1M uses an exact 30-day daily reconstruction in the
+Position Value Over Time uses one daily TWR reconstruction for all periods in the
 asset page's existing native currency. The selected account/all-accounts ledger
 provides quantities, dated funding, sale proceeds, fees and paid income. Average
 remaining purchase cost supplies Invested amount. TWR links daily factors with
-inflows at day start and outflows at day end. This fixes the former requirement
-that a monthly snapshot land exactly on the 30-day boundary. Other position-chart
-periods retain their existing monthly calculations. Daily closes may carry over
+inflows at day start and outflows at day end. The 1M boundary is exactly 30 days before the selected date, other rolling
+periods use calendar boundaries, YTD includes January 1 from a December 31
+baseline, and All includes the first funded day's result and fees. Monthly
+snapshots may still show NAV when daily TWR is unavailable, but Modified Dietz
+is never substituted for a period percentage in this chart. Daily closes may carry over
 at most seven calendar days, using only observations on or before the date.
 Missing boundaries, unsupported histories, ambiguous transfers, unavailable FX
 or quantities that do not reconcile with the selected holding leave 1M unavailable
 with a centered explanation. CDBs and generic cost-only bonds do not receive
 invented market-price histories. No holdings, quote records or backups are written.
+
+Quote-chart All begins 30 days before the asset's first recorded portfolio
+transaction. The shared public cache may retain a longer listing history for
+market statistics, but private quote payloads are clipped before rendering;
+account-specific views may narrow that range further. Price changes in this
+chart are explicitly labeled Price change, distinct from position TWR.

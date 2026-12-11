@@ -126,3 +126,11 @@ export function nativeDailyPriceHistory(points:{day:string;value:number}[],curre
  const daily=sorted.filter((point,index)=>index>0||sorted.length<2||Date.parse(sorted[1].day)-Date.parse(point.day)<=7*86400000);
  return {points:daily.map(point=>({t:dayTime(point.day),day:point.day,month:point.day.slice(0,7),open:point.day.slice(0,7)>=today.slice(0,7),source:'daily',valueBrl:point.value,valueUsd:null})),carriedMonths:[]};
 }
+
+/** The portfolio quote view starts 30 days before the first recorded holding event. */
+export function portfolioQuoteHistory(prices:PriceHistory,firstTransactionDay:string):PriceHistory{
+ const first=Date.parse(firstTransactionDay);
+ if(!Number.isFinite(first))return {...prices,points:[]};
+ const start=first-30*86400000;
+ return {...prices,points:prices.points.filter(point=>point.t>=start)};
+}

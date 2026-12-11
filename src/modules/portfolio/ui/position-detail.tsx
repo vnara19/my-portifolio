@@ -379,6 +379,7 @@ function PositionDetailContent({
               prices={history.prices}
               symbol={chartSymbol.startsWith("TD:") ? history.assetName : chartSymbol}
               selectedMonth={history.selectedMonth}
+              firstTransactionDay={transactions.filter(entry=>!entry.automatic).map(entry=>entry.occurredOn).sort()[0]??`${slots.find(slot=>slot.kind==='present')?.month??history.selectedMonth}-01`}
               averagePriceBrl={summary.averagePriceBrl===null?null:summary.averagePriceBrl*priceUnitScale}
               averageLabel={averagePriceLabel(summary.costSource, dollarBalance)}
               markers={transactions.flatMap((entry) =>

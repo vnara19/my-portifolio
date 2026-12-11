@@ -1,18 +1,19 @@
+import { periodStart,type ChartPeriod } from './chart-period';
 import { datedObservationLookup } from './dated-observation-lookup';
 import { timeWeightedReturns, type TwrObservation } from './time-weighted-return';
 import type { PriceHistory } from '@/modules/quotes/domain/price-history';
 import type { PositionTransactionView } from '../application/get-position-history';
 
 export type TrailingPositionPoint=TwrObservation & {invested:number|null};
-/** Exact 30-day window, using dated daily quotes and the selected scope's native-currency ledger. */
-export function positionTrailingHistory(prices:PriceHistory|null,transactions:PositionTransactionView[],asOf:string,expectedQuantity:number|null,priceUnitScale=1){
+/** One daily TWR convention for every period, using the selected scope's native-currency ledger. */
+export function positionTrailingHistory(prices:PriceHistory|null,transactions:PositionTransactionView[],asOf:string,expectedQuantity:number|null,priceUnitScale=1,period:ChartPeriod='1m'){
  const empty={points:[] as TrailingPositionPoint[],percent:null as number|null};
  if(!prices||!Number.isFinite(priceUnitScale)||priceUnitScale<=0||expectedQuantity===null||!Number.isFinite(Date.parse(asOf)))return empty;
  const lookup=datedObservationLookup(prices.points.filter(point=>point.source==='daily'));
- const start=Date.parse(asOf)-30*86400000;
 
  const entries=transactions.filter(entry=>entry.occurredOn<=asOf).sort((a,b)=>a.occurredOn.localeCompare(b.occurredOn));
  if(!entries.length||entries.some(entry=>entry.transferId||entry.moneyUnavailable))return empty;
+ const start=period==='all'?Date.parse(entries[0].occurredOn)-86400000:periodStart(Date.parse(asOf),period)-(period==='ytd'?86400000:0);
  let units=0,invested=0,index=0;
  let invalid=false;
  const points:TrailingPositionPoint[]=[];

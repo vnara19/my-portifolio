@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildPriceHistory,nativeDailyPriceHistory,type PriceHistory } from '../../src/modules/quotes/domain/price-history';
+import { buildPriceHistory,nativeDailyPriceHistory,portfolioQuoteHistory,type PriceHistory } from '../../src/modules/quotes/domain/price-history';
 import { positionTrailingHistory } from '../../src/modules/portfolio/domain/position-trailing-history';
 import type { PositionTransactionView } from '../../src/modules/portfolio/application/get-position-history';
 const near=(actual:number|null,expected:number)=>assert.ok(actual!==null&&Math.abs(actual-expected)<1e-8,`${actual} != ${expected}`);
@@ -59,4 +59,25 @@ test('native quote histories verify USD EUR BRL identity and omit isolated incep
  }
  assert.equal(nativeDailyPriceHistory(points,'USD','EUR','2026-12-11'),null);
  assert.equal(nativeDailyPriceHistory(points,'GBP','GBP','2026-12-11'),null);
+});
+
+test('all quote histories begin 30 days before the first transaction, without mutating public history',()=>{
+ const prices=nativeDailyPriceHistory([{day:'2016-01-01',value:1},{day:'2024-04-06',value:40},{day:'2024-04-07',value:41},{day:'2024-05-07',value:50},{day:'2024-05-08',value:51}],'USD','USD','2024-05-08')!;
+ const result=portfolioQuoteHistory(prices,'2024-05-07');
+ assert.deepEqual(result.points.map(point=>point.day),['2024-04-07','2024-05-07','2024-05-08']);
+ assert.ok(prices.points.some(point=>point.day==='2024-04-06'));
+ assert.equal(portfolioQuoteHistory(prices,'unknown').points.length,0);
+});
+
+test('every position period uses daily TWR, never balance growth caused by additional funding',()=>{
+ const start=Date.parse('2025-01-01'),end=Date.parse('2026-12-11');
+ const points=[];
+ for(let time=start;time<=end;time+=86400000){const day=new Date(time).toISOString().slice(0,10);points.push({day,month:day.slice(0,7),t:time,open:true,source:'daily' as const,valueBrl:100,valueUsd:null});}
+ const transactions=[transaction('2025-01-02','CONTRIBUTION',10,1000),transaction('2026-11-20','CONTRIBUTION',100,10000),transaction('2026-12-01','WITHDRAWAL',5,500)];
+ for(const period of ['1m','3m','6m','ytd','1y','all'] as const){
+  const result=positionTrailingHistory({points,carriedMonths:[]},transactions,'2026-12-11',105,1,period);
+  near(result.percent,0);
+ }
+ const all=positionTrailingHistory({points,carriedMonths:[]},[{...transactions[0],amountBrl:1010},...transactions.slice(1)],'2026-12-11',105,1,'all');
+ near(all.percent,(1000/1010-1)*100);
 });

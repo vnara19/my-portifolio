@@ -142,9 +142,9 @@ fees and gross same-day flows, missing FX/valuations, incomplete periods,
 future-data exclusion, stable asset identities/colors, and the shared bank and
 indexed/conventional Treasury calculation suites. User performs visual testing.
 
-## Individual position 1M — 11 December 2026
+## Individual position chart returns — 11 December 2026
 
-The individual position chart now reconstructs exactly 30 days of position NAV
+The individual position chart reconstructs position NAV for every period
 from daily prices and the selected scope's transaction quantities. It uses the
 asset page's existing native currency and historically converted transaction
 amounts, independently of the portfolio reporting-currency preference. Settings'
@@ -156,18 +156,32 @@ ledger's nominal quantity. Paid contractual distributions enter outward flows;
 funding includes purchase commission and sales use recorded proceeds.
 
 Daily TWR uses the common inflow-at-start/outflow-at-end convention. The point
-exactly 30 days before the selected as-of day is a baseline whose movements are
-not applied twice. Dates after the selected as-of day are excluded. Inactive
+at the selected boundary is a baseline whose movements are not applied twice.
+1M is exactly 30 days; 3M/6M/1Y use calendar boundaries. YTD starts from
+December 31 to include January 1. All starts the day before the first transaction
+to include first-day investment results and fees. Dates after the selected as-of day are excluded. Inactive
 zero-unit days remain zero NAV, not missing prices. Remaining Invested amount
 uses proportional average cost after withdrawals. Unknown transfers or money,
 missing/stale prices, overselling or unreconciled final units invalidate the result.
-This replaces the previous unavailable 1M calculation based on monthly buckets;
-other individual position-chart periods keep their existing monthly methodology.
+All period percentages in this chart now share daily TWR. When only monthly NAV
+snapshots exist, their values remain visible, but their Modified Dietz returns
+are not used as substitutes for daily TWR.
 Quote-only charts show daily market prices, not returns or a synthetic smooth curve.
 Provider sources and reference times can differ from TradingView/CoinMarketCap.
 
-Validation: 36 targeted tests passed, including independent USD/EUR/BRL controls
+Validation: targeted tests cover independent USD/EUR/BRL controls
 for daily NAV and TWR with changing FX, purchase/sale fees and partial sales,
 missing boundaries and FX, sparse monthly history, future-data exclusion,
 Treasury per-bond scaling, native currency validation, and shared Treasury tests.
-TypeScript and targeted ESLint passed. Visual checks remain user-owned.
+Additional controls verify zero TWR across all six periods despite large
+contributions/withdrawals, first-day fees in All and portfolio-relative quote
+windows. TypeScript and targeted ESLint passed. Visual checks remain user-owned.
+
+Quote-chart All is portfolio-relative: show at most 30 days before the first
+recorded transaction in that asset, not the public listing's inception. This
+window affects display and payload only; it does not delete quotes or trim the
+shared market-statistics cache. The quote badge says Price change because it
+measures the asset's market-price movement, not cash-flow-adjusted TWR. Monetary
+gains, XIRR, price returns and existing Modified Dietz figures elsewhere remain
+distinct metrics; this change does not convert the entire application's financial
+statistics into TWR.

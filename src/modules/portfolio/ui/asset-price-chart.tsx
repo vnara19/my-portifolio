@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { monthFromKey } from "@/modules/portfolio/domain/position-history";
 import { formatPercent } from "@/modules/portfolio/presentation/portfolio-format";
 import { formatUsd, monthLabel } from "@/modules/portfolio/presentation/position-page";
-import type { PriceHistory, PricePoint } from "@/modules/quotes/domain/price-history";
+import { portfolioQuoteHistory, type PriceHistory, type PricePoint } from "@/modules/quotes/domain/price-history";
 import { useTouchTooltip } from "@/modules/portfolio/ui/use-touch-tooltip";
 
 type Currency = "BRL" | "USD";
@@ -35,14 +35,14 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "2-di
 export function AssetPriceChart({
   prices,
   symbol,
-  selectedMonth,
+  selectedMonth,firstTransactionDay,
   averagePriceBrl,
   averageLabel,
   markers = [],
 }: {
   prices: PriceHistory;
   symbol: string;
-  selectedMonth: string;
+  selectedMonth: string;firstTransactionDay:string;
   averagePriceBrl: number | null;
   averageLabel: string;
 
@@ -55,7 +55,7 @@ export function AssetPriceChart({
   const activeCurrency: Currency = "BRL";
   const activeRange: RangeKey = rangeKey;
 
-  const points = prices.points;
+  const points = portfolioQuoteHistory(prices,firstTransactionDay).points;
   const lastT = points.at(-1)?.t ?? 0;
   const startT = activeRange === "all" ? (points[0]?.t ?? 0) : periodStart(lastT, activeRange);
 
@@ -105,7 +105,7 @@ export function AssetPriceChart({
                 change >= 0 ? "bg-chart-up/12 text-chart-up" : "bg-chart-down/12 text-chart-down",
               )}
             >
-              {formatPercent(change)} over the period
+              Price change {formatPercent(change)}
             </span>
           ) : null}
         </div>
