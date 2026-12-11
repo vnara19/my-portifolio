@@ -54,7 +54,7 @@ test('future observations and partial months do not affect a selected historical
  assert.deepEqual(result.periods.at(-1),{risk:null,growth:null});
 });
 
-test('asset identities and colors stay stable when holdings are added, removed or share a name',()=>{
+test('asset identities and colors are deterministic for the same holdings and shared names',()=>{
  const observations=dates.map(day=>({day,value:100,flow:0}));
  const first={id:'first',name:'Same name',observations},second={id:'second',name:'Same name',observations};
  const initial=assetRiskReturns([first],benchmark,'2025-04-15');
@@ -62,4 +62,13 @@ test('asset identities and colors stay stable when holdings are added, removed o
  assert.deepEqual(initial[0],expanded[1]);
  assert.notEqual(expanded[0].color,expanded[1].color);
  assert.deepEqual(assetRiskReturns([],benchmark,'2025-04-15'),[]);
+});
+
+test('vivid asset palette avoids duplicate colors and reserves portfolio and benchmark colors',()=>{
+ const assets=Array.from({length:40},(_,i)=>({id:`asset-${String(i).padStart(2,'0')}`,name:'CDB',observations:[]}));
+ const result=assetRiskReturns(assets,[],'2025-04-15');
+ assert.equal(new Set(result.map(asset=>asset.color)).size,assets.length);
+ assert.ok(result.every(asset=>!['#12b5a5','#a1a1aa'].includes(asset.color)));
+ const reversed=assetRiskReturns([...assets].reverse(),[],'2025-04-15');
+ assert.deepEqual(result.map(asset=>asset.color),reversed.reverse().map(asset=>asset.color));
 });

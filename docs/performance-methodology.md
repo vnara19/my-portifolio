@@ -128,7 +128,10 @@ the portfolio. Only the six period summaries reach the client, not every asset's
 daily history. The existing portfolio-only path remains available to other pages.
 The Risk vs. Return legend and table retain unavailable holdings with no plotted
 point. Hover shows annualized return/risk; clicking a point or its keyboard-accessible
-legend button selects its details. Colors follow asset identity. The empty chart
+legend button selects its details. Colors use an ordered vivid palette with distinct entries before neighboring shades;
+assignment is deterministic by asset ID for the same set of holdings and does not
+change with period, currency or legend order. Adding/removing holdings can reassign
+palette slots. Portfolio teal and benchmark gray remain reserved. The empty chart
 centers “Not enough data for this period.” in muted text. Other analysis charts
 retain their scope. Trailing Returns now shares Monthly Returns' signed cell
 backgrounds without changing its calculations.
