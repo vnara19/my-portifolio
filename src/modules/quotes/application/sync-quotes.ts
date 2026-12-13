@@ -565,7 +565,7 @@ async function saveResults(
         failureCount,
         lastErrorCode: failure.errorCode,
         lastErrorMessage: `${failure.provider}: ${failure.errorMessage}`.slice(0, 1000),
-        nextAttemptAt: backoffUntil(fetchedAt, failureCount),
+        nextAttemptAt: backoffUntil(fetchedAt, failureCount, failure.errorCode),
       },
     });
   }

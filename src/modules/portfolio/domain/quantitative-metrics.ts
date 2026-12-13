@@ -29,18 +29,37 @@ function benchmarkDrawdown(points:BenchmarkPoint[],from:string,through:string){
  if(!baseline||!end||Date.parse(from)-Date.parse(baseline.day)>7*86400000||Date.parse(through)-Date.parse(end.day)>7*86400000)return null;
  return drawdown([baseline,...window].map(p=>p.value));
 }
-/** Paired completed calendar months; no omission of missing months or partial-period extrapolation. */
-export function quantitativeMetrics(rows:MonthlyProfitability[],observations:TwrObservation[],benchmark:BenchmarkPoint[],annualRate:number|null,period:QuantitativePeriod='All'){
+function completedReturnWindow(rows:MonthlyProfitability[],period:QuantitativePeriod){
  const completed=rows.filter(row=>row.complete).sort((a,b)=>a.month.localeCompare(b.month));
  const year=[...rows].sort((a,b)=>a.month.localeCompare(b.month)).at(-1)?.month.slice(0,4);
  const eligible=period==='YTD'?completed.filter(row=>row.month.slice(0,4)===year):completed;
  const count=period==='All'||period==='YTD'?eligible.length:Number(period.slice(0,-1))*12;
  const selected=count?eligible.slice(-count):[];
- const keys=['annualized','deviation','drawdown','correlation','beta','alpha','sharpe','sortino','active','upside','downside','positive'];
- const empty=keys.map(key=>({key,portfolio:null,benchmark:null}));
  const from=selected.length?monthEndBefore(selected[0].month):null,through=selected.length?monthEnd(selected.at(-1)!.month):null;
  const contiguous=selected.every((row,i)=>i===0||monthEndBefore(row.month)===monthEnd(selected[i-1].month));
- if(count<2||selected.length<count||!contiguous||selected.some(r=>r.portfolio===null||r.benchmark===null||!Number.isFinite(r.portfolio)||!Number.isFinite(r.benchmark)||r.portfolio! < -100||r.benchmark! < -100))return {metrics:empty,months:selected.length,from,through,available:false};
+ const available=!(count<2||selected.length<count||!contiguous||selected.some(r=>r.portfolio===null||r.benchmark===null||!Number.isFinite(r.portfolio)||!Number.isFinite(r.benchmark)||r.portfolio! < -100||r.benchmark! < -100));
+ return {selected,from,through,available};
+}
+
+/** Scatter-only statistics: no drawdown, CAPM, risk-free ratios or daily-series traversal. */
+export function riskReturnStatistics(rows:MonthlyProfitability[],period:QuantitativePeriod='All'){
+ const window=completedReturnWindow(rows,period);
+ const empty={risk:null as number|null,growth:null as number|null};
+ const statistics=(key:'portfolio'|'benchmark')=>{
+  if(!window.available)return {...empty};
+  const values=window.selected.map(row=>row[key]!/100);
+  const risk=deviation(values)!*Math.sqrt(12)*100,growth=geometric(values);
+  return {risk:Number.isFinite(risk)?risk:null,growth:growth!==null&&Number.isFinite(growth)?growth:null};
+ };
+ return {portfolio:statistics('portfolio'),benchmark:statistics('benchmark')};
+}
+
+/** Paired completed calendar months; no omission of missing months or partial-period extrapolation. */
+export function quantitativeMetrics(rows:MonthlyProfitability[],observations:TwrObservation[],benchmark:BenchmarkPoint[],annualRate:number|null,period:QuantitativePeriod='All'){
+ const {selected,from,through,available}=completedReturnWindow(rows,period);
+ const keys=['annualized','deviation','drawdown','correlation','beta','alpha','sharpe','sortino','active','upside','downside','positive'];
+ const empty=keys.map(key=>({key,portfolio:null,benchmark:null}));
+ if(!available)return {metrics:empty,months:selected.length,from,through,available:false};
  const p=selected.map(r=>r.portfolio!/100),b=selected.map(r=>r.benchmark!/100),pm=mean(p),bm=mean(b);
  const ps=deviation(p)!,bs=deviation(b)!;
  const covariance=p.reduce((sum,v,i)=>sum+(v-pm)*(b[i]-bm),0)/(p.length-1);

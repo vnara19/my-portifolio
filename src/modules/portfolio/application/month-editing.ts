@@ -1,3 +1,4 @@
+import { databaseReads } from "@/lib/database-reads";
 import { isUsTreasuryIdentifier } from "../domain/fixed-income-navigation";
 import { prepareTreasuryMarket } from "@/modules/quotes/infrastructure/us-treasury-market";
 import { isCashKind } from "../domain/asset-kinds";
@@ -1518,9 +1519,9 @@ function assertAllocationRules(
 
 
 async function assertQuotesEditable(transaction: Transaction, referenceDate: Date, symbols: string[]) {
-  const [quoteBySymbol, lastResults] = await Promise.all([
-    readMonthQuoteValues(transaction, referenceDate, symbols),
-    transaction.quoteRefreshResult.findMany({
+  const [quoteBySymbol, lastResults] = await databaseReads(transaction, [
+    () => readMonthQuoteValues(transaction, referenceDate, symbols),
+    () => transaction.quoteRefreshResult.findMany({
       where: {
         symbol: { in: symbols },
         run: { quoteDate: { gte: referenceDate, lt: addMonths(referenceDate, 1) } },
@@ -1628,8 +1629,8 @@ async function readSnapshots(
   months: { id: string; referenceDate: Date }[],
 ): Promise<MonthSnapshot[]> {
   if (!months.length) return [];
-  const [positions, quotes] = await Promise.all([
-    transaction.position.findMany({
+  const [positions, quotes] = await databaseReads(transaction, [
+    () => transaction.position.findMany({
       where: { portfolioMonthId: { in: months.map(month => month.id) } },
       orderBy: { id: "asc" },
       select: {
@@ -1660,7 +1661,7 @@ async function readSnapshots(
         },
       },
     }),
-    transaction.manualQuote.findMany({
+    () => transaction.manualQuote.findMany({
       where: { referenceDate: { in: months.map(month => month.referenceDate) } },
       orderBy: { symbol: "asc" },
       select: { referenceDate: true, id: true, symbol: true, instrumentType: true, baseCurrency: true, valueBrl: true },
@@ -1759,12 +1760,12 @@ async function restoreSnapshot(
 
 
 async function carryMonthQuotes(transaction: Transaction, source: Date, target: Date) {
-  const [shared, manual] = await Promise.all([
-    transaction.marketQuote.findMany({
+  const [shared, manual] = await databaseReads(transaction, [
+    () => transaction.marketQuote.findMany({
       where: { referenceDate: source },
       select: { symbol: true, instrumentType: true, baseCurrency: true, valueBrl: true, quoteDate: true, carriedFrom: true },
     }),
-    transaction.manualQuote.findMany({
+    () => transaction.manualQuote.findMany({
       where: { referenceDate: source },
       select: { symbol: true, instrumentType: true, baseCurrency: true, valueBrl: true },
     }),

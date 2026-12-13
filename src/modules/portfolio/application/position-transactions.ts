@@ -1,3 +1,4 @@
+import { databaseReads } from "@/lib/database-reads";
 import { executionFxNote } from "../domain/trade-reporting-fx";
 import { purchaseCost, purchaseNote, recordedTradeAmounts } from "../domain/purchase-cost";
 import { MATURITY_EXIT_NOTE } from "./maturity-exits";
@@ -403,9 +404,9 @@ async function quantityOf(transaction: Transaction, positionId: string) {
 
 
 export async function recomputePosition(transaction: Transaction, positionId: string, negativeMessage: string) {
-  const [plain, position] = await Promise.all([
-    quantityOf(transaction, positionId),
-    transaction.position.findUniqueOrThrow({
+  const [plain, position] = await databaseReads(transaction, [
+    () => quantityOf(transaction, positionId),
+    () => transaction.position.findUniqueOrThrow({
       where: { id: positionId },
       select: {
         unitPriceBrl: true,

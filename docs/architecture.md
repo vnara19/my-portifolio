@@ -1414,3 +1414,27 @@ region and exposes its value on hover/focus. Touch previews clear on release or
 cancel. Charts are slightly taller (300px phone / 320px desktop), with subtle
 horizontal price gridlines and denser Y-axis labels. No valuation, performance,
 FX, transaction or quote-storage calculations change.
+
+### Analysis cleanup and retry/error review — 13 December 2026
+
+Risk vs. Return is chart-only, preserving period controls, holdings, benchmark,
+click selection and tooltips. Its removed table no longer mounts duplicate-label
+rows, which generated repeated React key errors for distinct CDBs sharing a name.
+Scatter calculations now use a lightweight shared return/risk function instead
+of computing and discarding the full quantitative suite for each asset/period.
+The full suite remains in use by Quantitative Metrics. Volatility keeps its
+existing table, with calculations deferred until that view is selected.
+
+The local Next log also reported overlapping `pg` client queries. Remaining
+parallel reads inside the edit/undo snapshot, quote-carry, quote-edit validation
+and position-recomputation transaction paths now use `databaseReads`: serialize
+one connection's queries while independent pool reads remain concurrent. Data,
+transaction boundaries and validations are unchanged. No warning suppression is
+introduced.
+
+Quote retry policy now rechecks transient failures after five minutes, with a
+30-minute maximum after repeated failures. Rate limiting and region/not-found
+errors retain longer protective cooldowns; see quote-sync-job.md. Legacy stored
+retry dates are honored up to the new policy limit without any destructive data
+migration. Five-minute visible-page polling, execution locks, last-good values,
+auth scoping and historical-backfill separation remain in place.

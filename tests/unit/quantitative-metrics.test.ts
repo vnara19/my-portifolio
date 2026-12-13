@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { quantitativeMetrics } from '../../src/modules/portfolio/domain/quantitative-metrics';
+import { quantitativeMetrics, riskReturnStatistics, QUANTITATIVE_PERIODS } from '../../src/modules/portfolio/domain/quantitative-metrics';
 import { riskMetrics, type MonthlyProfitability } from '../../src/modules/portfolio/domain/overview-analytics';
 import type { TwrObservation } from '../../src/modules/portfolio/domain/time-weighted-return';
 const near=(actual:number|null,expected:number)=>assert.ok(actual!==null&&Math.abs(actual-expected)<1e-8,`${actual} != ${expected}`);
@@ -90,4 +90,15 @@ test('YTD uses only completed months of the displayed current year',()=>{
  assert.equal(result.through,'2025-03-31');
  assert.equal(result.available,true);
  assert.equal(quantitativeMetrics([...prior,{...rows[0],complete:false}],[],[],2,'YTD').available,false);
+});
+
+test('lightweight scatter statistics match the full metric suite in every period and currency scenario',()=>{
+ for(const fxReturn of [0,.01,-.02])for(const missing of [false,true])for(const period of QUANTITATIVE_PERIODS){
+  const converted=rows.map((row,index)=>({...row,portfolio:missing&&index===4?null:((1+row.portfolio!/100)*(1+fxReturn)-1)*100,benchmark:((1+row.benchmark!/100)*(1+fxReturn)-1)*100}));
+  const full=quantitativeMetrics(converted,[],[],3,period),fast=riskReturnStatistics(converted,period);
+  for(const key of ['portfolio','benchmark'] as const){
+   assert.equal(fast[key].growth,metric(full,'annualized')[key]);
+   assert.equal(fast[key].risk,metric(full,'deviation')[key]);
+  }
+ }
 });

@@ -1,5 +1,5 @@
 import { monthlyProfitability } from './overview-analytics';
-import { quantitativeMetrics, QUANTITATIVE_PERIODS } from './quantitative-metrics';
+import { riskReturnStatistics, QUANTITATIVE_PERIODS } from './quantitative-metrics';
 import type { TwrObservation } from './time-weighted-return';
 import type { BenchmarkPoint } from '@/modules/quotes/application/sp500-benchmark';
 
@@ -27,8 +27,7 @@ export function assetRiskReturns(assets:AssetRiskHistory[],benchmark:BenchmarkPo
   const observations=asset.observations.filter(point=>point.day<=asOf);
   const rows=monthlyProfitability(observations,benchmark,asOf);
   const periods=QUANTITATIVE_PERIODS.map(period=>{
-   const result=quantitativeMetrics(rows,observations,benchmark,null,period);
-   return {risk:result.metrics.find(metric=>metric.key==='deviation')?.portfolio??null,growth:result.metrics.find(metric=>metric.key==='annualized')?.portfolio??null};
+   return riskReturnStatistics(rows,period).portfolio;
   });
   return {id:asset.id,name:asset.name,color:colors.get(asset.id)!,periods};
  });

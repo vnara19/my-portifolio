@@ -126,8 +126,8 @@ Treasury non-boundary gaps retain the existing boundary-based coverage conventio
 Asset histories are collected during the same bulk read and reconstruction as
 the portfolio. Only the six period summaries reach the client, not every asset's
 daily history. The existing portfolio-only path remains available to other pages.
-The Risk vs. Return legend and table retain unavailable holdings with no plotted
-point. Hover shows annualized return/risk; clicking a point or its keyboard-accessible
+The Risk vs. Return legend retains unavailable holdings with no plotted
+point; this section is chart-only. Hover shows annualized return/risk; clicking a point or its keyboard-accessible
 legend button selects its details. Colors use an ordered vivid palette with distinct entries before neighboring shades;
 assignment is deterministic by asset ID for the same set of holdings and does not
 change with period, currency or legend order. Adding/removing holdings can reassign
@@ -185,3 +185,17 @@ measures the asset's market-price movement, not cash-flow-adjusted TWR. Monetary
 gains, XIRR, price returns and existing Modified Dietz figures elsewhere remain
 distinct metrics; this change does not convert the entire application's financial
 statistics into TWR.
+
+## Scatter calculation cost — 13 December 2026
+
+Risk vs. Return no longer has a table view or eager portfolio summaries used only
+by that view. Portfolio/benchmark and individual-asset scatter summaries call a
+shared lightweight calculation for geometric annualized return and sample
+annualized risk. Completed-month selection, paired-history requirements and
+missing-data boundaries are shared with the full quantitative suite. Drawdown,
+CAPM, capture and risk-free ratios are still calculated in the quantitative
+metrics section where they are displayed, rather than discarded per scatter
+period/asset. Volatility computes only its active Chart or Table view.
+Parity controls compare lightweight and full statistics across every period,
+missing months and currency-converted fixtures. No financial formulas or FX
+conventions change as part of this performance cleanup.
