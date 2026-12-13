@@ -225,5 +225,7 @@ The Drawdown legend is fully expanded and wraps compactly without internal
 scrolling or truncated labels. Enabling a legend item shows its name and two
 separate values below: drawdown at the selected period's end and the maximum
 (deepest) drawdown inside that period. These reuse the same curve/max helpers as
-the chart and table, with missing history remaining unavailable. Disabling an
-item clears the inspection footer. No performance or FX formulas change.
+the chart and table, with missing history remaining unavailable. Individual asset details remain pinned while enabled; disabling an asset clears
+its inspection. Portfolio/S&P 500 details are transient mouse/keyboard previews
+or separately toggled via the touch information buttons. Line visibility and
+baseline detail previews are independent. No performance or FX formulas change.

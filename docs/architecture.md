@@ -1463,3 +1463,15 @@ all-period maxima for every current asset are deferred until Table is opened.
 Portfolio/benchmark and assets share period boundaries, peak resets and missing-
 data rules through the same drawdown helper. Missing history produces gaps or
 unavailable results, never a zero-risk estimate. Volatility is unchanged.
+
+### Drawdown baseline detail interactions
+
+Portfolio and S&P 500 legend clicks only toggle their lines. Mouse hover or
+keyboard focus on either name temporarily previews its drawdown details; leaving
+restores the last enabled asset's details, or the empty footer. Touch/coarse-
+pointer devices expose a separate information button beside each baseline name
+to open/close those details without changing line visibility. Pointer capability
+queries and pointer type prevent emulated touch hover from sticking. Individual
+asset clicks retain the enable-and-inspect behavior; disabling an asset clears
+its inspection. No financial calculations change. Real-device touch verification
+remains user-owned.

@@ -17,6 +17,9 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
  const [view,setView]=useState<AnalysisView>('Chart');
  const [visible,setVisible]=useState(()=>new Set(['portfolio','benchmark']));
  const [inspectedId,setInspectedId]=useState<string|null>(null);
+ const [previewId,setPreviewId]=useState<string|null>(null);
+ const [touchDetailId,setTouchDetailId]=useState<string|null>(null);
+ const detailId=previewId??touchDetailId??inspectedId;
  const entries=[...baseSeries,...assets.map(({id,name,color})=>({id,name,color}))];
  const active=entries.filter(entry=>visible.has(entry.id));
  const points=useMemo(()=>{
@@ -44,17 +47,19 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
  const available=new Set(active.filter(entry=>points.some(point=>typeof point[entry.id as keyof typeof point]==='number')).map(entry=>entry.id));
  const hasData=available.size>0;
  const inspected=useMemo(()=>{
-  if(view!=='Chart'||!inspectedId||!visible.has(inspectedId))return null;
-  const asset=assets.find(asset=>asset.id===inspectedId);
-  const entry=asset??baseSeries.find(entry=>entry.id===inspectedId);
+  if(view!=='Chart'||!detailId)return null;
+  const asset=assets.find(asset=>asset.id===detailId);
+  if(asset&&!visible.has(detailId))return null;
+  const entry=asset??baseSeries.find(entry=>entry.id===detailId);
   if(!entry)return null;
   const values=asset?wealthDrawdownHistory(asset.levels,asOf,period).map(point=>point.drawdown)
-   :drawdownHistory(observations,benchmark.points,asOf,period).map(point=>point[inspectedId as 'portfolio'|'benchmark']);
+   :drawdownHistory(observations,benchmark.points,asOf,period).map(point=>point[detailId as 'portfolio'|'benchmark']);
   return {...entry,current:values.at(-1)??null,maximum:maximumSeriesDrawdown(values)};
- },[view,inspectedId,visible,assets,asOf,period,observations,benchmark.points]);
+ },[view,detailId,visible,assets,asOf,period,observations,benchmark.points]);
  const percentage=(value:number|null)=>value===null?'—':`${(Math.abs(value)<1e-8?0:value).toFixed(2)}%`;
  const toggle=(id:string)=>{
-  setInspectedId(visible.has(id)?null:id);
+  setTouchDetailId(null);
+  if(!baseSeries.some(entry=>entry.id===id))setInspectedId(visible.has(id)?null:id);
   setVisible(previous=>{const next=new Set(previous);if(next.has(id))next.delete(id);else next.add(id);return next;});
  };
  return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label="Drawdown">
@@ -70,7 +75,22 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
    </ComposedChart></ResponsiveContainer>:<div role="status" className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">{active.length?'Not enough data for this period.':'Choose an item in the legend to show its drawdown.'}</div>}</div>
    {hasData&&active.some(entry=>!available.has(entry.id))?<p role="status" className="mt-2 text-center text-xs text-muted-foreground">Some selected series have no data for this period.</p>:null}
    <div role="group" aria-label="Drawdown series" className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 border-t border-border/50 pt-3">
-    {entries.map(entry=><button type="button" key={entry.id} aria-pressed={visible.has(entry.id)} title={`${entry.name}${visible.has(entry.id)&&!available.has(entry.id)?' · Not enough data for this period.':''}`} onClick={()=>toggle(entry.id)} className={`flex min-h-8 min-w-0 max-w-full items-center gap-1.5 rounded px-1 text-left text-xs leading-5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary ${visible.has(entry.id)?'text-foreground':'text-muted-foreground'}`}><span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border" style={{borderColor:entry.color,backgroundColor:visible.has(entry.id)?entry.color:'transparent'}}/><span className="min-w-0 break-words">{entry.name}</span></button>)}
+    {entries.map(entry=>{
+     const base=baseSeries.some(series=>series.id===entry.id);
+     return <span key={entry.id} className="inline-flex min-w-0 max-w-full items-center">
+      <button type="button" aria-pressed={visible.has(entry.id)} title={`${entry.name}${visible.has(entry.id)&&!available.has(entry.id)?' · Not enough data for this period.':''}`} onClick={()=>toggle(entry.id)}
+       onPointerEnter={event=>{if(base&&event.pointerType==='mouse')setPreviewId(entry.id);}}
+       onPointerLeave={()=>{if(base)setPreviewId(null);}}
+       onPointerDown={event=>{if(event.pointerType==='touch')setPreviewId(null);}}
+       onFocus={event=>{if(base&&event.currentTarget.matches(':focus-visible'))setPreviewId(entry.id);}}
+       onBlur={()=>{if(base)setPreviewId(null);}}
+       onKeyDown={event=>{if(event.key==='Escape'){setPreviewId(null);setTouchDetailId(null);}}}
+       className={`flex min-h-8 min-w-0 max-w-full touch-manipulation select-none items-center gap-1.5 rounded px-1 text-left text-xs leading-5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary ${visible.has(entry.id)?'text-foreground':'text-muted-foreground'}`}>
+       <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border" style={{borderColor:entry.color,backgroundColor:visible.has(entry.id)?entry.color:'transparent'}}/><span className="min-w-0 break-words">{entry.name}</span>
+      </button>
+      {base?<button type="button" aria-label={`Drawdown details for ${entry.name}`} aria-pressed={touchDetailId===entry.id} onClick={()=>{setPreviewId(null);setTouchDetailId(previous=>previous===entry.id?null:entry.id);}} className="hidden min-h-9 min-w-9 shrink-0 touch-manipulation select-none items-center justify-center rounded text-muted-foreground active:bg-muted focus-visible:outline-2 focus-visible:outline-primary [@media(hover:none)]:inline-flex [@media(any-pointer:coarse)]:inline-flex"><span aria-hidden="true" className="flex size-4 items-center justify-center rounded-full border border-current text-[10px] font-semibold">i</span></button>:null}
+     </span>;
+    })}
    </div>
    {inspected?<div role="status" className="mt-3 text-center text-xs leading-5">
     <p className="font-medium" style={{color:inspected.color}}>{inspected.name}</p>
