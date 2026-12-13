@@ -3,34 +3,61 @@ import { AnalysisChartControls, AnalysisSummaryTable, type AnalysisView } from "
 import { formatChartDay } from "../presentation/chart-date";
 import {useMemo,useState} from 'react';
 import {Area,CartesianGrid,ComposedChart,Line,ReferenceLine,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
-import {drawdownHistory,maximumDrawdown,DRAWDOWN_PERIODS,type DrawdownPeriod} from '../domain/drawdown';
+import {drawdownHistory,wealthDrawdownHistory,maximumDrawdown,maximumSeriesDrawdown,DRAWDOWN_PERIODS,type DrawdownPeriod} from '../domain/drawdown';
+import type {AssetDrawdownSeries} from '../domain/asset-drawdown';
 import type {TwrObservation} from '../domain/time-weighted-return';
 import type {Sp500Benchmark} from '@/modules/quotes/application/sp500-benchmark';
 import {PORTFOLIO_BENCHMARK_LABEL} from '../domain/return-comparison';
 import {useReportingCurrency} from './reporting-currency-context';
 import {useTouchTooltip} from './use-touch-tooltip';
-export function DrawdownChart({observations,benchmark,asOf}:{observations:TwrObservation[];benchmark:Sp500Benchmark;asOf:string}){
+const baseSeries=[{id:'portfolio',name:'Portfolio',color:'#12b5a5'},{id:'benchmark',name:PORTFOLIO_BENCHMARK_LABEL,color:'#a1a1aa'}];
+export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observations:TwrObservation[];benchmark:Sp500Benchmark;asOf:string;assets?:AssetDrawdownSeries[]}){
  const currency=useReportingCurrency(),touch=useTouchTooltip();
  const [period,setPeriod]=useState<DrawdownPeriod>('All');
  const [view,setView]=useState<AnalysisView>('Chart');
- const summaries=useMemo(()=>DRAWDOWN_PERIODS.map(option=>maximumDrawdown(drawdownHistory(observations,benchmark.points,asOf,option))),[observations,benchmark.points,asOf]);
- const points=useMemo(()=>drawdownHistory(observations,benchmark.points,asOf,period),[observations,benchmark.points,asOf,period]);
+ const [visible,setVisible]=useState(()=>new Set(['portfolio','benchmark']));
+ const entries=[...baseSeries,...assets.map(({id,name,color})=>({id,name,color}))];
+ const active=entries.filter(entry=>visible.has(entry.id));
+ const points=useMemo(()=>{
+  if(view!=='Chart')return [];
+  const rows=new Map<string,Record<string,number|null>>();
+  if(visible.has('portfolio')||visible.has('benchmark'))for(const point of drawdownHistory(observations,benchmark.points,asOf,period))rows.set(point.day,{portfolio:point.portfolio,benchmark:point.benchmark});
+  for(const asset of assets){
+   if(!visible.has(asset.id))continue;
+   for(const point of wealthDrawdownHistory(asset.levels,asOf,period)){
+    const row=rows.get(point.day)??{};row[asset.id]=point.drawdown;rows.set(point.day,row);
+   }
+  }
+  const ids=['portfolio','benchmark',...assets.map(asset=>asset.id)].filter(id=>visible.has(id));
+  return [...rows].sort(([a],[b])=>a.localeCompare(b)).map(([day,row])=>({day,...Object.fromEntries(ids.map(id=>[id,row[id]??null]))}));
+ },[observations,benchmark.points,asOf,period,assets,visible,view]);
+ const summaries=useMemo(()=>{
+  if(view!=='Table')return [];
+  const base=DRAWDOWN_PERIODS.map(option=>maximumDrawdown(drawdownHistory(observations,benchmark.points,asOf,option)));
+  return [
+   {id:'portfolio',label:'Portfolio',color:baseSeries[0].color,values:base.map(row=>row.portfolio)},
+   {id:'benchmark',label:PORTFOLIO_BENCHMARK_LABEL,color:baseSeries[1].color,values:base.map(row=>row.benchmark)},
+   ...assets.map(asset=>({id:asset.id,label:asset.name,color:asset.color,values:DRAWDOWN_PERIODS.map(option=>maximumSeriesDrawdown(wealthDrawdownHistory(asset.levels,asOf,option).map(point=>point.drawdown)))})),
+  ];
+ },[observations,benchmark.points,asOf,assets,view]);
+ const available=new Set(active.filter(entry=>points.some(point=>typeof point[entry.id as keyof typeof point]==='number')).map(entry=>entry.id));
+ const hasData=available.size>0;
+ const toggle=(id:string)=>setVisible(previous=>{const next=new Set(previous);if(next.has(id))next.delete(id);else next.add(id);return next;});
  return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label="Drawdown">
-  <AnalysisChartControls title="Drawdown" help="Shows how far your portfolio has fallen from its previous high." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Drawdown period"/>
+  <AnalysisChartControls title="Drawdown" help="Compares falls from previous highs using TWR in your reporting currency. Click a legend item to show or hide its line. Each period resets the peak at its starting point." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Drawdown period"/>
   <p className="mt-2 text-xs text-muted-foreground">TWR · {currency}</p>
   {view==='Chart'?<>
-  <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#12b5a5]"/>Portfolio</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#a1a1aa]"/>{PORTFOLIO_BENCHMARK_LABEL}</span></div>
-  <div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{points.length?<ResponsiveContainer width="100%" height="100%"><ComposedChart data={points} margin={{left:0,right:4,top:10,bottom:0}}>
-   <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/><ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1.5}/>
-   <XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={value=>new Intl.DateTimeFormat('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(value))}/>
-   <YAxis domain={['auto',0]} tickCount={8} width={48} tick={{fontSize:10}} tickFormatter={value=>`${value}%`}/>
-   <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="rounded-xl border border-border bg-popover p-3 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p>{payload.map(item=><p key={String(item.dataKey)} style={{color:item.color}}>{item.name}: {typeof item.value==='number'?`${item.value.toFixed(2)}%`:'—'}</p>)}</div>}/>
-   <Area dataKey="portfolio" name="Portfolio" type="linear" stroke="#12b5a5" fill="#12b5a5" fillOpacity={0.12} strokeWidth={2} isAnimationActive={false} connectNulls={false}/>
-   <Line dataKey="benchmark" name={PORTFOLIO_BENCHMARK_LABEL} type="linear" stroke="#a1a1aa" strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls={false}/>
-  </ComposedChart></ResponsiveContainer>:<p className="text-sm text-muted-foreground">Insufficient history for this period.</p>}</div>
-  </>:<AnalysisSummaryTable caption={`Maximum drawdown in ${currency} for each complete chart period. A dash means insufficient history.`} rows={[
-   {label:'Portfolio · Maximum Drawdown',values:summaries.map(row=>row.portfolio)},
-   {label:`${PORTFOLIO_BENCHMARK_LABEL} · Maximum Drawdown`,values:summaries.map(row=>row.benchmark)},
-  ]}/>}
+   <div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{hasData?<ResponsiveContainer width="100%" height="100%"><ComposedChart data={points} margin={{left:0,right:4,top:10,bottom:0}}>
+    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/><ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1.5}/>
+    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={value=>new Intl.DateTimeFormat('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(value))}/>
+    <YAxis domain={['auto',0]} tickCount={8} width={48} tick={{fontSize:10}} tickFormatter={value=>`${value}%`}/>
+    <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="max-w-[min(320px,80vw)] rounded-xl border border-border bg-popover p-3 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p>{payload.map(item=><p key={String(item.dataKey)} style={{color:item.color}}>{item.name}: {typeof item.value==='number'?`${item.value.toFixed(2)}%`:'—'}</p>)}</div>}/>
+    {active.map(entry=>entry.id==='portfolio'?<Area key={entry.id} dataKey={entry.id} name={entry.name} type="linear" stroke={entry.color} fill={entry.color} fillOpacity={0.12} strokeWidth={2} isAnimationActive={false} connectNulls={false}/>:<Line key={entry.id} dataKey={entry.id} name={entry.name} type="linear" stroke={entry.color} strokeWidth={entry.id==='benchmark'?1.5:2} dot={false} isAnimationActive={false} connectNulls={false}/>)}
+   </ComposedChart></ResponsiveContainer>:<div role="status" className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">{active.length?'Not enough data for this period.':'Choose an item in the legend to show its drawdown.'}</div>}</div>
+   {hasData&&active.some(entry=>!available.has(entry.id))?<p role="status" className="mt-2 text-center text-xs text-muted-foreground">Some selected series have no data for this period.</p>:null}
+   <div role="group" aria-label="Drawdown series" className="mt-3 grid max-h-36 grid-cols-2 gap-x-3 gap-y-0.5 overflow-y-auto overscroll-contain border-t border-border/50 pt-3 sm:grid-cols-3 lg:grid-cols-4">
+    {entries.map(entry=><button type="button" key={entry.id} aria-pressed={visible.has(entry.id)} title={`${entry.name}${visible.has(entry.id)&&!available.has(entry.id)?' · Not enough data for this period.':''}`} onClick={()=>toggle(entry.id)} className={`flex min-h-9 min-w-0 items-center gap-2 rounded px-1 text-left text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary ${visible.has(entry.id)?'text-foreground':'text-muted-foreground'}`}><span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border" style={{borderColor:entry.color,backgroundColor:visible.has(entry.id)?entry.color:'transparent'}}/><span className="truncate">{entry.name}</span></button>)}
+   </div>
+  </>:<AnalysisSummaryTable caption={`Maximum drawdown in ${currency} for each full chart period. Includes Portfolio, S&P 500 and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
  </section>;
 }

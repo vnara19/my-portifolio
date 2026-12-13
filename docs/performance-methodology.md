@@ -199,3 +199,24 @@ period/asset. Volatility computes only its active Chart or Table view.
 Parity controls compare lightweight and full statistics across every period,
 missing months and currency-converted fixtures. No financial formulas or FX
 conventions change as part of this performance cleanup.
+
+## Individual holdings in Drawdown — 13 December 2026
+
+The optional asset lines use the same dated reporting-currency TWR histories as
+Risk vs. Return, not balance changes or native prices compared against a foreign-
+currency benchmark. The server normalizes linked TWR into wealth with an initial
+level of 1, including a virtual pre-funding baseline when applicable. Portfolio
+and assets share the same peak/reset logic for YTD, 1Y, 3Y, 5Y, 10Y and All.
+Full selected-period history remains required; All uses each series' available
+inception. Missing historical prices/FX propagate as unavailable, and future
+observations are excluded. Table maximum drawdown is the most negative point of
+the corresponding complete chart curve, not its final value.
+
+Only Portfolio/S&P 500 are initially plotted; legend toggles do not affect the
+table, which includes all currently held assets in every period. Asset colors
+come from the same Risk vs. Return metadata. Normalized wealth curves are reused
+from existing bulk Analysis data rather than issuing per-asset queries. Fourteen
+targeted tests cover dated USD/EUR/BRL conversion, funding-neutral peaks, sales,
+peak reset, deepest-vs-final losses, missing coverage, future-data exclusion,
+current-holding identities/colors and existing portfolio drawdown behavior.
+Visual review remains user-owned.

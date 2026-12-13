@@ -1438,3 +1438,27 @@ errors retain longer protective cooldowns; see quote-sync-job.md. Legacy stored
 retry dates are honored up to the new policy limit without any destructive data
 migration. Five-minute visible-page polling, execution locks, last-good values,
 auth scoping and historical-backfill separation remain in place.
+
+### Optional individual holdings in Drawdown — 13 December 2026
+
+Drawdown starts with only Portfolio and S&P 500 visible. Every legend button
+independently toggles its series, including those two defaults. Current holdings
+use exactly their Risk vs. Return IDs, names and colors; additions appear after
+refresh and fully sold holdings leave the legend/table. No bulk-selection or
+reset control is added. A compact responsive legend sits below the plot with
+bounded height, local vertical scrolling and full-name titles. Empty selections
+and unavailable selected series have explicit feedback.
+
+The Drawdown table always includes both defaults and all current holdings,
+independently of chart selection, across the existing six periods. Stable row
+IDs prevent duplicate-key errors for holdings with identical names; table color
+dots match the legend. Shared Quantitative/Volatility tables retain their scope.
+
+Asset TWR observations already loaded for Analysis are converted once into
+normalized wealth curves in the Settings reporting currency, with no new DB or
+provider calls per holding. Drawdown receives normalized wealth/date data, not
+raw per-asset NAV and funding records. Only selected chart series are evaluated;
+all-period maxima for every current asset are deferred until Table is opened.
+Portfolio/benchmark and assets share period boundaries, peak resets and missing-
+data rules through the same drawdown helper. Missing history produces gaps or
+unavailable results, never a zero-risk estimate. Volatility is unchanged.

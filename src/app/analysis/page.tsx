@@ -1,3 +1,4 @@
+import { assetDrawdowns } from "@/modules/portfolio/domain/asset-drawdown";
 import { assetRiskReturns } from "@/modules/portfolio/domain/asset-risk-return";
 import { getReportingCurrency } from "@/modules/portfolio/application/reporting-preference";
 import type { Metadata } from "next";
@@ -38,11 +39,13 @@ export default async function AnalysisPage({
   const observations = performance.filter(p=>p.day<=asOf);
 
   const labels=Object.fromEntries((ledger?.originals??[]).filter(t=>t.assetId).map(t=>[t.assetId!,overviewAssetLabel(t.assetName??"Asset",t.ticker??null)]));
-  const assetRisks=assetRiskReturns((overview?.holdingResults??[]).filter(asset=>!asset.sold).map(asset=>({id:asset.assetId,name:overview?.distribution.assets.find(row=>row.key===asset.assetId)?.label??labels[asset.assetId]??asset.name,observations:histories.assets[asset.assetId]??[]})),reportingBenchmark.points,asOf);
+  const heldHistories=(overview?.holdingResults??[]).filter(asset=>!asset.sold).map(asset=>({id:asset.assetId,name:overview?.distribution.assets.find(row=>row.key===asset.assetId)?.label??labels[asset.assetId]??asset.name,observations:histories.assets[asset.assetId]??[]}));
+  const assetRisks=assetRiskReturns(heldHistories,reportingBenchmark.points,asOf);
+  const drawdownAssets=assetDrawdowns(heldHistories,assetRisks,asOf);
 
   return (
     <AppShell active="analysis" months={months} selectedMonth={selected?.month ?? null} performance={selected?.month === months.at(-1)?.month ? performance : undefined}>
-      {overview ? <div className="relative mx-auto w-full max-w-[1472px] px-5 py-5 sm:px-7 sm:py-6 xl:px-12"><header className="border-b border-border/70 pb-4"><p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">Analysis</p><h1 className="mt-1 text-xl font-semibold tracking-[-0.04em] sm:text-2xl">Portfolio Analysis</h1></header><OverviewAnalytics assetRisks={assetRisks} overview={overview} observations={observations} usd={observations} benchmark={reportingBenchmark} rate={riskFreeRate} labels={labels} asOf={asOf}/></div> : <EmptyPortfolio /> }
+      {overview ? <div className="relative mx-auto w-full max-w-[1472px] px-5 py-5 sm:px-7 sm:py-6 xl:px-12"><header className="border-b border-border/70 pb-4"><p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">Analysis</p><h1 className="mt-1 text-xl font-semibold tracking-[-0.04em] sm:text-2xl">Portfolio Analysis</h1></header><OverviewAnalytics assetRisks={assetRisks} drawdownAssets={drawdownAssets} overview={overview} observations={observations} usd={observations} benchmark={reportingBenchmark} rate={riskFreeRate} labels={labels} asOf={asOf}/></div> : <EmptyPortfolio /> }
     </AppShell>
   );
 }
