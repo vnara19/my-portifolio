@@ -1,24 +1,23 @@
 "use client";
+import {VolatilityChart} from "./volatility-chart";
+import type {AssetDrawdownSeries} from "../domain/asset-drawdown";
 import type {AssetRiskSummary} from '../domain/asset-risk-return';
 import {useMemo,useState} from 'react';
-import {CartesianGrid,Line,LineChart,ResponsiveContainer,Scatter,ScatterChart,Tooltip,XAxis,YAxis} from 'recharts';
+import {CartesianGrid,ResponsiveContainer,Scatter,ScatterChart,Tooltip,XAxis,YAxis} from 'recharts';
 import type {MonthlyProfitability} from '../domain/overview-analytics';
 import type {TwrObservation} from '../domain/time-weighted-return';
 import type {Sp500Benchmark} from '@/modules/quotes/application/sp500-benchmark';
 import {riskReturnStatistics,QUANTITATIVE_PERIODS,type QuantitativePeriod} from '../domain/quantitative-metrics';
-import {pairedDailyReturns,dailyRollingVolatility,dailyVolatilityForPeriod} from '../domain/volatility';
 import {PORTFOLIO_BENCHMARK_LABEL} from '../domain/return-comparison';
-import {formatChartDay} from '../presentation/chart-date';
 import {useReportingCurrency} from './reporting-currency-context';
 import {useTouchTooltip} from './use-touch-tooltip';
-import {AnalysisChartControls,AnalysisSummaryTable,type AnalysisView} from './analysis-chart-controls';
+import {AnalysisChartControls} from './analysis-chart-controls';
 const panel='premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7';
 const pct=(value:number|null)=>value===null?'—':`${value.toFixed(2)}%`;
 const colors=['#12b5a5','#a1a1aa'];
-export function RiskReturnVolatility({rows,observations,benchmark,asOf,assets=[]}:{assets?:AssetRiskSummary[];rows:MonthlyProfitability[];observations:TwrObservation[];benchmark:Sp500Benchmark;asOf:string}){
- const currency=useReportingCurrency(),touch=useTouchTooltip(),riskTouch=useTouchTooltip();
- const [volatilityPeriod,setVolatilityPeriod]=useState<QuantitativePeriod>('All');
- const [period,setPeriod]=useState<QuantitativePeriod>('All'),[view,setView]=useState<AnalysisView>('Chart');
+export function RiskReturnVolatility({rows,observations,benchmark,asOf,assets=[],dailyAssets=[]}:{dailyAssets?:AssetDrawdownSeries[];assets?:AssetRiskSummary[];rows:MonthlyProfitability[];observations:TwrObservation[];benchmark:Sp500Benchmark;asOf:string}){
+ const currency=useReportingCurrency(),riskTouch=useTouchTooltip();
+ const [period,setPeriod]=useState<QuantitativePeriod>('All');
  const [selectedId,setSelectedId]=useState<string|null>(null);
  const metrics=useMemo(()=>riskReturnStatistics(rows,period),[rows,period]);
  const points=['portfolio','benchmark'].map((series,i)=>{const key=series as 'portfolio'|'benchmark';return {id:key,name:i===0?'Portfolio':PORTFOLIO_BENCHMARK_LABEL,...metrics[key],color:colors[i]};});
@@ -27,9 +26,6 @@ export function RiskReturnVolatility({rows,observations,benchmark,asOf,assets=[]
  const entries=[...points,...assetSummaries.map(asset=>({...asset,...asset.periods[index]}))];
  const plotted=entries.filter((point):point is typeof point & {risk:number;growth:number}=>point.risk!==null&&point.growth!==null);
  const selectedPoint=entries.find(point=>point.id===selectedId);
- const daily=useMemo(()=>pairedDailyReturns(observations,benchmark.points,asOf),[observations,benchmark.points,asOf]);
- const history=useMemo(()=>view==='Chart'?dailyRollingVolatility(daily,asOf,volatilityPeriod):[],[daily,asOf,volatilityPeriod,view]);
- const comparisons=useMemo(()=>view==='Table'?QUANTITATIVE_PERIODS.map(option=>dailyVolatilityForPeriod(daily,asOf,option)):[],[daily,asOf,view]);
  return <>
  <section className={panel} aria-label="Risk vs. Return">
   <AnalysisChartControls title="Risk vs. Return" help="Compares return and risk for your portfolio, the S&P 500 and current holdings in your reporting currency. Uses completed monthly returns; All uses each investment’s available history." period={period} onPeriodChange={setPeriod} periodLabel="Risk and return period"/>
@@ -39,14 +35,6 @@ export function RiskReturnVolatility({rows,observations,benchmark,asOf,assets=[]
   {selectedPoint?<div role="status" className="mt-3 text-center text-xs leading-5"><p style={{color:selectedPoint.color}}>{selectedPoint.name}</p>{selectedPoint.risk===null||selectedPoint.growth===null?<p className="text-muted-foreground">Not enough data for this period.</p>:<p className="text-muted-foreground">Annualized Return: {pct(selectedPoint.growth)} · Annualized Risk: {pct(selectedPoint.risk)}</p>}</div>:null}
 
  </section>
- <section className={panel} aria-label="Volatility">
-  <AnalysisChartControls title="Volatility" help="Shows how much investment returns swing up and down." view={view} onViewChange={setView} period={volatilityPeriod} onPeriodChange={setVolatilityPeriod} periodLabel="Volatility period"/>
-  <p className="mt-2 text-xs text-muted-foreground">TWR · {currency}</p>
-  {view==='Chart'?<><div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{history.length?<ResponsiveContainer width="100%" height="100%"><LineChart data={history} margin={{left:0,right:8,top:10,bottom:0}}><CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/><XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={day=>new Intl.DateTimeFormat('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(day))}/><YAxis domain={[0,'auto']} tickCount={10} interval={0} minTickGap={20} width={48} tick={{fontSize:10}} tickFormatter={value=>`${value}%`}/><Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="rounded-xl border border-border bg-popover p-3 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p>{payload.map(item=><p key={String(item.dataKey)} style={{color:item.color}}>{item.name}: {pct(typeof item.value==='number'?item.value:null)}</p>)}</div>}/><Line dataKey="portfolio" name="Portfolio" stroke={colors[0]} dot={false} strokeWidth={2} isAnimationActive={false} connectNulls={false}/><Line dataKey="benchmark" name={PORTFOLIO_BENCHMARK_LABEL} stroke={colors[1]} dot={false} strokeWidth={1.5} isAnimationActive={false} connectNulls={false}/></LineChart></ResponsiveContainer>:<p className="text-sm text-muted-foreground">Insufficient history for this period.</p>}</div><div className="mt-3 flex justify-center gap-4 text-xs text-muted-foreground">{['Portfolio',PORTFOLIO_BENCHMARK_LABEL].map((name,i)=><span key={name} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{backgroundColor:colors[i]}}/>{name}</span>)}</div></>:<AnalysisSummaryTable caption={`Annualized daily volatility in ${currency} for each full calendar period. A dash means insufficient history.`} rows={[
-   {label:'Portfolio',values:comparisons.map(row=>row.portfolio)},
-   {label:PORTFOLIO_BENCHMARK_LABEL,values:comparisons.map(row=>row.benchmark)},
-  ]}/>}
-
- </section>
+ <VolatilityChart observations={observations} benchmark={benchmark} asOf={asOf} assets={dailyAssets}/>
  </>;
 }

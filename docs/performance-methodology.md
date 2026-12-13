@@ -229,3 +229,24 @@ the chart and table, with missing history remaining unavailable. Individual asse
 its inspection. Portfolio/S&P 500 details are transient mouse/keyboard previews
 or separately toggled via the touch information buttons. Line visibility and
 baseline detail previews are independent. No performance or FX formulas change.
+
+## Individual holdings in Volatility — 13 December 2026
+
+Individual asset lines reuse normalized wealth in the current Settings reporting
+currency. Daily returns are sampled on the same actual S&P 500 sessions as the
+portfolio: weekend moves accumulate into the next common session. Drawdown's
+virtual pre-funding point is excluded so the first actual observation matches
+the established portfolio volatility boundary. The line uses sample standard
+deviation of 21 session returns times sqrt(252); the table uses the same sample
+formula across all returns in each full selected period. Short 1Y/3Y/5Y/10Y
+histories remain unavailable, never substituted with All. Missing prices/FX and
+invalid returns invalidate dependent windows; future data is excluded.
+
+Volatility and Drawdown now share the legend/inspection interaction component.
+Volatility's footer distinguishes the final rolling point from the full-period
+value, so the latter agrees with its table rather than being presented as the
+same measurement. All holdings and their shared Risk vs. Return colors appear
+in Table regardless of selected lines. Twenty targeted tests cover unchanged
+portfolio drawdown/volatility behavior, independent USD/EUR/BRL controls, funding,
+initial fees, normalized wealth reuse, missing coverage and period boundaries.
+Mouse/touch and visual verification remain user-owned.

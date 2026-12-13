@@ -31,13 +31,18 @@ export function rollingVolatility(rows:MonthlyProfitability[],asOf:string){
 
 import {timeWeightedReturns,type TwrObservation} from './time-weighted-return';
 import type {BenchmarkPoint} from '@/modules/quotes/application/sp500-benchmark';
-import {analysisPeriodStart,type DrawdownPeriod} from './drawdown';
+import {analysisPeriodStart,type WealthPoint,type DrawdownPeriod} from './drawdown';
 export type DailyReturnPair={day:string;from:string;portfolio:number|null;benchmark:number|null};
 /** Sample both series on actual benchmark sessions. Weekend portfolio gains are retained in the next session. */
 export function pairedDailyReturns(observations:TwrObservation[],benchmark:BenchmarkPoint[],asOf:string):DailyReturnPair[]{
- const levels=timeWeightedReturns(observations.filter(p=>p.day<=asOf));
- const byDay=new Map(levels.map(p=>[p.day,p.percent===null?null:1+p.percent/100]));
- const market=[...benchmark].filter(p=>p.day<=asOf&&p.day>=levels[0]?.day).sort((a,b)=>a.day.localeCompare(b.day));
+ const levels=timeWeightedReturns(observations.filter(p=>p.day<=asOf)).map(point=>({day:point.day,value:point.percent===null?null:1+point.percent/100}));
+ return pairedWealthReturns(levels,benchmark,asOf);
+}
+/** Already-normalized reporting-currency wealth, using exactly the portfolio session convention. */
+export function pairedWealthReturns(levels:WealthPoint[],benchmark:BenchmarkPoint[],asOf:string):DailyReturnPair[]{
+ const history=levels.filter(point=>point.day<=asOf);
+ const byDay=new Map(history.map(point=>[point.day,point.value]));
+ const market=[...benchmark].filter(p=>p.day<=asOf&&p.day>=history[0]?.day).sort((a,b)=>a.day.localeCompare(b.day));
  return market.slice(1).map((current,i)=>{
   const previous=market[i],p=byDay.get(current.day),before=byDay.get(previous.day);
   const valid=Date.parse(current.day)-Date.parse(previous.day)<=7*86400000;

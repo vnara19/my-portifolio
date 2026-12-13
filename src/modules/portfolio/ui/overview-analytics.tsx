@@ -73,7 +73,7 @@ export function OverviewAnalytics({overview,observations,usd,benchmark,rate,labe
   <ReturnComparisonTables observations={observations} benchmark={benchmark} rows={rows} asOf={asOf}/>
   <QuantitativeMetricsTable observations={observations} benchmark={benchmark} rows={rows} rate={rate}/>
   <DrawdownChart assets={drawdownAssets} observations={observations} benchmark={benchmark} asOf={asOf}/>
-  <RiskReturnVolatility assets={assetRisks} rows={rows} observations={observations} benchmark={benchmark} asOf={asOf}/>
+  <RiskReturnVolatility dailyAssets={drawdownAssets} assets={assetRisks} rows={rows} observations={observations} benchmark={benchmark} asOf={asOf}/>
  </>;
 }
 

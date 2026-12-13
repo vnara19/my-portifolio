@@ -1475,3 +1475,24 @@ queries and pointer type prevent emulated touch hover from sticking. Individual
 asset clicks retain the enable-and-inspect behavior; disabling an asset clears
 its inspection. No financial calculations change. Real-device touch verification
 remains user-owned.
+
+### Individual holdings in Volatility — 13 December 2026
+
+Volatility now shares AnalysisSeriesLegend and its selection hook with Drawdown.
+Both begin with Portfolio/S&P 500 visible; the expanded wrapping legend, hollow/
+filled dots, asset line toggles, transient mouse/keyboard baseline previews and
+separate touch information buttons behave identically. Table views always include
+all current holdings with stable row IDs and Risk vs. Return colors, independently
+of line visibility. Each graph retains its own selections. No bulk/reset controls
+are added. Volatility selection details show end-of-period rolling volatility and
+full-period volatility; missing values remain unavailable.
+
+The existing normalized reporting-currency wealth curves supply per-asset daily
+session returns without more database/provider calls or duplicate history payloads.
+A first-actual-observation date distinguishes Drawdown's virtual funded baseline
+from Volatility's established session-sampling boundary. The shared paired-wealth
+helper preserves weekend accumulation, benchmark-session alignment and missing-
+price/FX handling. Volatility remains 21-session sample standard deviation,
+annualized at 252 sessions; table values use all sessions of each full period.
+Only selected graph series are calculated; all holdings are evaluated for Table
+when opened. Drawdown's financial calculations and Risk vs. Return stay unchanged.
