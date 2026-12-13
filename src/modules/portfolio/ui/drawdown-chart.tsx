@@ -16,6 +16,7 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
  const [period,setPeriod]=useState<DrawdownPeriod>('All');
  const [view,setView]=useState<AnalysisView>('Chart');
  const [visible,setVisible]=useState(()=>new Set(['portfolio','benchmark']));
+ const [inspectedId,setInspectedId]=useState<string|null>(null);
  const entries=[...baseSeries,...assets.map(({id,name,color})=>({id,name,color}))];
  const active=entries.filter(entry=>visible.has(entry.id));
  const points=useMemo(()=>{
@@ -42,7 +43,20 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
  },[observations,benchmark.points,asOf,assets,view]);
  const available=new Set(active.filter(entry=>points.some(point=>typeof point[entry.id as keyof typeof point]==='number')).map(entry=>entry.id));
  const hasData=available.size>0;
- const toggle=(id:string)=>setVisible(previous=>{const next=new Set(previous);if(next.has(id))next.delete(id);else next.add(id);return next;});
+ const inspected=useMemo(()=>{
+  if(view!=='Chart'||!inspectedId||!visible.has(inspectedId))return null;
+  const asset=assets.find(asset=>asset.id===inspectedId);
+  const entry=asset??baseSeries.find(entry=>entry.id===inspectedId);
+  if(!entry)return null;
+  const values=asset?wealthDrawdownHistory(asset.levels,asOf,period).map(point=>point.drawdown)
+   :drawdownHistory(observations,benchmark.points,asOf,period).map(point=>point[inspectedId as 'portfolio'|'benchmark']);
+  return {...entry,current:values.at(-1)??null,maximum:maximumSeriesDrawdown(values)};
+ },[view,inspectedId,visible,assets,asOf,period,observations,benchmark.points]);
+ const percentage=(value:number|null)=>value===null?'—':`${(Math.abs(value)<1e-8?0:value).toFixed(2)}%`;
+ const toggle=(id:string)=>{
+  setInspectedId(visible.has(id)?null:id);
+  setVisible(previous=>{const next=new Set(previous);if(next.has(id))next.delete(id);else next.add(id);return next;});
+ };
  return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label="Drawdown">
   <AnalysisChartControls title="Drawdown" help="Compares falls from previous highs using TWR in your reporting currency. Click a legend item to show or hide its line. Each period resets the peak at its starting point." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Drawdown period"/>
   <p className="mt-2 text-xs text-muted-foreground">TWR · {currency}</p>
@@ -55,9 +69,13 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
     {active.map(entry=>entry.id==='portfolio'?<Area key={entry.id} dataKey={entry.id} name={entry.name} type="linear" stroke={entry.color} fill={entry.color} fillOpacity={0.12} strokeWidth={2} isAnimationActive={false} connectNulls={false}/>:<Line key={entry.id} dataKey={entry.id} name={entry.name} type="linear" stroke={entry.color} strokeWidth={entry.id==='benchmark'?1.5:2} dot={false} isAnimationActive={false} connectNulls={false}/>)}
    </ComposedChart></ResponsiveContainer>:<div role="status" className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">{active.length?'Not enough data for this period.':'Choose an item in the legend to show its drawdown.'}</div>}</div>
    {hasData&&active.some(entry=>!available.has(entry.id))?<p role="status" className="mt-2 text-center text-xs text-muted-foreground">Some selected series have no data for this period.</p>:null}
-   <div role="group" aria-label="Drawdown series" className="mt-3 grid max-h-36 grid-cols-2 gap-x-3 gap-y-0.5 overflow-y-auto overscroll-contain border-t border-border/50 pt-3 sm:grid-cols-3 lg:grid-cols-4">
-    {entries.map(entry=><button type="button" key={entry.id} aria-pressed={visible.has(entry.id)} title={`${entry.name}${visible.has(entry.id)&&!available.has(entry.id)?' · Not enough data for this period.':''}`} onClick={()=>toggle(entry.id)} className={`flex min-h-9 min-w-0 items-center gap-2 rounded px-1 text-left text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary ${visible.has(entry.id)?'text-foreground':'text-muted-foreground'}`}><span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border" style={{borderColor:entry.color,backgroundColor:visible.has(entry.id)?entry.color:'transparent'}}/><span className="truncate">{entry.name}</span></button>)}
+   <div role="group" aria-label="Drawdown series" className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 border-t border-border/50 pt-3">
+    {entries.map(entry=><button type="button" key={entry.id} aria-pressed={visible.has(entry.id)} title={`${entry.name}${visible.has(entry.id)&&!available.has(entry.id)?' · Not enough data for this period.':''}`} onClick={()=>toggle(entry.id)} className={`flex min-h-8 min-w-0 max-w-full items-center gap-1.5 rounded px-1 text-left text-xs leading-5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary ${visible.has(entry.id)?'text-foreground':'text-muted-foreground'}`}><span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border" style={{borderColor:entry.color,backgroundColor:visible.has(entry.id)?entry.color:'transparent'}}/><span className="min-w-0 break-words">{entry.name}</span></button>)}
    </div>
+   {inspected?<div role="status" className="mt-3 text-center text-xs leading-5">
+    <p className="font-medium" style={{color:inspected.color}}>{inspected.name}</p>
+    {inspected.maximum===null?<p className="text-muted-foreground">Not enough data for this period.</p>:<div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-muted-foreground"><p>Drawdown at Period End: <span className="font-mono">{percentage(inspected.current)}</span></p><p>Maximum Drawdown: <span className="font-mono">{percentage(inspected.maximum)}</span></p></div>}
+   </div>:null}
   </>:<AnalysisSummaryTable caption={`Maximum drawdown in ${currency} for each full chart period. Includes Portfolio, S&P 500 and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
  </section>;
 }

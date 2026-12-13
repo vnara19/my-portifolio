@@ -220,3 +220,10 @@ targeted tests cover dated USD/EUR/BRL conversion, funding-neutral peaks, sales,
 peak reset, deepest-vs-final losses, missing coverage, future-data exclusion,
 current-holding identities/colors and existing portfolio drawdown behavior.
 Visual review remains user-owned.
+
+The Drawdown legend is fully expanded and wraps compactly without internal
+scrolling or truncated labels. Enabling a legend item shows its name and two
+separate values below: drawdown at the selected period's end and the maximum
+(deepest) drawdown inside that period. These reuse the same curve/max helpers as
+the chart and table, with missing history remaining unavailable. Disabling an
+item clears the inspection footer. No performance or FX formulas change.

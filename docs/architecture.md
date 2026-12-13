@@ -1445,8 +1445,9 @@ Drawdown starts with only Portfolio and S&P 500 visible. Every legend button
 independently toggles its series, including those two defaults. Current holdings
 use exactly their Risk vs. Return IDs, names and colors; additions appear after
 refresh and fully sold holdings leave the legend/table. No bulk-selection or
-reset control is added. A compact responsive legend sits below the plot with
-bounded height, local vertical scrolling and full-name titles. Empty selections
+reset control is added. A compact wrapping legend sits below the plot, with all labels fully visible
+and no height limit, truncation or internal scrolling. The last enabled legend
+item also shows its name, end-of-period drawdown and maximum drawdown below. Empty selections
 and unavailable selected series have explicit feedback.
 
 The Drawdown table always includes both defaults and all current holdings,
