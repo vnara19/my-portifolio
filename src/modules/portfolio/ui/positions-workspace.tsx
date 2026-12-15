@@ -1,4 +1,6 @@
 "use client";
+import { KpiCard } from "@/components/product/kpi-card";
+import type { ReportingCurrency } from "../domain/reporting-preference";
 import { useReportingCurrency } from "./reporting-currency-context";
 import {savePositionColumnsAction} from "@/app/actions/position-columns";
 import { VIEW_COLUMNS, POSITION_COLUMNS, DEFAULT_POSITION_COLUMNS, positionColumns, positionCellText, holdingCellText, holdingDisplayValue, holdingMetricDescription, type HoldingColumn, type HoldingView } from "./holding-table-columns";
@@ -86,7 +88,9 @@ export function PositionsWorkspace({
   ledger,
   analytics = {},
   initialColumns = DEFAULT_POSITION_COLUMNS,
+  summary,
 }: {
+  summary?: {currency: ReportingCurrency; value:number|null; daily:number|null; dailyPercent:number|null; totalGain:number|null}|null;
   initialColumns?: string[];
   month: MonthPositions | null;
   catalog: EditingCatalog;
@@ -296,9 +300,6 @@ export function PositionsWorkspace({
           </p>
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
-          <p className="font-mono text-xs text-muted-foreground">
-            {portfolioEquivalent(month.totalBrl, reportingCurrency, month.usdRate, month.eurRate ?? null)}
-          </p>
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
 
             <Link prefetch={false}
@@ -318,6 +319,15 @@ export function PositionsWorkspace({
           </div>
         </div>
       </header>
+      <section aria-label="Portfolio summary" className="my-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr]">
+        <KpiCard compact emphasis label="Portfolio Value" valueClassName="text-3xl" value={summary?.currency===reportingCurrency ? summary.value===null?"—":formatCurrency(summary.value,reportingCurrency) : portfolioEquivalent(month.totalBrl,reportingCurrency,month.usdRate,month.eurRate??null)} detail="" />
+        <KpiCard compact label="Daily Gain" tone={summary?.daily==null||summary.daily===0?"neutral":summary.daily>0?"up":"down"}
+          value={summary?.currency===reportingCurrency&&summary.daily!==null?formatCurrency(summary.daily,reportingCurrency,true):"—"}
+          detail={summary?.currency===reportingCurrency&&summary.dailyPercent!==null?`${summary.dailyPercent>0?"+":""}${summary.dailyPercent.toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2})}%`:"Daily valuation unavailable"} />
+        <KpiCard compact label="Total Gain" tone={summary?.totalGain==null||summary.totalGain===0?"neutral":summary.totalGain>0?"up":"down"}
+          value={summary?.currency===reportingCurrency&&summary.totalGain!==null?formatCurrency(summary.totalGain,reportingCurrency,true):"—"}
+          detail="Realized and unrealized gains, including fees" />
+      </section>
 
 
 

@@ -1,3 +1,6 @@
+import { getOverviewData } from "@/modules/portfolio/application/get-overview-data";
+import { getOverviewPerformance } from "@/modules/portfolio/application/get-overview-performance";
+import { overviewPerformanceMetrics } from "@/modules/portfolio/domain/overview-performance-metrics";
 import { getReportingCurrency } from "@/modules/portfolio/application/reporting-preference";
 import {getPositionColumns} from "@/modules/portfolio/application/get-position-columns";
 import { getHoldingsAnalytics } from "@/modules/portfolio/application/get-holdings-analytics";
@@ -33,11 +36,19 @@ export default async function PositionsPage({
 
   const ledger = month ? await getPortfolioLedger(months) : null;
 
-  const holdings = month ? await getHoldingsAnalytics(month,ledger,currency) : null;
+  const [holdings, overview] = await Promise.all([
+    month ? getHoldingsAnalytics(month, ledger, currency) : null,
+    month ? getOverviewData(month.referenceDate, currency) : null,
+  ]);
+  const performance = overview ? await getOverviewPerformance(overview, ledger, currency) : [];
+  const monthKey = month?.referenceDate.toISOString().slice(0, 7);
+  const asOf = overview?.history.find(point => point.month === monthKey)?.day ?? `${monthKey}-31`;
+  const metrics = overviewPerformanceMetrics(performance, asOf);
+  const summary = overview ? { currency, value: overview.reporting.total[currency], daily: metrics.dailyUsd, dailyPercent: metrics.dailyPercent, totalGain: overview.gains.totalUsd } : null;
 
   return (
     <AppShell active="positions" months={months} selectedMonth={selected?.month ?? null}>
-      <PositionsWorkspace initialColumns={savedColumns} month={month && holdings ? {...month,positions:holdings.positions} : month} catalog={catalog} ledger={ledger} analytics={holdings?.data} />
+      <PositionsWorkspace summary={summary} initialColumns={savedColumns} month={month && holdings ? {...month,positions:holdings.positions} : month} catalog={catalog} ledger={ledger} analytics={holdings?.data} />
     </AppShell>
   );
 }

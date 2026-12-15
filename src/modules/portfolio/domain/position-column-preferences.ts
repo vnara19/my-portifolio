@@ -1,4 +1,4 @@
-export const POSITION_COLUMN_IDS = ['assetClass','share','quantity','average','last','invested','totalBrl','unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','annualized','maturityDate'] as const;
+export const POSITION_COLUMN_IDS = ['assetClass','share','quantity','average','last','invested','totalBrl','unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','annualized','maturityDate','firstPurchaseDate'] as const;
 export const DEFAULT_POSITION_COLUMNS = ['share','quantity','totalBrl','unrealized','unrealizedPercent','daily','dailyPercent'];
 /** Empty selection is valid. Null means no saved customization or invalid input. */
 export function parsePositionColumns(input:unknown):string[]|null {

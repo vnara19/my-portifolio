@@ -1496,3 +1496,15 @@ price/FX handling. Volatility remains 21-session sample standard deviation,
 annualized at 252 sessions; table values use all sessions of each full period.
 Only selected graph series are calculated; all holdings are evaluated for Table
 when opened. Drawdown's financial calculations and Risk vs. Return stay unchanged.
+
+### Positions summary and purchase date
+
+Positions reuses Overview valuation, portfolio gain and daily performance engines
+for its Portfolio Value, Daily Gain (amount and percentage), and Total Gain summary.
+These amounts follow the selected reporting currency and dated FX conventions;
+table filters and native-currency column mode do not change the portfolio summary.
+Total Gain includes realized and unrealized gains and recorded fees.
+First Purchase Date is an optional Positions column; default columns are unchanged.
+It shows the earliest recorded purchase or opening balance for the account/asset
+through the selected date, excluding custody transfers and automatic accruals.
+Dates use day/month/year; missing purchase history remains unavailable.
