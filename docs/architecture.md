@@ -1497,14 +1497,20 @@ annualized at 252 sessions; table values use all sessions of each full period.
 Only selected graph series are calculated; all holdings are evaluated for Table
 when opened. Drawdown's financial calculations and Risk vs. Return stay unchanged.
 
-### Positions summary and purchase date
+### Positions header and gain attribution
 
-Positions reuses Overview valuation, portfolio gain and daily performance engines
-for its Portfolio Value, Daily Gain (amount and percentage), and Total Gain summary.
-These amounts follow the selected reporting currency and dated FX conventions;
-table filters and native-currency column mode do not change the portfolio summary.
+Positions uses a compact header summary beside Holdings, rather than Overview
+metric cards. Portfolio Value, Daily Gain (amount and percentage), and Total Gain
+reuse the Overview valuation and performance engines in the reporting currency.
+Table filters and native column mode do not change this portfolio-wide summary.
 Total Gain includes realized and unrealized gains and recorded fees.
-First Purchase Date is an optional Positions column; default columns are unchanged.
-It shows the earliest recorded purchase or opening balance for the account/asset
-through the selected date, excluding custody transfers and automatic accruals.
-Dates use day/month/year; missing purchase history remains unavailable.
+
+Price Gain and FX Gain are optional Position columns; default columns are unchanged.
+They reuse the existing unrealized gain composition on remaining units, including
+average-cost lot reductions and preserved acquisition FX across custody transfers.
+Price Gain uses purchase FX; FX Gain measures currency movement on current native
+value. Purchase-cost adjustments remain separate, so these two columns alone do
+not reconcile to Total Gain. Native column mode uses native attribution (zero FX
+for a fully covered matching currency). Missing composition is unavailable, not zero.
+No extra database reads are needed for the per-holding composition callbacks.
+First Purchase Date was removed; saved selections drop that retired identifier.

@@ -1,5 +1,4 @@
 "use client";
-import { KpiCard } from "@/components/product/kpi-card";
 import type { ReportingCurrency } from "../domain/reporting-preference";
 import { useReportingCurrency } from "./reporting-currency-context";
 import {savePositionColumnsAction} from "@/app/actions/position-columns";
@@ -290,7 +289,7 @@ export function PositionsWorkspace({
     <div className="relative mx-auto w-full max-w-[1472px] px-5 py-8 pb-24 sm:px-7 sm:py-10 xl:px-12 xl:py-12">
       <div className="ambient-glow pointer-events-none absolute top-0 right-0 -z-10 h-[460px] w-[460px]" />
 
-      <header className="flex flex-col gap-6 border-b border-border/70 pb-8 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-6 border-b border-border/70 pb-5 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
         <div>
           <p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">Positions</p>
           <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] sm:text-[2.65rem]">Holdings</h1>
@@ -299,6 +298,19 @@ export function PositionsWorkspace({
             {liquidatedCount > 0 ? ` · ${liquidatedCount} ${liquidatedCount === 1 ? "liquidated" : "liquidated"}` : ""}
           </p>
         </div>
+          <dl aria-label="Portfolio summary" className="flex flex-wrap gap-x-6 gap-y-3 text-xs">
+            {([
+              ["Portfolio Value", summary?.value, null],
+              ["Daily Gain", summary?.daily, summary?.dailyPercent],
+              ["Total Gain", summary?.totalGain, null],
+            ] as const).map(([label, amount, percent])=><div key={label} title={label==="Total Gain"?"Realized and unrealized gains, including fees":undefined}>
+              <dt className="text-[11px] text-muted-foreground">{label}</dt>
+              <dd className={cn("mt-1 font-mono text-sm font-medium",label!=="Portfolio Value"&&amount!=null&&(amount<0?"text-destructive":amount>0?"text-primary":""))}>
+                {summary?.currency===reportingCurrency&&amount!=null?formatCurrency(amount,reportingCurrency,label!=="Portfolio Value"):"—"}
+                {percent!=null&&summary?.currency===reportingCurrency?<span className="ml-2 text-xs">({percent>0?"+":""}{percent.toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2})}%)</span>:null}
+              </dd>
+            </div>)}
+          </dl>
         <div className="flex flex-col items-start gap-3 sm:items-end">
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
 
@@ -319,15 +331,7 @@ export function PositionsWorkspace({
           </div>
         </div>
       </header>
-      <section aria-label="Portfolio summary" className="my-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr]">
-        <KpiCard compact emphasis label="Portfolio Value" valueClassName="text-3xl" value={summary?.currency===reportingCurrency ? summary.value===null?"—":formatCurrency(summary.value,reportingCurrency) : portfolioEquivalent(month.totalBrl,reportingCurrency,month.usdRate,month.eurRate??null)} detail="" />
-        <KpiCard compact label="Daily Gain" tone={summary?.daily==null||summary.daily===0?"neutral":summary.daily>0?"up":"down"}
-          value={summary?.currency===reportingCurrency&&summary.daily!==null?formatCurrency(summary.daily,reportingCurrency,true):"—"}
-          detail={summary?.currency===reportingCurrency&&summary.dailyPercent!==null?`${summary.dailyPercent>0?"+":""}${summary.dailyPercent.toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2})}%`:"Daily valuation unavailable"} />
-        <KpiCard compact label="Total Gain" tone={summary?.totalGain==null||summary.totalGain===0?"neutral":summary.totalGain>0?"up":"down"}
-          value={summary?.currency===reportingCurrency&&summary.totalGain!==null?formatCurrency(summary.totalGain,reportingCurrency,true):"—"}
-          detail="Realized and unrealized gains, including fees" />
-      </section>
+
 
 
 
@@ -559,7 +563,7 @@ function PositionRow({
           </p>
           {position.maturityDate ? <p className={cn("mt-1.5 font-mono text-[10px] text-muted-foreground", position.assetType !== "international-bond" && !["CDB", "LCI", "LCA"].includes(typeOf(position) ?? "") && "xl:hidden")}>{formatDay(parseDay(position.maturityDate))}</p> : null}
         </Cell>
-        {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={column.label} title={currency && ["daily","dailyPercent"].includes(column.id)?`Change in ${currency==="USD"?`${analytics?.positionMoney?.USD.currency??"USD"}, including FX`:"asset currency"} between the latest two available valuations. ${analytics?.positionMoney?.[currency].dailyDate??""}`:holdingMetricDescription(column,position,value,analytics)} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{currency?positionCellText(column,position,analytics,currency):holdingCellText(column,position,analytics)}</td>;})}
+        {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['priceGain','fxGain','unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={column.label} title={currency && ["daily","dailyPercent"].includes(column.id)?`Change in ${currency==="USD"?`${analytics?.positionMoney?.USD.currency??"USD"}, including FX`:"asset currency"} between the latest two available valuations. ${analytics?.positionMoney?.[currency].dailyDate??""}`:holdingMetricDescription(column,position,value,analytics)} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{currency?positionCellText(column,position,analytics,currency):holdingCellText(column,position,analytics)}</td>;})}
       </tr>
     </>
   );

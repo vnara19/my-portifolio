@@ -23,7 +23,7 @@ import { xirr } from '../domain/overview-performance-metrics';
 import { allTimePriceChange, holdingMarketMetrics, type HoldingMarketMetrics, type MarketPoint } from '../domain/holding-market-metrics';
 import { getMonthPositions, type MonthPositions } from './get-month-positions';
 import type { PortfolioLedger } from './get-portfolio-ledger';
-export type HoldingAnalytics=HoldingMarketMetrics&{invested:number|null;average:number|null;unrealized:number|null;unrealizedPercent:number|null;daily:number|null;dailyPercent:number|null;firstPurchaseDate?:string|null;dailyDate?:string;totalGain:number|null;totalPercent:number|null;annualized:number|null;positionMoney?:{USD:PositionMoneyMetrics;native:PositionMoneyMetrics}};
+export type HoldingAnalytics=HoldingMarketMetrics&{invested:number|null;average:number|null;unrealized:number|null;unrealizedPercent:number|null;daily:number|null;dailyPercent:number|null;dailyDate?:string;totalGain:number|null;totalPercent:number|null;annualized:number|null;positionMoney?:{USD:PositionMoneyMetrics;native:PositionMoneyMetrics}};
 const capCache=new Map<string,{until:number;value:Promise<number|null>}>();
 function cryptoCap(symbol:string,currency:"USD"|"EUR"|"BRL"){const key=`${symbol}:${currency}`,cached=capCache.get(key);if(cached&&cached.until>Date.now())return cached.value;const value=resolveCoinGeckoCoin(symbol).then(coin=>coin?fetchCoinGeckoMarketCap(coin.id,currency):null).catch(()=>null);if(capCache.size>100)capCache.delete(capCache.keys().next().value!);capCache.set(key,{until:Date.now()+300000,value});return value;}
 // Cache only public security origins, without portfolio identifiers or private balances.
@@ -124,7 +124,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
  const usdBrl = results.get("BRL=X");
  const treasuryBook = await treasuryOrigins;
  const rateAt=(rows:MarketPoint[],day:string)=>{let lo=0,hi=rows.length-1,index=-1;while(lo<=hi){const mid=(lo+hi)>>>1;if(rows[mid].day<=day){index=mid;lo=mid+1;}else hi=mid-1;}const p=rows[index];return p&&Date.parse(day)-Date.parse(p.day)<=7*86400000?p.value:null;};
- const [{ byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fundedCosts, nativeFundedCosts, fxHistory, reportingMovements }, accrualInputs] = await Promise.all([reportingGains, accrualRates]);
+ const [{ holdingCompositions, nativeHoldingCompositions, byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fundedCosts, nativeFundedCosts, fxHistory, reportingMovements }, accrualInputs] = await Promise.all([reportingGains, accrualRates]);
  const fxLookups = {USD:datedObservationLookup(fxHistory.filter(p=>p.currency==="USD")),BRL:datedObservationLookup(fxHistory.filter(p=>p.currency==="BRL")),EUR:datedObservationLookup(fxHistory.filter(p=>p.currency==="EUR"))};
  const data:Record<string,HoldingAnalytics>={};
  for(const p of positions){
@@ -238,14 +238,14 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
     {day:asOf,value:target==='native'?(replayTerminal??p.nativeValue):referenceValue(p),...holdingObservationFlows(asOf,intervalFlows)}];
   };
   const positionMoney={
-   native:holdingCurrencyMetrics({currency:p.valueCurrency,value:p.nativeValue,last:p.bondAtCost?null:p.liquidated?market.last:p.unitPriceNative??null,
-    units:p.securityQuantity===null?null:units,funded:nativeFundedCosts.get(`${p.accountId}:${p.assetId}`),cost:nativeRemainingCosts.get(`${p.accountId}:${p.assetId}`),gains:nativeReporting,observations:nativeObservations,dailyObservations:dailySeries("native"),flows:nativeFlows,asOf,complete:valid}),
-   USD:holdingCurrencyMetrics({currency,value:referenceValue(p),last:usdLast,units:p.securityQuantity===null?null:units,
-    funded:fundedCosts.get(`${p.accountId}:${p.assetId}`),cost:remainingCosts.get(`${p.accountId}:${p.assetId}`),gains:reporting,observations:usdObservations,dailyObservations:dailySeries("USD"),flows:usdFlows,asOf,complete:valid&&reportingFlowsComplete(entries,usdFlows)}),
+   native:{priceGain:nativeHoldingCompositions.get(`${p.accountId}:${p.assetId}`)?.priceUsd??null,fxGain:nativeHoldingCompositions.get(`${p.accountId}:${p.assetId}`)?.fxUsd??null,...holdingCurrencyMetrics({currency:p.valueCurrency,value:p.nativeValue,last:p.bondAtCost?null:p.liquidated?market.last:p.unitPriceNative??null,
+    units:p.securityQuantity===null?null:units,funded:nativeFundedCosts.get(`${p.accountId}:${p.assetId}`),cost:nativeRemainingCosts.get(`${p.accountId}:${p.assetId}`),gains:nativeReporting,observations:nativeObservations,dailyObservations:dailySeries("native"),flows:nativeFlows,asOf,complete:valid})},
+   USD:{priceGain:holdingCompositions.get(`${p.accountId}:${p.assetId}`)?.priceUsd??null,fxGain:holdingCompositions.get(`${p.accountId}:${p.assetId}`)?.fxUsd??null,...holdingCurrencyMetrics({currency,value:referenceValue(p),last:usdLast,units:p.securityQuantity===null?null:units,
+    funded:fundedCosts.get(`${p.accountId}:${p.assetId}`),cost:remainingCosts.get(`${p.accountId}:${p.assetId}`),gains:reporting,observations:usdObservations,dailyObservations:dailySeries("USD"),flows:usdFlows,asOf,complete:valid&&reportingFlowsComplete(entries,usdFlows)})},
   };
   if(p.valueCurrency===currency)positionMoney.native=positionMoney.USD;
   if(usBond?.faceValuePerBond){const face=Number(usBond.faceValuePerBond);market.last=market.last===null?null:market.last*face;market.change=market.change===null?null:market.change*face;}
-  data[p.id]={...market,positionMoney,firstPurchaseDate:entries.find(t=>(t.kind==='OPENING'||t.kind==='CONTRIBUTION')&&t.quantity>0&&!t.transferId&&!t.automatic&&!isAutomaticAccrualNote(t.note))?.occurredOn??null,invested,average:invested!==null&&units>0&&p.securityQuantity!==null?invested/units:null,unrealized:reporting?.unrealizedUsd??null,unrealizedPercent:reporting?.unrealizedPercent??null,daily:accrual?.amount??daily,dailyPercent:accrual?.percent??(daily!==null&&dailyBase>0?daily/dailyBase*100:null),dailyDate:accrual?.amount!=null?p.incomeCalculatedThrough!:undefined,totalGain:reporting?.totalUsd??null,totalPercent:valid&&gains?.unrealizedUsd!=null&&history.length?timeWeightedReturns(observations).at(-1)?.percent??null:null,annualized:valid&&gains?.unrealizedUsd!=null&&p.nativeValue!==null?xirr([...flows,{day:asOf,amount:p.nativeValue}]):null};
+  data[p.id]={...market,positionMoney,invested,average:invested!==null&&units>0&&p.securityQuantity!==null?invested/units:null,unrealized:reporting?.unrealizedUsd??null,unrealizedPercent:reporting?.unrealizedPercent??null,daily:accrual?.amount??daily,dailyPercent:accrual?.percent??(daily!==null&&dailyBase>0?daily/dailyBase*100:null),dailyDate:accrual?.amount!=null?p.incomeCalculatedThrough!:undefined,totalGain:reporting?.totalUsd??null,totalPercent:valid&&gains?.unrealizedUsd!=null&&history.length?timeWeightedReturns(observations).at(-1)?.percent??null:null,annualized:valid&&gains?.unrealizedUsd!=null&&p.nativeValue!==null?xirr([...flows,{day:asOf,amount:p.nativeValue}]):null};
  }
  return {positions,data};
 }

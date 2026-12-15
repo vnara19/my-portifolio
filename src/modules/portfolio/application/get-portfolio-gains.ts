@@ -15,7 +15,7 @@ type PositionScope = { assetId: string; accountId?: string; valuations: MonthPos
 /** Read only the selected user's ledger, including closed holdings, through the selected month. */
 export async function getPortfolioGains(referenceDate: Date, currentUsdRate: number | null, currency: "USD" | "EUR" | "BRL" = "USD", scope?: PositionScope, nativeValuations?: MonthPosition[]) {
   const db = await getUserDb();
-  if (!db) return { ...unavailableGains(), composition: null, reportingMovements: [] as GainMovement[], byHolding: new Map<string, ReturnType<typeof portfolioGains>>(), byHoldingNative: new Map<string, ReturnType<typeof portfolioGains>>(), fundedCosts: new Map<string, number>(), nativeFundedCosts: new Map<string, number>(), remainingCosts: new Map<string, number>(), nativeRemainingCosts: new Map<string, number>(), fxHistory: [] as {day:string;currency:string;usdPerUnit:number}[], byAsset: [], realizedHistory: [] as {day:string;value:number}[] };
+  if (!db) return { ...unavailableGains(), composition: null, holdingCompositions: new Map<string, GainComposition>(), nativeHoldingCompositions: new Map<string, GainComposition>(), reportingMovements: [] as GainMovement[], byHolding: new Map<string, ReturnType<typeof portfolioGains>>(), byHoldingNative: new Map<string, ReturnType<typeof portfolioGains>>(), fundedCosts: new Map<string, number>(), nativeFundedCosts: new Map<string, number>(), remainingCosts: new Map<string, number>(), nativeRemainingCosts: new Map<string, number>(), fxHistory: [] as {day:string;currency:string;usdPerUnit:number}[], byAsset: [], realizedHistory: [] as {day:string;value:number}[] };
   const filter = scope ? { assetId: scope.assetId } : {};
   const end = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth() + 1, 1));
   const [transactions, positions, rates, bondAssets] = await Promise.all([
@@ -127,6 +127,8 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
   const nativeFundedCosts = new Map<string,number>();
   const remainingCosts = new Map<string,number>();
   const nativeRemainingCosts = new Map<string,number>();
+  const holdingCompositions = new Map<string, GainComposition>();
+  const nativeHoldingCompositions = new Map<string, GainComposition>();
   const byHolding = new Map<string, ReturnType<typeof portfolioGains>>();
   if (!scope) {
     const entriesByHolding = new Map<string, GainMovement[]>();
@@ -144,10 +146,10 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
         byHolding.set(key, portfolioGains(
           movements.filter(entry => entry.assetId === assetId),
           snapshots.filter(row => row.holding.endsWith(`:${assetId}`)),
-          undefined, undefined, undefined, key, (cost,funded)=>{remainingCosts.set(key,cost);fundedCosts.set(key,funded);},
+          undefined, undefined, result=>holdingCompositions.set(key,result), key, (cost,funded)=>{remainingCosts.set(key,cost);fundedCosts.set(key,funded);},
         ));
       } else {
-        byHolding.set(key, portfolioGains(entries, snapshot ? [snapshot] : [],undefined,undefined,undefined,undefined,(cost,funded)=>{remainingCosts.set(key,cost);fundedCosts.set(key,funded);}));
+        byHolding.set(key, portfolioGains(entries, snapshot ? [snapshot] : [],undefined,undefined,result=>holdingCompositions.set(key,result),undefined,(cost,funded)=>{remainingCosts.set(key,cost);fundedCosts.set(key,funded);}));
       }
     }
   }
@@ -166,12 +168,12 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
         byHoldingNative.set(key, portfolioGains(
           transfer ? nativeMovements.filter(m => m.assetId === position.assetId) : own,
           nativeSnapshots.filter(p => transfer ? p.holding.endsWith(`:${position.assetId}`) : p.holding === key),
-          undefined, undefined, undefined, transfer ? key : undefined, (cost,funded)=>{nativeRemainingCosts.set(key,cost);nativeFundedCosts.set(key,funded);},
+          undefined, undefined, result=>nativeHoldingCompositions.set(key,result), transfer ? key : undefined, (cost,funded)=>{nativeRemainingCosts.set(key,cost);nativeFundedCosts.set(key,funded);},
         ));
       }
     }
   }
   // Same-day/provider FX legs avoid mixing incompatible historical references.
   const fxHistory = nativeValuations ? reportingUnitHistory(dailyRates, currency) : [];
-  return {...gains, ...breakdown, reportingMovements: movements, byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fundedCosts, nativeFundedCosts, fxHistory,...(issue?{issue}: {}),byAsset,realizedHistory:issue?[]:realizedHistory};
+  return {...gains, ...breakdown, holdingCompositions, nativeHoldingCompositions, reportingMovements: movements, byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fundedCosts, nativeFundedCosts, fxHistory,...(issue?{issue}: {}),byAsset,realizedHistory:issue?[]:realizedHistory};
 }

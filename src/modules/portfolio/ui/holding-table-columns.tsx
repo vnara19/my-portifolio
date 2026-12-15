@@ -19,7 +19,8 @@ export const POSITION_COLUMNS:HoldingColumn[]=[
  metric('unrealized','Unrealized Gain (USD)','unrealized'),metric('unrealizedPercent','Unrealized Gain %','unrealizedPercent','percent'),
  metric('daily','Daily Gain','daily'),metric('dailyPercent','Daily Gain %','dailyPercent','percent'),
  metric('totalGain','Total Gain (USD)','totalGain'),metric('totalPercent','Total Gain %','totalPercent','percent','Total gain divided by all recorded investment costs, including closed purchases.'),metric('annualized','Annualized Yield','annualized','percent','XIRR from dated investments and redemptions.'),
- metric('firstPurchaseDate','First Purchase Date','firstPurchaseDate','text','First recorded purchase or opening balance for this position.'),
+ {id:'priceGain',label:'Price Gain',format:'money',get:()=>null,description:'Unrealized gain from asset price changes at purchase exchange rates, before purchase-cost adjustments.'},
+ {id:'fxGain',label:'FX Gain',format:'money',get:()=>null,description:'Unrealized gain or loss from exchange rate changes on the units still held. Purchase costs are separate.'},
  {id:'maturityDate',label:'Maturity Date',format:'text',get:p=>p.maturityDate},
 ];
 export const VIEW_COLUMNS:Record<HoldingView,HoldingColumn[]>={
@@ -74,7 +75,7 @@ export function holdingMetricDescription(column: HoldingColumn, position: MonthP
   return value.toLocaleString("en-GB", { maximumFractionDigits: 2 });
  }
 }
-export function holdingCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined){const value=holdingDisplayValue(column,p,m);if(value===null)return '—';if(typeof value==='string'){if(column.id==='maturityDate'||column.id==='firstPurchaseDate')return new Intl.DateTimeFormat('en-GB',{timeZone:'UTC'}).format(new Date(value));return value;}if(column.id==='marketCap'&&Math.abs(value)>=1000)return `${p.valueCurrency} ${compactHoldingNumber(value)}`;if(column.format==='money')return formatCurrency(value,column.id==='unrealized'||column.id==='totalGain'?'USD':p.valueCurrency,['unrealized','daily','totalGain','change'].includes(column.id));if(['volume','averageVolume'].includes(column.id)&&Math.abs(value)>=10000)return compactHoldingNumber(value);if(column.format==='percent')return `${value>0&&column.id!=='share'&&!column.id.startsWith('vol-')?'+':''}${value.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}%`;return (Math.abs(value)<0.005&&column.id.startsWith('beta-')?0:value).toLocaleString('en-GB',{minimumFractionDigits:column.id.startsWith('beta-')?2:0,maximumFractionDigits:column.id==='quantity'?8:2});}
+export function holdingCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined){const value=holdingDisplayValue(column,p,m);if(value===null)return '—';if(typeof value==='string'){if(column.id==='maturityDate')return new Intl.DateTimeFormat('en-GB',{timeZone:'UTC'}).format(new Date(value));return value;}if(column.id==='marketCap'&&Math.abs(value)>=1000)return `${p.valueCurrency} ${compactHoldingNumber(value)}`;if(column.format==='money')return formatCurrency(value,column.id==='unrealized'||column.id==='totalGain'?'USD':p.valueCurrency,['unrealized','daily','totalGain','change'].includes(column.id));if(['volume','averageVolume'].includes(column.id)&&Math.abs(value)>=10000)return compactHoldingNumber(value);if(column.format==='percent')return `${value>0&&column.id!=='share'&&!column.id.startsWith('vol-')?'+':''}${value.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}%`;return (Math.abs(value)<0.005&&column.id.startsWith('beta-')?0:value).toLocaleString('en-GB',{minimumFractionDigits:column.id.startsWith('beta-')?2:0,maximumFractionDigits:column.id==='quantity'?8:2});}
 
 /** Compact only display text; numeric values remain unchanged for sorting and calculations. */
 export function compactHoldingNumber(value:number){return new Intl.NumberFormat('en-US',{notation:'compact',compactDisplay:'short',maximumFractionDigits:2}).format(value);}
@@ -85,7 +86,7 @@ export function holdingDisplayValue(column: HoldingColumn, position: MonthPositi
   && Math.abs(value) < 0.005 ? 0 : value;
 }
 
-const POSITION_MONEY_FIELDS:Record<string,keyof PositionMoneyMetrics>={totalBrl:'value',last:'last',invested:'invested',average:'average',unrealized:'unrealized',unrealizedPercent:'unrealizedPercent',totalGain:'totalGain',totalPercent:'totalPercent',daily:'daily',dailyPercent:'dailyPercent',annualized:'annualized'};
+const POSITION_MONEY_FIELDS:Record<string,keyof PositionMoneyMetrics>={priceGain:'priceGain',fxGain:'fxGain',totalBrl:'value',last:'last',invested:'invested',average:'average',unrealized:'unrealized',unrealizedPercent:'unrealizedPercent',totalGain:'totalGain',totalPercent:'totalPercent',daily:'daily',dailyPercent:'dailyPercent',annualized:'annualized'};
 /** Position-only projection: other views retain native market data and their existing semantics. */
 export function positionColumns(currency:PositionCurrency,reportingCurrency:"USD"|"EUR"|"BRL"="USD"):HoldingColumn[]{
  return POSITION_COLUMNS.map(column=>{
@@ -103,6 +104,6 @@ export function positionColumnCurrency(mode:PositionCurrency,p:MonthPosition,rep
 export function positionCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined,mode:PositionCurrency){
  const value=holdingDisplayValue(column,p,m);
  if(value===null)return '—';
- if(column.format==='money'&&typeof value==='number')return formatCurrency(value,positionColumnCurrency(mode,p,m?.positionMoney?.USD.currency),['unrealized','daily','totalGain'].includes(column.id));
+ if(column.format==='money'&&typeof value==='number')return formatCurrency(value,positionColumnCurrency(mode,p,m?.positionMoney?.USD.currency),['priceGain','fxGain','unrealized','daily','totalGain'].includes(column.id));
  return holdingCellText(column,p,m);
 }

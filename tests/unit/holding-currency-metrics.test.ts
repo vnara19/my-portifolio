@@ -75,3 +75,20 @@ test('account reporting currency labels and values stay aligned in EUR and BRL',
   assert.equal(VIEW_COLUMNS.price.find(c=>c.id==='last')?.get(p,m),100);
  }
 });
+
+
+test('price and FX columns use the selected money projection and keep missing attribution unavailable',()=>{
+ const p={valueCurrency:'EUR'} as MonthPosition;
+ for(const currency of ['USD','EUR','BRL'] as const){
+  const m={positionMoney:{USD:{currency,priceGain:20,fxGain:-7},native:{currency:'EUR',priceGain:18,fxGain:0}}} as unknown as HoldingAnalytics;
+  for(const mode of ['USD','native'] as const){
+   const columns=positionColumns(mode,currency);
+   for(const id of ['priceGain','fxGain'] as const){
+    const column=columns.find(c=>c.id===id)!;
+    assert.equal(column.get(p,m),m.positionMoney![mode][id]);
+    assert.match(positionCellText(column,p,m,mode),new RegExp(mode==='native'?'EUR':currency));
+    assert.equal(column.get(p,undefined),null);
+   }
+  }
+ }
+});
