@@ -1505,6 +1505,8 @@ reuse the Overview valuation and performance engines in the reporting currency.
 Table filters and native column mode do not change this portfolio-wide summary.
 Total Gain includes realized and unrealized gains and recorded fees.
 
+Acquisition price/FX metadata is prepared for both bulk Positions and scoped
+asset detail reads; attribution must not depend on selecting an individual asset.
 Price Gain and FX Gain are optional Position columns; default columns are unchanged.
 They reuse the existing unrealized gain composition on remaining units, including
 average-cost lot reductions and preserved acquisition FX across custody transfers.

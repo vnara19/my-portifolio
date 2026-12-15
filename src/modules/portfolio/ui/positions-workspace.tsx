@@ -289,7 +289,7 @@ export function PositionsWorkspace({
     <div className="relative mx-auto w-full max-w-[1472px] px-5 py-8 pb-24 sm:px-7 sm:py-10 xl:px-12 xl:py-12">
       <div className="ambient-glow pointer-events-none absolute top-0 right-0 -z-10 h-[460px] w-[460px]" />
 
-      <header className="flex flex-col gap-6 border-b border-border/70 pb-5 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
+      <header className="flex flex-col gap-6 border-b border-border/70 pb-5 lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-8">
         <div>
           <p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">Positions</p>
           <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] sm:text-[2.65rem]">Holdings</h1>
@@ -311,7 +311,7 @@ export function PositionsWorkspace({
               </dd>
             </div>)}
           </dl>
-        <div className="flex flex-col items-start gap-3 sm:items-end">
+        <div className="flex flex-col items-start gap-3 sm:items-end lg:ml-auto">
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
 
             <Link prefetch={false}
