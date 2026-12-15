@@ -1,3 +1,4 @@
+import {incomeMetadata} from "../domain/fixed-income-exposure";
 import {holdingCountryMetadata} from "../domain/country-exposure";
 import type { ReportingCurrency } from "../domain/reporting-preference";
 import { sectorExposure } from "../domain/sector-exposure";
@@ -76,7 +77,10 @@ export type OverviewData = {
   currencyLabels: string[];
 };
 
-export const getOverviewData = cache(async function getOverviewData(referenceDate?: Date, currency:ReportingCurrency="USD"): Promise<OverviewData | null> {
+/** Canonical date keys deduplicate equivalent page/header reads within one user request. */
+export function getOverviewData(referenceDate?:Date,currency:ReportingCurrency="USD"):Promise<OverviewData|null>{return requestOverviewData(referenceDate?.toISOString(),currency);}
+const requestOverviewData=cache(async function requestOverviewData(referenceKey:string|undefined,currency:ReportingCurrency): Promise<OverviewData | null> {
+  const referenceDate=referenceKey?new Date(referenceKey):undefined;
   const prisma = await getUserDb();
 
   if (!prisma) {
@@ -250,9 +254,9 @@ export const getOverviewData = cache(async function getOverviewData(referenceDat
       const dominant=[...position.allocations].sort((a,b)=>b.weight-a.weight)[0];
       const gainUsd=gainByAsset.get(position.assetId);
       const previous=uniqueHoldings.get(position.assetId);
-      uniqueHoldings.set(position.assetId,{...holdingCountryMetadata(position),assetId:position.assetId,label:bondLabels.get(position.assetId)||maturityChartLabel(position.assetName,position.ticker,position.maturityDate),maturityDate:position.maturityDate,assetClass:englishLabel(dominant?.assetClass??"Unclassified"),productType:position.productType||"Unclassified",sectorSymbol:["ETF"].includes(position.productType??"")&&!(["CSH2.PA","CSH2"].includes((position.quoteSymbol??position.ticker??"").toUpperCase()))?(position.quoteSymbol??position.ticker??undefined):undefined,sectorExposure:sectorExposure(position,selectedHistory.day??selected.referenceDate.toISOString().slice(0,10)),currency:position.valueCurrency,valueUsd:(previous?.valueUsd??0)+position.totalBrl/referenceRate,unrealizedGainUsd:gainUsd??null});
+      uniqueHoldings.set(position.assetId,{...holdingCountryMetadata(position),income:incomeMetadata(position),assetId:position.assetId,label:bondLabels.get(position.assetId)||maturityChartLabel(position.assetName,position.ticker,position.maturityDate),maturityDate:position.maturityDate,assetClass:englishLabel(dominant?.assetClass??"Unclassified"),productType:position.productType||"Unclassified",sectorSymbol:["ETF"].includes(position.productType??"")&&!(["CSH2.PA","CSH2"].includes((position.quoteSymbol??position.ticker??"").toUpperCase()))?(position.quoteSymbol??position.ticker??undefined):undefined,sectorExposure:sectorExposure(position,selectedHistory.day??selected.referenceDate.toISOString().slice(0,10)),currency:position.valueCurrency,valueUsd:(previous?.valueUsd??0)+position.totalBrl/referenceRate,unrealizedGainUsd:gainUsd??null});
     }
-    const distribution=buildPortfolioDistribution([...uniqueHoldings.values()]);
+    const distribution=buildPortfolioDistribution([...uniqueHoldings.values()],selectedHistory.day??selected.referenceDate.toISOString().slice(0,10));
     const gains = referenceGains;
 
     return {

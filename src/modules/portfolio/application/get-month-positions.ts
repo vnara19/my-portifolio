@@ -43,6 +43,7 @@ export type MonthPosition = {
 
   fixedIncomeEstimate?: boolean;
   bondAtCost?: boolean;
+  bondFamily?: string;
   bondIssuer?: string;
   issuerCountry?: string|null;
   savingsFund?: boolean;
@@ -247,6 +248,7 @@ async function loadMonthPositions(
             productType: displayProduct,
             market: listingMarket(displayProduct === "Cryptocurrency" ? "crypto" : assetType, position.asset.baseCurrency, bond?.issuerCountry ?? readSavings(position.asset.fixedIncomeContract)?.country),
             assetTypeInferred: position.asset.assetType === null,
+            bondFamily: bond?.family,
             bondIssuer: bond?.issuer,
             issuerCountry: bond?.issuerCountry ?? readSavings(position.asset.fixedIncomeContract)?.country ?? null,
             savingsFund: readSavings(position.asset.fixedIncomeContract)?.product === "FLEXIBLE",

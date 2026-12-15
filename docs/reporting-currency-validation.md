@@ -219,3 +219,25 @@ resolver only, never a country-of-exposure inference.
 Repeat the read-only local check with `node --import tsx scripts/audit-country-exposure.ts`.
 Set `AUDIT_USER_EMAIL` explicitly if the selected database has more than one user.
 The script prints coverage percentages/counts only, never balances or credentials.
+
+
+## Fixed-income allocation and loading (15 December 2026)
+
+The extended read-only distribution audit covered 19 active holdings and 15 eligible
+income positions. Maturity and Fixed Income Sectors both reconcile to eligible
+income value and 100%. There was 0% Not Classified in each current income view;
+12.30% of the income denominator was the CSH2 Not Applicable maturity category.
+Country coverage in that run was 3.14% Other and 18.37% Not Classified. Counts and
+percentages depend on current positions and source availability. No financial or
+authentication record was changed.
+
+Targeted tests cover contractual-date boundaries, partial fund coverage, currency
+scaling, exclusion of equities, historical publication cutoffs, unknown/open-ended/
+not-applicable distinctions, official ISIN verification, fund versus benchmark
+weights, and free US maturity/composition payloads. Live loaders confirmed BND
+(US) and the official iShares EUNA reference (Europe). Unsupported UCITS/fund sources
+remain Not Classified; coverage of every future product is not claimed.
+
+Public app-icon access is tested separately from protected portfolio/API routes.
+The iPhone icon is a real PNG, with no external font/image runtime dependency.
+Browser and iPhone visual/manual confirmation remains the user's testing step.

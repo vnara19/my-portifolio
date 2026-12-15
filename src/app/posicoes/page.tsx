@@ -47,7 +47,7 @@ export default async function PositionsPage({
   const summary = overview ? { currency, value: overview.reporting.total[currency], daily: metrics.dailyUsd, dailyPercent: metrics.dailyPercent, totalGain: overview.gains.totalUsd } : null;
 
   return (
-    <AppShell active="positions" months={months} selectedMonth={selected?.month ?? null}>
+    <AppShell active="positions" performance={selected?.month===months.at(-1)?.month?performance:undefined} months={months} selectedMonth={selected?.month ?? null}>
       <PositionsWorkspace summary={summary} initialColumns={savedColumns} month={month && holdings ? {...month,positions:holdings.positions} : month} catalog={catalog} ledger={ledger} analytics={holdings?.data} />
     </AppShell>
   );

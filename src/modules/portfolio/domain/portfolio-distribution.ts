@@ -1,12 +1,13 @@
+import {directIncomeExposure,exposureAt,UNCLASSIFIED,MATURITY_BUCKETS,type IncomeMetadata,type FixedIncomeExposure} from "./fixed-income-exposure";
 import {OTHER_COUNTRY,type CountryExposure,type CountrySecurity,type CountrySource} from "./country-exposure";
 import type { SectorExposure, SectorSource } from "./sector-exposure";
-export type DistributionHolding = { assetId:string; label:string; maturityDate?:string|null; assetClass:string; productType:string; countryExposure?:CountryExposure; countrySecurity?:CountrySecurity; sectorExposure?:SectorExposure; sectorSymbol?:string; currency:string; valueUsd:number; unrealizedGainUsd:number|null };
-export type DistributionRow = { key:string; label:string; maturityDate?:string|null; sectorSymbol?:string; countryExposure?:CountryExposure; countrySecurity?:CountrySecurity; sectorExposure?:SectorExposure; valueUsd:number; share:number; unrealizedGainUsd:number|null; color:string };
-export type PortfolioDistribution = { assetCount:number; assets:DistributionRow[]; classes:DistributionRow[]; products:DistributionRow[]; sectors:DistributionRow[]; countrySources:CountrySource[];countries:DistributionRow[];sectorSources:SectorSource[]; currencies:DistributionRow[] };
+export type DistributionHolding = { assetId:string; income?:IncomeMetadata; incomeExposure?:FixedIncomeExposure; label:string; maturityDate?:string|null; assetClass:string; productType:string; countryExposure?:CountryExposure; countrySecurity?:CountrySecurity; sectorExposure?:SectorExposure; sectorSymbol?:string; currency:string; valueUsd:number; unrealizedGainUsd:number|null };
+export type DistributionRow = { key:string; income?:IncomeMetadata; incomeExposure?:FixedIncomeExposure; label:string; maturityDate?:string|null; sectorSymbol?:string; countryExposure?:CountryExposure; countrySecurity?:CountrySecurity; sectorExposure?:SectorExposure; valueUsd:number; share:number; unrealizedGainUsd:number|null; color:string };
+export type PortfolioDistribution = { incomeCount:number; maturities:DistributionRow[];fixedIncomeSectors:DistributionRow[];incomeSources:CountrySource[];assetCount:number; assets:DistributionRow[]; classes:DistributionRow[]; products:DistributionRow[]; sectors:DistributionRow[]; countrySources:CountrySource[];countries:DistributionRow[];sectorSources:SectorSource[]; currencies:DistributionRow[] };
 const COLORS = ["#4285ff","#49cbdc","#ff850d","#ad80f8","#ffc62f","#579de5","#ed6aa6","#42ba91"];
 
 /** All views aggregate the same holdings in one reporting currency. Missing gains remain unknown. */
-export function buildPortfolioDistribution(holdings:DistributionHolding[]):PortfolioDistribution {
+export function buildPortfolioDistribution(holdings:DistributionHolding[],asOf=new Date().toISOString().slice(0,10)):PortfolioDistribution {
   const active=holdings.filter(p=>Number.isFinite(p.valueUsd)&&p.valueUsd>0);
   const total=active.reduce((sum,p)=>sum+p.valueUsd,0);
   const group=(keyOf:(p:DistributionHolding)=>string,labelOf:(p:DistributionHolding)=>string)=>{
@@ -23,7 +24,17 @@ export function buildPortfolioDistribution(holdings:DistributionHolding[]):Portf
   const countryHoldings=active.flatMap(holding=>(holding.countryExposure?.weights??[{country:OTHER_COUNTRY,weight:100}]).map(part=>({...holding,assetClass:part.country,valueUsd:holding.valueUsd*part.weight/100,unrealizedGainUsd:null})));
   const countries=buildSectorRows(countryHoldings,total);
   const countrySources=[...new Map(active.flatMap(holding=>holding.countryExposure?.sources??[]).map(source=>[`${source.label}:${source.asOf??""}`,source])).values()];
-  return {countries,countrySources,sectors,sectorSources,assetCount:new Set(active.map(p=>p.assetId)).size,assets:group(p=>p.assetId,p=>p.label).map(row=>({...row,maturityDate:active.find(p=>p.assetId===row.key)?.maturityDate,countryExposure:active.find(p=>p.assetId===row.key)?.countryExposure,countrySecurity:active.find(p=>p.assetId===row.key)?.countrySecurity,sectorSymbol:active.find(p=>p.assetId===row.key)?.sectorSymbol,sectorExposure:active.find(p=>p.assetId===row.key)?.sectorExposure})),classes:group(p=>p.assetClass,p=>p.assetClass),products:group(p=>p.productType,p=>p.productType),currencies:group(p=>p.currency,p=>p.currency)};
+  const incomeHoldings=active.filter(row=>row.income),incomeTotal=incomeHoldings.reduce((sum,row)=>sum+row.valueUsd,0);
+  const incomeSources:CountrySource[]=[];
+  const incomeRows=(field:'maturity'|'sectors')=>buildSectorRows(incomeHoldings.flatMap(holding=>{
+    const base=directIncomeExposure(holding.income!,holding.maturityDate,asOf);
+    const projection=exposureAt(holding.incomeExposure?.[field],asOf)??base[field];
+    incomeSources.push(...projection?.sources??[]);
+    return (projection?.weights??[{label:UNCLASSIFIED,weight:100}]).map(part=>({...holding,assetClass:part.label,valueUsd:holding.valueUsd*part.weight/100,unrealizedGainUsd:null}));
+  }),incomeTotal);
+  const maturities=incomeRows('maturity').sort((a,b)=>{const index=(label:string)=>{const i=(MATURITY_BUCKETS as readonly string[]).indexOf(label);return i<0?999:i;};return index(a.label)-index(b.label);});
+  const fixedIncomeSectors=incomeRows('sectors');
+  return {incomeCount:new Set(incomeHoldings.map(row=>row.assetId)).size,maturities,fixedIncomeSectors,incomeSources:[...new Map(incomeSources.map(source=>[`${source.label}:${source.asOf??''}`,source])).values()],countries,countrySources,sectors,sectorSources,assetCount:new Set(active.map(p=>p.assetId)).size,assets:group(p=>p.assetId,p=>p.label).map(row=>({...row,income:active.find(p=>p.assetId===row.key)?.income,incomeExposure:active.find(p=>p.assetId===row.key)?.incomeExposure,maturityDate:active.find(p=>p.assetId===row.key)?.maturityDate,countryExposure:active.find(p=>p.assetId===row.key)?.countryExposure,countrySecurity:active.find(p=>p.assetId===row.key)?.countrySecurity,sectorSymbol:active.find(p=>p.assetId===row.key)?.sectorSymbol,sectorExposure:active.find(p=>p.assetId===row.key)?.sectorExposure})),classes:group(p=>p.assetClass,p=>p.assetClass),products:group(p=>p.productType,p=>p.productType),currencies:group(p=>p.currency,p=>p.currency)};
 }
 
 function buildSectorRows(holdings:DistributionHolding[],total:number):DistributionRow[] {

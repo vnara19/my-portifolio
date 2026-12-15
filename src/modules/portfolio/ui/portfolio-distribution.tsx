@@ -1,8 +1,9 @@
 "use client";
-import {countryExposureAt,type CountryExposure,type CountrySecurity} from "../domain/country-exposure";
+import {countryExposureAt} from "../domain/country-exposure";
+import {usePublicExposures} from "./use-public-exposures";
 import { useReportingCurrency } from "./reporting-currency-context";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PortfolioDistribution, DistributionRow } from "../domain/portfolio-distribution";
 import { buildPortfolioDistribution } from "../domain/portfolio-distribution";
 import type { SectorExposure } from "../domain/sector-exposure";
@@ -10,7 +11,7 @@ import { displayMaturityDate } from "../presentation/position-display";
 import { formatCurrency } from "../presentation/portfolio-format";
 import { cn } from "@/lib/utils";
 
-const VIEWS = [{key:"assets",label:"Assets",column:"Asset"},{key:"classes",label:"Asset Classes",column:"Asset Class"},{key:"products",label:"Product Types",column:"Product Type"},{key:"sectors",label:"Sectors",column:"Sector"},{key:"countries",label:"Countries",column:"Country"},{key:"currencies",label:"Currency",column:"Currency"}] as const;
+const VIEWS = [{key:"assets",label:"Assets",column:"Asset"},{key:"classes",label:"Asset Classes",column:"Asset Class"},{key:"products",label:"Product Types",column:"Product Type"},{key:"sectors",label:"Sectors",column:"Sector"},{key:"countries",label:"Countries",column:"Country"},{key:"maturities",label:"Maturity",column:"Maturity"},{key:"fixedIncomeSectors",label:"Fixed Income Sectors",column:"Sector"},{key:"currencies",label:"Currency",column:"Currency"}] as const;
 const formatSharePercent=(value:number)=>`${value.toFixed(2)}%`;
 const svgCoordinate=(value:number)=>Number(value.toFixed(3));
 const point=(angle:number,radius:number)=>({x:svgCoordinate(260+Math.cos(angle)*radius),y:svgCoordinate(260+Math.sin(angle)*radius)});
@@ -44,34 +45,20 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
     const valid=candidate?.sources.some(source=>source.retrievedAt&&Date.now()-Date.parse(source.retrievedAt)<7*86400_000);
     return {assetId:row.key,label:row.label,assetClass:"",productType:"",currency,valueUsd:row.valueUsd,unrealizedGainUsd:row.unrealizedGainUsd,sectorExposure:valid?candidate!:row.sectorExposure};
   })).sectors:null;
-  const [countryLive,setCountryLive]=useState<{asOf:string;exposures:Record<string,CountryExposure|null>}|null>(null);
-  const countrySecurities=JSON.stringify(data.assets.flatMap(row=>row.countrySecurity?[row.countrySecurity]:[]));
-  useEffect(()=>{
-    if(view!=="countries"||!asOf||asOf!==new Date().toISOString().slice(0,10)||countrySecurities==="[]")return;
-    const controller=new AbortController();let running=false;
-    const load=async()=>{
-      if(running)return;running=true;
-      try{
-        const securities=JSON.parse(countrySecurities) as CountrySecurity[];
-        const exposures:Record<string,CountryExposure|null>={};
-        for(let i=0;i<securities.length;i+=8){
-          const response=await fetch("/api/quotes/countries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({securities:securities.slice(i,i+8)}),signal:controller.signal});
-          if(response.ok)Object.assign(exposures,(await response.json()).exposures);
-        }
-        if(!controller.signal.aborted)setCountryLive(previous=>({asOf,exposures:{...(previous?.asOf===asOf?previous.exposures:{}),...Object.fromEntries(Object.entries(exposures).filter(([,value])=>value!==null))}}));
-      }catch{/* Retain the last public composition during a transient provider failure. */}
-      finally{running=false;}
-    };
-    void load();const timer=setInterval(()=>{if(document.visibilityState==="visible")void load();},5*60_000);
-    return()=>{controller.abort();clearInterval(timer);};
-  },[view,asOf,countrySecurities]);
-  const countryDistribution=countryLive?.asOf===asOf?buildPortfolioDistribution(data.assets.map(row=>({
-    assetId:row.key,label:row.label,assetClass:"",productType:"",currency,valueUsd:row.valueUsd,unrealizedGainUsd:null,
-    countryExposure:countryExposureAt(row.countrySecurity?countryLive?.exposures[row.countrySecurity.symbol]:row.countryExposure,asOf!)??undefined,
-  }))):data;
-  const rows=view==="sectors"?(liveSectors??data.sectors):view==="countries"?countryDistribution.countries:data[view], active=rows.find(row=>row.key===hover);
+  const securities=useMemo(()=>data.assets.flatMap(row=>row.countrySecurity?[{...row.countrySecurity,income:!!row.income}]:[]),[data]);
+  const publicData=usePublicExposures(securities,asOf);
+  const publicDistribution=useMemo(()=>buildPortfolioDistribution(data.assets.map(row=>({
+    assetId:row.key,label:row.label,assetClass:"",productType:"",currency,valueUsd:row.valueUsd,unrealizedGainUsd:null,maturityDate:row.maturityDate,income:row.income,
+    incomeExposure:row.countrySecurity?publicData.values[row.countrySecurity.symbol]?.fixedIncome??undefined:undefined,
+    countryExposure:countryExposureAt(row.countrySecurity?publicData.values[row.countrySecurity.symbol]?.countries:row.countryExposure,asOf??new Date().toISOString().slice(0,10))??undefined,
+  })),asOf),[data,publicData.values,currency,asOf]);
+  const incomeView=view==="maturities"||view==="fixedIncomeSectors";
+  const publicView=incomeView||view==="countries";
+  const loadingPublic=publicView&&!publicData.ready&&(view==="countries"||data.assets.some(row=>row.income?.kind==="fund"&&row.countrySecurity));
+  const rows=view==="sectors"?(liveSectors??data.sectors):publicView?publicDistribution[view as "countries"|"maturities"|"fixedIncomeSectors"]:data[view as "assets"|"classes"|"products"|"currencies"];
+  const active=rows.find(row=>row.key===hover);
   const selected=VIEWS.find(item=>item.key===view)!;
-  const slices=rows.map((row,index)=>{const start=-Math.PI/2+rows.slice(0,index).reduce((sum,item)=>sum+item.share,0)/100*Math.PI*2;return {row,start,middle:start+row.share/100*Math.PI};});
+  const slices=useMemo(()=>{const slices:{row:DistributionRow;start:number;middle:number}[]=[];for(const row of rows){const previous=slices.at(-1),start=previous?previous.start+previous.row.share/100*Math.PI*2:-Math.PI/2;slices.push({row,start,middle:start+row.share/100*Math.PI});}return slices;},[rows]);
   const chartRef = useRef<SVGSVGElement>(null);
 
   useLayoutEffect(() => {
@@ -101,15 +88,15 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
   const activate=(row:DistributionRow)=>setHover(row.key);
   return <section id="alocacao" aria-labelledby="distribution-title" className="premium-panel mt-6 scroll-mt-32 rounded-[24px] p-5 sm:p-7">
     <div className="flex items-center gap-2"><h2 id="distribution-title" className="text-base font-semibold tracking-[-0.025em]">Portfolio Distribution</h2>
-      {view==="countries"&&countryDistribution.countrySources.some(source=>source.url?.startsWith("https://tickerinside.com/"))?<a href="https://tickerinside.com/api/" target="_blank" rel="noreferrer" aria-label="Country data: TickerInside, CC BY 4.0" title="Country data: TickerInside · CC BY 4.0" className="rounded text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">ⓘ</a>:null}
+      {publicView&&(incomeView?publicDistribution.incomeSources:publicDistribution.countrySources).some(source=>source.url?.startsWith("https://tickerinside.com/"))?<a href="https://tickerinside.com/api/" target="_blank" rel="noreferrer" aria-label="Allocation data: TickerInside, CC BY 4.0" title="Allocation data: TickerInside · CC BY 4.0" className="rounded text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">ⓘ</a>:null}
     </div>
     <div role="group" aria-label="Distribution view" className="mt-5 flex flex-wrap gap-1">
       {VIEWS.map(item=><button key={item.key} type="button" aria-pressed={view===item.key} onClick={()=>{setView(item.key);setHover(null);}} className={cn("rounded-lg px-3 py-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",view===item.key?"bg-white/10 text-foreground":"text-muted-foreground hover:bg-white/5 hover:text-foreground")}>{item.label}</button>)}
     </div>
-    {rows.length===0?<p className="py-12 text-center text-sm text-muted-foreground">No Holdings</p>:<div className="mt-4 grid min-w-0 items-center gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.2fr)]">
+    {loadingPublic?<div role="status" aria-label="Loading allocation" className="mt-4 grid min-h-[360px] place-items-center motion-safe:animate-pulse"><div className="size-52 rounded-full border-[34px] border-white/[0.05]"/></div>:rows.length===0?<p className="py-12 text-center text-sm text-muted-foreground">No Holdings</p>:<div className="mt-4 grid min-w-0 items-center gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.2fr)]">
       <div className="relative mx-auto w-full" onMouseLeave={()=>setHover(null)}>
         <svg ref={chartRef} viewBox={`${CHART_LEFT} ${CHART_TOP} ${CHART_WIDTH} ${CHART_HEIGHT}`} className="block h-auto w-full overflow-hidden" role="group" aria-label={`${selected.label} distribution`}>
-          <text x="260" y="251" textAnchor="middle" fill="currentColor" fontSize="32" fontWeight="600">{data.assetCount}</text>
+          <text x="260" y="251" textAnchor="middle" fill="currentColor" fontSize="32" fontWeight="600">{incomeView?publicDistribution.incomeCount:data.assetCount}</text>
           <text x="260" y="280" textAnchor="middle" fill="var(--muted-foreground)" fontSize="17" fontWeight="500">Total Assets</text>
           {slices.map(({row,start})=>{
             const circumference=2*Math.PI*RING_RADIUS, length=row.share/100*circumference;
@@ -128,12 +115,12 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
       </div>
       <div className="min-w-0 overflow-x-auto rounded-lg [scrollbar-width:thin]">
         <table className="mobile-record-table distribution-record-table w-full min-w-[490px] text-left text-xs" aria-label={`${selected.label} distribution table`}>
-          <thead className="text-[11px] font-normal text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="py-3 pr-4 font-normal">{selected.column}</th><th scope="col" className="px-3 py-3 text-right font-normal whitespace-nowrap">Holding Value</th><th scope="col" className="px-3 py-3 text-right font-normal">Allocation</th>{view!=="sectors"&&view!=="countries"?<th scope="col" className="py-3 pl-3 text-right font-normal whitespace-nowrap">Unrealized Gain</th>:null}</tr></thead>
+          <thead className="text-[11px] font-normal text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="py-3 pr-4 font-normal">{selected.column}</th><th scope="col" className="px-3 py-3 text-right font-normal whitespace-nowrap">Holding Value</th><th scope="col" className="px-3 py-3 text-right font-normal">Allocation</th>{view!=="sectors"&&!publicView?<th scope="col" className="py-3 pl-3 text-right font-normal whitespace-nowrap">Unrealized Gain</th>:null}</tr></thead>
           <tbody>{rows.map(row=><tr key={row.key} onMouseEnter={()=>activate(row)} onMouseLeave={()=>setHover(null)} className={cn("border-b border-border/60 last:border-0",hover===row.key&&"bg-white/[0.035]")}>
             <th scope="row" className="py-3 pr-4 font-medium"><button type="button" onFocus={()=>activate(row)} onBlur={()=>setHover(null)} onClick={()=>activate(row)} className="flex items-center gap-2 whitespace-nowrap rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="size-2 shrink-0 rounded-full" style={{backgroundColor:row.color}}/><span className={cn(view==="assets"&&"max-w-[240px] whitespace-normal rounded-md bg-white/[0.07] px-2 py-1 text-left")}>{row.label}</span></button></th>
             <td data-label="Holding Value" className="px-3 py-3 text-right font-mono whitespace-nowrap">{formatCurrency(row.valueUsd,currency)}</td>
             <td data-label="Allocation" className="px-3 py-3 text-right font-mono whitespace-nowrap text-muted-foreground">{formatSharePercent(row.share)}</td>
-            {view!=="sectors"&&view!=="countries"?<td data-label="Unrealized Gain" className={cn("py-3 pl-3 text-right font-mono whitespace-nowrap",row.unrealizedGainUsd===null||row.unrealizedGainUsd===0?"text-muted-foreground":row.unrealizedGainUsd>0?"text-primary":"text-destructive")}>{row.unrealizedGainUsd===null?"—":`${row.unrealizedGainUsd>0?"+":""}${formatCurrency(row.unrealizedGainUsd,currency)}`}</td>:null}
+            {view!=="sectors"&&!publicView?<td data-label="Unrealized Gain" className={cn("py-3 pl-3 text-right font-mono whitespace-nowrap",row.unrealizedGainUsd===null||row.unrealizedGainUsd===0?"text-muted-foreground":row.unrealizedGainUsd>0?"text-primary":"text-destructive")}>{row.unrealizedGainUsd===null?"—":`${row.unrealizedGainUsd>0?"+":""}${formatCurrency(row.unrealizedGainUsd,currency)}`}</td>:null}
           </tr>)}</tbody>
         </table>
       </div>

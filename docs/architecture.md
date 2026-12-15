@@ -1527,8 +1527,9 @@ Bitcoin/crypto, cash balances, reviewed physical-metal ETCs and the reviewed CSH
 overnight-rate exposure are kept in Not Classified. Uncovered funds remain
 Other, rather than inheriting their domicile, currency or collateral countries.
 
-The authenticated, same-origin `/api/quotes/countries` endpoint reads public data
-only when the current-date Countries view is opened. US funds use TickerInside's
+The authenticated, same-origin exposure endpoints read public data for current-date
+allocation views. Overview preloads public classifications after hydration; the
+legacy country endpoint remains compatible. US funds use TickerInside's
 complete published `breakdown.countries_pct` and/or `fixed_income.by_country`, not
 its abbreviated top-country summaries. European ETFs use the published justETF
 country table plus its public Show more table. Known ISIN references accelerate
@@ -1540,8 +1541,11 @@ US/EU fund. Leveraged/derivative funds' disclosed assets are not a reconstructio
 of derivative notional exposure. No paid API or account is required.
 
 Public composition is cached for 24 hours, with four requests in parallel and
-small input batches. Five-minute visible-page checks retry transient failures;
-source failures retain the previous client result. Existing quote/FX refresh is
+small input batches. A bounded browser cache stores public classifications only
+(no account IDs, balances, quantities or gains), so reloads reuse classifications
+immediately. Five-minute visible-page checks retry missing or expired data; source
+failures retain the previous client result. Cold views show a quiet skeleton
+instead of presenting incomplete country buckets as a finished chart. Existing quote/FX refresh is
 unchanged. Countries keeps the same clean chart/table layout as other distribution views,
 without explanatory paragraphs or a source panel. TickerInside attribution, when
 its data is present, is a small linked information icon. Source provenance and
@@ -1552,3 +1556,49 @@ All country weights use the same reporting-currency holdings and whole-portfolio
 denominator as the other distribution views. Partial country disclosures keep the
 remainder in Other; known countries are never scaled up to hide missing coverage.
 The geographic table omits gain attribution, as sector distribution already does.
+
+
+### Fixed-income distribution and public exposure loading
+
+Maturity and Fixed Income Sectors use the value of eligible debt, deposits and
+money-market holdings as their denominator, excluding equity, crypto and gold.
+Direct positions use dated contractual maturity and the recorded debt family.
+CDB/LCI/LCA are Bank Debt; sovereign, corporate, agency, municipal, covered,
+supranational and securitized instruments retain distinct high-level groups.
+An absent maturity is Not Classified, never automatically treated as perpetual.
+Confirmed open-ended deposits use No Fixed Maturity. The reviewed CSH2 synthetic
+overnight-rate exposure uses Not Applicable for conventional bond maturity and
+Money Market for its economic classification; collateral is not treated as its
+bond portfolio. Other is the provider's explicit residual category. Missing or
+incompatible disclosures remain Not Classified, including on historical dates
+before the published fund breakdown. No explanatory text panels are added.
+
+US bond-fund maturity/composition comes from TickerInside's published whole-fund
+percentages. European iShares funds with verified issuer page references use the
+official page's fundHeader ISIN and exposureBreakdowns fund weights, never the
+benchmark or active weights. Currently EUNA is a reviewed European issuer reference;
+other UCITS without a verified source remain Not Classified rather than inferring
+composition from a fund name, average maturity or collateral. Wider future coverage
+can be added through verified issuer references. Broad source maturity buckets
+are merged only when wholly contained in the common bands; they are never split
+by inventing holdings. Negative/leveraged percentages are not forced into a donut.
+
+`/api/quotes/exposures` combines country and income classifications. US funds use
+one public payload for all three views. Overview prefetches classifications once;
+local storage and bounded memory retain only small public source breakdowns. Fresh
+entries skip network requests for a day; missing results retry on visible-page
+five-minute checks. Pending public requests are shared across remounts. The chart
+build and slice geometry are memoized; slice geometry is linear in bucket count.
+Existing quote/FX freshness, money precision and refresh policy are unchanged.
+Overview reads are deduplicated by canonical date/currency within a request, and
+Positions passes its existing portfolio performance to the month timeline instead
+of computing it again. No user financial data is cached across authenticated users.
+
+### Website and iPhone icons
+
+`src/app/icon.svg` uses the existing Phosphor ChartDonut bold brand glyph on its
+green circle. Static PNGs include the 180px Apple touch icon and 192/512px manifest
+icons. The manifest uses standalone display without a service worker or offline
+financial-data cache. Apple web-app metadata is set in the root layout. These
+public icon/manifest files bypass authentication; investment and quote API routes
+remain protected. The source glyph is the same one used in the application header.

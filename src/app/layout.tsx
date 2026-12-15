@@ -26,6 +26,8 @@ export const metadata: Metadata = {
     template: "%s · My Portfolio",
   },
   description: "Personal investment tracking.",
+  applicationName: "My Portfolio",
+  appleWebApp: {capable:true,title:"My Portfolio",statusBarStyle:"black-translucent"},
 };
 
 
