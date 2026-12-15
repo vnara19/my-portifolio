@@ -1524,7 +1524,7 @@ recorded issuer/deposit countries; Brazilian domestic debt and Tesouro Direto us
 Brazil. Listed stocks use Yahoo company-profile country, not exchange location or
 geographic revenues. Flexible cash funds do not inherit their account country.
 Bitcoin/crypto, cash balances, reviewed physical-metal ETCs and the reviewed CSH2
-overnight-rate exposure are kept in Not Applicable. Uncovered funds remain
+overnight-rate exposure are kept in Not Classified. Uncovered funds remain
 Other, rather than inheriting their domicile, currency or collateral countries.
 
 The authenticated, same-origin `/api/quotes/countries` endpoint reads public data
