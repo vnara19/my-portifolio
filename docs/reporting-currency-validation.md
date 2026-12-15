@@ -195,3 +195,27 @@ and its edit link. The trailing 1 Day heading no longer displays the observation
 date; its actual-date alignment and value tooltips are unchanged. This is a
 presentation-only change; formulas, data sources and risk-free dependencies are
 unchanged.
+
+## Country allocation (15 December 2026)
+
+Added country-allocation tests for whole-fund weighting, issuer-vs-listing identity,
+US equity and fixed-income feeds, dated European disclosures, expanded country
+tables, future-history rejection, missing coverage and USD/EUR/BRL valuation-scale
+reconciliation. Current country providers do not offer a historical profile archive;
+historical screens retain recorded direct-country metadata and otherwise Other.
+
+A read-only check of the existing 19 active development holdings returned 12 buckets,
+3.14% Other and 18.34% Not Country-Specific, with no source request failures in that
+run. These are observations of that portfolio and source date, not guaranteed
+coverage targets. No holdings, transactions or settings were modified.
+
+Live public-provider probes also covered VXUS and BND (US equity/bond funds), UETW,
+XDWT, VWCE and EUNA (European equity/bond funds), plus SAP.DE (company profile).
+The ETF parsers use source publication dates and absolute fund weights; remaining
+cash/unclassified allocations stay Other. TickerInside's country file is used with
+attribution, justETF tables preserve Other, and Financial Times is an ISIN identity
+resolver only, never a country-of-exposure inference.
+
+Repeat the read-only local check with `node --import tsx scripts/audit-country-exposure.ts`.
+Set `AUDIT_USER_EMAIL` explicitly if the selected database has more than one user.
+The script prints coverage percentages/counts only, never balances or credentials.

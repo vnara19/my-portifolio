@@ -44,6 +44,8 @@ export type MonthPosition = {
   fixedIncomeEstimate?: boolean;
   bondAtCost?: boolean;
   bondIssuer?: string;
+  issuerCountry?: string|null;
+  savingsFund?: boolean;
   bondValuationDate?: string | null;
   autoIncome?: boolean;
   fixedIncomeBasis?: "BUSINESS_252" | "CALENDAR_365";
@@ -246,6 +248,8 @@ async function loadMonthPositions(
             market: listingMarket(displayProduct === "Cryptocurrency" ? "crypto" : assetType, position.asset.baseCurrency, bond?.issuerCountry ?? readSavings(position.asset.fixedIncomeContract)?.country),
             assetTypeInferred: position.asset.assetType === null,
             bondIssuer: bond?.issuer,
+            issuerCountry: bond?.issuerCountry ?? readSavings(position.asset.fixedIncomeContract)?.country ?? null,
+            savingsFund: readSavings(position.asset.fixedIncomeContract)?.product === "FLEXIBLE",
             bondAtCost: bond?.valuationMode === "Cost",
             bondValuationDate: bond?.treasuryMarket?.observations.filter(q=>q.date<=asOf).at(-1)?.date ?? bond?.quotes.filter((q) => q.date <= asOf).sort((a, b) => b.date.localeCompare(a.date))[0]?.date ?? null,
             fixedIncomeEstimate: Boolean(position.asset.autoIncome && position.allocations.some((allocation) => allocation.subclass === "IPCA")),

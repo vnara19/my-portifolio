@@ -26,11 +26,17 @@ async function getSession():Promise<ProviderSession>{
 }
 /** Cache contains public composition only, never accounts, balances or credentials. */
 export const getFundSectors=unstable_cache(async(symbol:string)=>{
+ const payload=await readYahooSummary(symbol,"topHoldings");
+ return parseFundSectors(payload,symbol,new Date().toISOString());
+},["fund-sector-composition-v2"],{revalidate:86400});
+
+/** Shared public provider session for fund composition and company identity. */
+export async function readYahooSummary(symbol:string,modules:"topHoldings"|"assetProfile,quoteType"){
  const credentials=await getSession();
- const url=`https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=topHoldings&crumb=${encodeURIComponent(credentials.crumb)}`;
+ const url=`https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=${modules}&crumb=${encodeURIComponent(credentials.crumb)}`;
  const response=await read(url,{cookie:credentials.cookie});
  if(response.status===401||response.status===403){session=null;sessionUntil=0;}
  if(!response.ok){await response.body?.cancel();throw new Error("Fund composition unavailable");}
  const payload=JSON.parse(new TextDecoder().decode(await limitedBytes(response.body,2_000_000)));
- return parseFundSectors(payload,symbol,new Date().toISOString());
-},["fund-sector-composition-v2"],{revalidate:86400});
+ return payload;
+}

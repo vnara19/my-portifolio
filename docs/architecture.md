@@ -1516,3 +1516,37 @@ not reconcile to Total Gain. Native column mode uses native attribution (zero FX
 for a fully covered matching currency). Missing composition is unavailable, not zero.
 No extra database reads are needed for the per-holding composition callbacks.
 First Purchase Date was removed; saved selections drop that retired identifier.
+
+### Country distribution
+
+Overview's Portfolio Distribution includes Countries. Direct securities use
+recorded issuer/deposit countries; Brazilian domestic debt and Tesouro Direto use
+Brazil. Listed stocks use Yahoo company-profile country, not exchange location or
+geographic revenues. Flexible cash funds do not inherit their account country.
+Bitcoin/crypto, cash balances, reviewed physical-metal ETCs and the reviewed CSH2
+overnight-rate exposure are kept in Not Country-Specific. Uncovered funds remain
+Other, rather than inheriting their domicile, currency or collateral countries.
+
+The authenticated, same-origin `/api/quotes/countries` endpoint reads public data
+only when the current-date Countries view is opened. US funds use TickerInside's
+complete published `breakdown.countries_pct` and/or `fixed_income.by_country`, not
+its abbreviated top-country summaries. European ETFs use the published justETF
+country table plus its public Show more table. Known ISIN references accelerate
+lookup; future European listings resolve their share-class ISIN from the matching
+Financial Times public ETF identity page before requesting country weights.
+Unsupported exchanges, absent classifications, malformed data and provider errors
+remain Other. This is automatic best-effort coverage, not a guarantee of every
+US/EU fund. Leveraged/derivative funds' disclosed assets are not a reconstruction
+of derivative notional exposure. No paid API or account is required.
+
+Public composition is cached for 24 hours, with four requests in parallel and
+small input batches. Five-minute visible-page checks retry transient failures;
+source failures retain the previous client result. Existing quote/FX refresh is
+unchanged. Source links, holdings dates, Other share and non-country-specific share
+are available under Countries. Historical screens never use later holdings or a
+current company profile. No quote, FX rate, ledger row or holding is written.
+
+All country weights use the same reporting-currency holdings and whole-portfolio
+denominator as the other distribution views. Partial country disclosures keep the
+remainder in Other; known countries are never scaled up to hide missing coverage.
+The geographic table omits gain attribution, as sector distribution already does.
