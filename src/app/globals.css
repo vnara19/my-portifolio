@@ -366,7 +366,7 @@ table.sr-only {
     gap: 8px;
   }
   .overview-summary > article {
-    min-height: 118px;
+    min-height: 108px;
     padding: 12px;
     border-radius: 16px;
   }

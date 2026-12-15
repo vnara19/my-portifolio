@@ -21,14 +21,14 @@ export function OverviewKpis({overview,metrics}:{overview:OverviewData;metrics:O
   unresolved: "The annualized return could not be determined reliably.",
   unique: "XIRR from dated whole-portfolio funding and value in the selected portfolio currency.",
  }[metrics.annualizedStatus];
- return <section aria-label="Portfolio summary" className="overview-summary grid auto-rows-fr gap-3 min-[520px]:grid-cols-2 min-[960px]:grid-cols-4 [&>article]:h-full [&>article]:min-h-[132px] [&>article]:min-w-0">
+ return <section aria-label="Portfolio summary" className="overview-summary grid auto-rows-fr gap-3 min-[520px]:grid-cols-2 min-[960px]:grid-cols-4 [&>article]:h-full [&>article]:py-3 [&>article]:min-h-[112px] [&>article]:min-w-0">
   <KpiCard compact valueClassName="text-xl" label="Portfolio Value" testId="portfolio-total" valueText={money(value,currency,false)} value={value===null?"—":<NumberFlow value={value} format={{style:"currency",currency,currencyDisplay:"code",maximumFractionDigits:2}} locales="en-GB"/>} detail={<span className="flex flex-wrap gap-x-3 gap-y-1 font-mono">{equivalents.map(code=><span key={code} data-currency={code}>{money(total[code],code,false)}</span>)}</span>}/>
 
-  <GainCard label="Unrealized Gain" testId="unrealized-gain" value={gains.unrealizedUsd} percentage={gains.unrealizedPercent} percentageTitle="Unrealized return in the selected portfolio currency." detail={gains.unrealizedUsd===null?reason:<span className="mt-1 block">Last Day <span className="font-mono">{money(metrics.dailyUsd,currency)} ({percent(metrics.dailyPercent)})</span></span>}/>
+  <GainCard label="Unrealized Gain" testId="unrealized-gain" value={gains.unrealizedUsd} percentage={gains.unrealizedPercent} percentageTitle="Unrealized return in the selected portfolio currency." detail={gains.unrealizedUsd===null?reason:<span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span>Last Day</span><span className="font-mono text-[13px] sm:text-sm">{money(metrics.dailyUsd,currency)}</span><span className="font-mono text-[11px] sm:text-xs">{percent(metrics.dailyPercent)}</span></span>}/>
   <GainCard label="Realized Gain" testId="realized-gain" value={gains.realizedUsd} percentage={gains.realizedPercent} percentageTitle="Realized return, including commissions, in the selected portfolio currency." detail={gains.realizedUsd===null?reason:null}/>
   <GainCard label="Total Gain" testId="total-gain" value={gains.totalUsd} percentage={metrics.totalPercent}
    percentageTitle="Portfolio time-weighted return (TWR) in the selected portfolio currency. purchases and redemptions are not gains or losses."
-   detail={gains.totalUsd===null?reason:<span className="mt-1 block" title={annualizedReason}>Annualized Yield <span className="font-mono">{percent(metrics.annualizedPercent)}</span>{metrics.annualizedStatus !== "unique" && <span className="sr-only"> {annualizedReason}</span>}</span>}/>
+   detail={gains.totalUsd===null?reason:<span className="block" title={annualizedReason}>Annualized Yield <span className="font-mono">{percent(metrics.annualizedPercent)}</span>{metrics.annualizedStatus !== "unique" && <span className="sr-only"> {annualizedReason}</span>}</span>}/>
 
  </section>;
 }
