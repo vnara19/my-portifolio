@@ -1,6 +1,6 @@
 /** Geographic exposure uses company/issuer countries, never a listing venue or fund domicile. */
 export const OTHER_COUNTRY = "Other";
-export const NO_COUNTRY = "Not Country-Specific";
+export const NO_COUNTRY = "Not Applicable";
 export type CountrySource = {label:string;url?:string;asOf?:string;retrievedAt?:string;note:string};
 export type CountryExposure = {weights:{country:string;weight:number}[];sources:CountrySource[]};
 export type CountrySecurity = {symbol:string;kind:"stock"|"fund";isin?:string|null;currency?:string};

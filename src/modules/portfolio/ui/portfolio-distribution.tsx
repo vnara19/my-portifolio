@@ -1,5 +1,5 @@
 "use client";
-import {countryExposureAt,OTHER_COUNTRY,NO_COUNTRY,type CountryExposure,type CountrySecurity} from "../domain/country-exposure";
+import {countryExposureAt,type CountryExposure,type CountrySecurity} from "../domain/country-exposure";
 import { useReportingCurrency } from "./reporting-currency-context";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -45,13 +45,12 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
     return {assetId:row.key,label:row.label,assetClass:"",productType:"",currency,valueUsd:row.valueUsd,unrealizedGainUsd:row.unrealizedGainUsd,sectorExposure:valid?candidate!:row.sectorExposure};
   })).sectors:null;
   const [countryLive,setCountryLive]=useState<{asOf:string;exposures:Record<string,CountryExposure|null>}|null>(null);
-  const [countryLoading,setCountryLoading]=useState(false);
   const countrySecurities=JSON.stringify(data.assets.flatMap(row=>row.countrySecurity?[row.countrySecurity]:[]));
   useEffect(()=>{
     if(view!=="countries"||!asOf||asOf!==new Date().toISOString().slice(0,10)||countrySecurities==="[]")return;
     const controller=new AbortController();let running=false;
     const load=async()=>{
-      if(running)return;running=true;setCountryLoading(true);
+      if(running)return;running=true;
       try{
         const securities=JSON.parse(countrySecurities) as CountrySecurity[];
         const exposures:Record<string,CountryExposure|null>={};
@@ -61,7 +60,7 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
         }
         if(!controller.signal.aborted)setCountryLive(previous=>({asOf,exposures:{...(previous?.asOf===asOf?previous.exposures:{}),...Object.fromEntries(Object.entries(exposures).filter(([,value])=>value!==null))}}));
       }catch{/* Retain the last public composition during a transient provider failure. */}
-      finally{running=false;if(!controller.signal.aborted)setCountryLoading(false);}
+      finally{running=false;}
     };
     void load();const timer=setInterval(()=>{if(document.visibilityState==="visible")void load();},5*60_000);
     return()=>{controller.abort();clearInterval(timer);};
@@ -101,17 +100,12 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
   const tooltipAnchor=activeSlice?point(activeSlice.middle,165):null;
   const activate=(row:DistributionRow)=>setHover(row.key);
   return <section id="alocacao" aria-labelledby="distribution-title" className="premium-panel mt-6 scroll-mt-32 rounded-[24px] p-5 sm:p-7">
-    <h2 id="distribution-title" className="text-base font-semibold tracking-[-0.025em]">Portfolio Distribution</h2>
+    <div className="flex items-center gap-2"><h2 id="distribution-title" className="text-base font-semibold tracking-[-0.025em]">Portfolio Distribution</h2>
+      {view==="countries"&&countryDistribution.countrySources.some(source=>source.url?.startsWith("https://tickerinside.com/"))?<a href="https://tickerinside.com/api/" target="_blank" rel="noreferrer" aria-label="Country data: TickerInside, CC BY 4.0" title="Country data: TickerInside · CC BY 4.0" className="rounded text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">ⓘ</a>:null}
+    </div>
     <div role="group" aria-label="Distribution view" className="mt-5 flex flex-wrap gap-1">
       {VIEWS.map(item=><button key={item.key} type="button" aria-pressed={view===item.key} onClick={()=>{setView(item.key);setHover(null);}} className={cn("rounded-lg px-3 py-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",view===item.key?"bg-white/10 text-foreground":"text-muted-foreground hover:bg-white/5 hover:text-foreground")}>{item.label}</button>)}
     </div>
-    {view==="countries"?<div className="mt-3 space-y-2 text-xs text-muted-foreground">
-      <p>{countryLoading?"Updating country breakdown… ":""}Other: {formatSharePercent(countryDistribution.countries.find(row=>row.key===OTHER_COUNTRY)?.share??0)} · Not country-specific: {formatSharePercent(countryDistribution.countries.find(row=>row.key===NO_COUNTRY)?.share??0)}. Weights include the whole portfolio.</p>
-      <p>Company and issuer countries, including available fund holdings. Trading venue, fund domicile and geographic revenues are different measures.</p>
-      <details><summary className="cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-ring">Sources and coverage</summary><ul className="mt-2 space-y-2">{countryDistribution.countrySources.map(source=><li key={`${source.label}:${source.asOf??""}`}>
-        {source.url?<a href={source.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{source.label}</a>:source.label}{source.asOf?` · Holdings ${source.asOf}`:source.retrievedAt?` · Retrieved ${source.retrievedAt.slice(0,10)}`:""}<span className="block">{source.note}</span>
-      </li>)}</ul><p className="mt-2">Other includes undisclosed countries, unclassified holdings and unavailable coverage. Bitcoin, physical precious metals, cash balances and the reviewed overnight-rate exposure are not assigned a country. Flexible cash funds need underlying holdings; their account country is not used. Current provider composition is unavailable for historical dates.</p></details>
-    </div>:null}
     {rows.length===0?<p className="py-12 text-center text-sm text-muted-foreground">No Holdings</p>:<div className="mt-4 grid min-w-0 items-center gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.2fr)]">
       <div className="relative mx-auto w-full" onMouseLeave={()=>setHover(null)}>
         <svg ref={chartRef} viewBox={`${CHART_LEFT} ${CHART_TOP} ${CHART_WIDTH} ${CHART_HEIGHT}`} className="block h-auto w-full overflow-hidden" role="group" aria-label={`${selected.label} distribution`}>

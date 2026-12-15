@@ -1524,7 +1524,7 @@ recorded issuer/deposit countries; Brazilian domestic debt and Tesouro Direto us
 Brazil. Listed stocks use Yahoo company-profile country, not exchange location or
 geographic revenues. Flexible cash funds do not inherit their account country.
 Bitcoin/crypto, cash balances, reviewed physical-metal ETCs and the reviewed CSH2
-overnight-rate exposure are kept in Not Country-Specific. Uncovered funds remain
+overnight-rate exposure are kept in Not Applicable. Uncovered funds remain
 Other, rather than inheriting their domicile, currency or collateral countries.
 
 The authenticated, same-origin `/api/quotes/countries` endpoint reads public data
@@ -1542,8 +1542,10 @@ of derivative notional exposure. No paid API or account is required.
 Public composition is cached for 24 hours, with four requests in parallel and
 small input batches. Five-minute visible-page checks retry transient failures;
 source failures retain the previous client result. Existing quote/FX refresh is
-unchanged. Source links, holdings dates, Other share and non-country-specific share
-are available under Countries. Historical screens never use later holdings or a
+unchanged. Countries keeps the same clean chart/table layout as other distribution views,
+without explanatory paragraphs or a source panel. TickerInside attribution, when
+its data is present, is a small linked information icon. Source provenance and
+holdings dates remain in the data model for validation. Historical screens never use later holdings or a
 current company profile. No quote, FX rate, ledger row or holding is written.
 
 All country weights use the same reporting-currency holdings and whole-portfolio
