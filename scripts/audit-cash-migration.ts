@@ -1,0 +1,36 @@
+/** Read-only migration proposal. No deposits, holdings or investment rows are written. */
+import "dotenv/config";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import { getPrismaClient } from "../src/lib/prisma";
+import { runAsUser, getUserDb } from "../src/lib/user-db";
+import { investmentCashLeg } from "../src/modules/portfolio/domain/investment-cash";
+import { planCashFunding, type CashLeg } from "../src/modules/portfolio/domain/cash-ledger";
+
+async function main() {
+  const base = getPrismaClient(); assert.ok(base, "Database unavailable.");
+  try {
+    const users = await base.user.findMany({ where: process.env.AUDIT_USER_EMAIL ? { email: process.env.AUDIT_USER_EMAIL } : {}, select: { id: true }, take: 2 });
+    assert.equal(users.length, 1, "Set AUDIT_USER_EMAIL explicitly when more than one user exists.");
+    const proposal = await runAsUser(users[0].id, async () => {
+      const db = (await getUserDb())!;
+      const rows = await db.positionTransaction.findMany({ orderBy: [{ occurredOn: "asc" }, { createdAt: "asc" }, { id: "asc" }], include: { position: { select: { asset: { select: { baseCurrency: true, assetType: true, cashAccount: true } } } } } });
+      const fingerprint = createHash("sha256").update(JSON.stringify(rows)).digest("hex");
+      const issues: { transaction: string; message: string }[] = [];
+      const legs: CashLeg[] = [];
+      rows.forEach((source, order) => {
+        try { const leg = investmentCashLeg(source, order); if (leg) legs.push(leg); }
+        catch (error) { issues.push({ transaction: source.id, message: error instanceof Error ? error.message : "Unknown cash amount." }); }
+      });
+      const plan = issues.length ? null : planCashFunding(legs);
+      return { fingerprint, sourceCount: rows.length, investmentMovements: legs.length, issues, deposits: plan?.deposits ?? [], endingBalances: plan ? Object.fromEntries([...plan.balances].map(([key, value]) => [key, value.toFixed()])) : null };
+    });
+    const output = process.env.CASH_MIGRATION_AUDIT_OUTPUT;
+    // Explicit private output only. Never print personal balances or individual transactions.
+    if (output) await writeFile(output, JSON.stringify(proposal, null, 2), { mode: 0o600, flag: "wx" });
+    console.log(JSON.stringify({ readOnly: true, sourceCount: proposal.sourceCount, investmentMovements: proposal.investmentMovements, proposedDeposits: proposal.deposits.length, issues: proposal.issues.length, currencies: Object.keys(proposal.endingBalances ?? {}), ready: !proposal.issues.length, privateReportWritten: Boolean(output) }));
+    if (proposal.issues.length) process.exitCode = 1;
+  } finally { await base.$disconnect(); }
+}
+main().catch(() => { console.error("The read-only cash audit failed. No financial records were changed."); process.exitCode = 1; });
