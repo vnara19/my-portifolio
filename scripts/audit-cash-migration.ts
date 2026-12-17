@@ -7,6 +7,9 @@ import { getPrismaClient } from "../src/lib/prisma";
 import { runAsUser, getUserDb } from "../src/lib/user-db";
 import { investmentCashLeg } from "../src/modules/portfolio/domain/investment-cash";
 import { planCashFunding, type CashLeg } from "../src/modules/portfolio/domain/cash-ledger";
+import { getMonthPositions } from "../src/modules/portfolio/application/get-month-positions";
+import { cashEnabled, cashSchemaAvailable } from "../src/modules/portfolio/application/cash";
+import { exportBackup, previewBackup } from "../src/modules/backup/application/backup";
 
 async function main() {
   const base = getPrismaClient(); assert.ok(base, "Database unavailable.");
@@ -30,6 +33,17 @@ async function main() {
     // Explicit private output only. Never print personal balances or individual transactions.
     if (output) await writeFile(output, JSON.stringify(proposal, null, 2), { mode: 0o600, flag: "wx" });
     console.log(JSON.stringify({ readOnly: true, sourceCount: proposal.sourceCount, investmentMovements: proposal.investmentMovements, proposedDeposits: proposal.deposits.length, issues: proposal.issues.length, currencies: Object.keys(proposal.endingBalances ?? {}), ready: !proposal.issues.length, privateReportWritten: Boolean(output) }));
+    if (process.argv.includes("--runtime")) await runAsUser(users[0].id, async () => {
+      const db = (await getUserDb())!;
+      const latest = await db.portfolioMonth.findFirst({ orderBy: { referenceDate: "desc" }, select: { referenceDate: true } });
+      const view = latest ? await getMonthPositions(latest.referenceDate) : null;
+      console.log(JSON.stringify({ readOnly: true, cashSchemaAvailable: await cashSchemaAvailable(db), cashEnabled: await cashEnabled(db), positionsReadWithoutCrash: Boolean(view), activePositions: view?.positions.filter(row => !row.liquidated).length ?? 0 }));
+      if (process.argv.includes("--backup")) {
+        const file = await exportBackup(); assert.ok(file);
+        const preview = await previewBackup(file); assert.ok(preview);
+        console.log(JSON.stringify({ readOnly: true, backupPreviewReady: true, version: file.version, investmentTransactions: file.tables.positionTransactions.length, cashMovements: file.tables.cashMovements.length }));
+      }
+    });
     if (proposal.issues.length) process.exitCode = 1;
   } finally { await base.$disconnect(); }
 }

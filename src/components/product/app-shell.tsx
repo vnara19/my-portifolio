@@ -1,4 +1,5 @@
 import {getReportingCurrency} from "@/modules/portfolio/application/reporting-preference";
+import { CashFundingDialog } from "@/modules/portfolio/ui/cash-funding-dialog";
 import {ReportingCurrencyProvider} from "@/modules/portfolio/ui/reporting-currency-context";
 
 /** Investment navigation, reporting-month selection and the most recent successful quote update. */
@@ -92,6 +93,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
       )}
     >
       {children}
+      <CashFundingDialog />
     </AppFrame></ReportingCurrencyProvider>
   );
 }

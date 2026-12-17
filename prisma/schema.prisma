@@ -44,6 +44,8 @@ model User {
   overtimeDays     OvertimeDay[]
   overtimeRules    OvertimeRule[]
   overtimePayments OvertimePayment[]
+  cashBooks        CashBook[]
+  cashMovements    CashMovement[]
 
   @@map("users")
 }
@@ -621,6 +623,43 @@ model PositionTransaction {
   @@map("position_transactions")
 }
 
+
+model CashBook {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("cash_books")
+}
+
+model CashMovement {
+  id                  String   @id @default(uuid()) @db.Uuid
+  userId              String   @map("user_id") @db.Uuid
+  kind                String
+  occurredOn          DateTime @map("occurred_on") @db.Date
+  currency            String
+  amount              Decimal  @db.Decimal(42, 20)
+  fxBrl               Decimal  @map("fx_brl") @db.Decimal(20, 8)
+  usdRateBrl          Decimal? @map("usd_rate_brl") @db.Decimal(20, 8)
+  eurRateBrl          Decimal? @map("eur_rate_brl") @db.Decimal(20, 8)
+  toCurrency          String?  @map("to_currency")
+  toAmount            Decimal? @map("to_amount") @db.Decimal(42, 20)
+  toFxBrl             Decimal? @map("to_fx_brl") @db.Decimal(20, 8)
+  feeCurrency         String?  @map("fee_currency")
+  fee                 Decimal  @default(0) @db.Decimal(42, 20)
+  sourceKey           String?  @map("source_key")
+  sourceTransactionId String?  @map("source_transaction_id") @db.Uuid
+  assetId             String?  @map("asset_id") @db.Uuid
+  accountId           String?  @map("account_id") @db.Uuid
+  scheduledOn         DateTime? @map("scheduled_on") @db.Date
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourceKey])
+  @@index([userId, occurredOn])
+  @@map("cash_movements")
+}
 
 model RateObservation {
   id           String   @id @default(uuid()) @db.Uuid

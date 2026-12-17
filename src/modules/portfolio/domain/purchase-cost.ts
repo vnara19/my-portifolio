@@ -40,7 +40,7 @@ export function recordedTradeFeeBrl(note: string | null): number {
 export function recordedTradeAmounts(input: {
   kind: string; quantity: Decimal; unitPriceBrl: Decimal | null;
   amountBrl: Decimal; note: string | null;
-}): { amountBrl: Decimal; feeBrl: Decimal; currency: PurchaseInput["currency"]; price: Decimal } | null {
+}): { amountBrl: Decimal; nativeAmount: Decimal; feeBrl: Decimal; currency: PurchaseInput["currency"]; price: Decimal } | null {
   const match = /^(Purchase|Sale): (\d+(?:\.\d+)?) × (USD|EUR|BRL) (\d+(?:\.\d+)?); commission (USD|EUR|BRL) (\d+(?:\.\d+)?); FX (\d+(?:\.\d+)?) BRL\/(USD|EUR|BRL)\./.exec(input.note ?? "");
   if (!match || match[3] !== match[5] || match[3] !== match[8] ||
     input.kind !== (match[1] === "Sale" ? "WITHDRAWAL" : "CONTRIBUTION") ||
@@ -51,9 +51,10 @@ export function recordedTradeAmounts(input: {
   if (fx.lte(0)) return null;
   const invested = new RegExp(` Invested ${match[3]} (\\d+(?:\\.\\d+)?)\\.`).exec(input.note ?? "");
   const principal = invested ? new Prisma.Decimal(invested[1]) : input.quantity.mul(price);
-  const amount = (match[1] === "Sale" ? principal.minus(fee) : principal.plus(fee)).mul(fx);
+  const nativeAmount = match[1] === "Sale" ? principal.minus(fee) : principal.plus(fee);
+  const amount = nativeAmount.mul(fx);
   if (!price.mul(fx).toDecimalPlaces(8).eq(input.unitPriceBrl) || !amount.toDecimalPlaces(2).eq(input.amountBrl)) return null;
-  return { amountBrl: amount, feeBrl: fee.mul(fx), currency: match[3] as PurchaseInput["currency"], price };
+  return { amountBrl: amount, nativeAmount, feeBrl: fee.mul(fx), currency: match[3] as PurchaseInput["currency"], price };
 }
 
 /** Recover the original all-in bond payment without BRL storage rounding. */

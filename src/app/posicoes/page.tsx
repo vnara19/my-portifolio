@@ -1,4 +1,5 @@
 import { getOverviewData } from "@/modules/portfolio/application/get-overview-data";
+import { getCashPanel } from "@/modules/portfolio/application/get-cash-panel";
 import { getOverviewPerformance } from "@/modules/portfolio/application/get-overview-performance";
 import { overviewPerformanceMetrics } from "@/modules/portfolio/domain/overview-performance-metrics";
 import { getReportingCurrency } from "@/modules/portfolio/application/reporting-preference";
@@ -45,10 +46,11 @@ export default async function PositionsPage({
   const asOf = overview?.history.find(point => point.month === monthKey)?.day ?? `${monthKey}-31`;
   const metrics = overviewPerformanceMetrics(performance, asOf);
   const summary = overview ? { currency, value: overview.reporting.total[currency], daily: metrics.dailyUsd, dailyPercent: metrics.dailyPercent, totalGain: overview.gains.totalUsd } : null;
+  const cash = await getCashPanel(month?.referenceDay);
 
   return (
     <AppShell active="positions" performance={selected?.month===months.at(-1)?.month?performance:undefined} months={months} selectedMonth={selected?.month ?? null}>
-      <PositionsWorkspace summary={summary} initialColumns={savedColumns} month={month && holdings ? {...month,positions:holdings.positions} : month} catalog={catalog} ledger={ledger} analytics={holdings?.data} />
+      <PositionsWorkspace cash={cash} summary={summary} initialColumns={savedColumns} month={month && holdings ? {...month,positions:holdings.positions} : month} catalog={catalog} ledger={ledger} analytics={holdings?.data} />
     </AppShell>
   );
 }

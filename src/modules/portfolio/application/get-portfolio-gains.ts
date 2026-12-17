@@ -1,4 +1,6 @@
 import { treasuryEntitlements } from "../domain/us-treasury-market";
+import { cashEnabled, getCashState, cashReceiptDivisor } from "./cash";
+import { recordedCashReceiptBrl } from "../domain/cash-receipt-cost";
 import { historicalClosingValues } from "./historical-closing-values";
 import { recordedBondAcquisition, recordedTradeAmounts, recordedTradeFeeBrl } from "../domain/purchase-cost";
 import { reportingFxSeries, reportingUnitHistory, tradeReportingFx } from "../domain/trade-reporting-fx";
@@ -22,7 +24,7 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
     db.positionTransaction.findMany({
       where: { occurredOn: { lt: end }, position: { ...filter, portfolioMonth: { referenceDate: { lte: referenceDate } } } },
       orderBy: [{ occurredOn: "asc" }, { createdAt: "asc" }, { id: "asc" }],
-      select: { kind: true, createdAt: true, occurredOn: true, quantity: true, unitPriceBrl: true, amountBrl: true, transferId: true, note: true, position: { select: { accountId: true, assetId: true } } },
+      select: { id: true, kind: true, createdAt: true, occurredOn: true, quantity: true, unitPriceBrl: true, amountBrl: true, transferId: true, note: true, position: { select: { accountId: true, assetId: true } } },
     }),
     db.position.findMany({ where: { ...filter, portfolioMonth: { referenceDate }, quantity: { gt: 0 } }, select: { accountId: true, assetId: true, quantity: true, totalBrl: true, asset: { select: { fixedIncomeContract: true, quoteSymbol: true } } } }),
     db.dailyQuote.findMany({ where: { symbol: { in: ["USD", "EUR"] }, quoteDate: { lt: end } }, orderBy: { quoteDate: "asc" }, select: { symbol: true, quoteDate: true, valueBrl: true, provider: true, fetchedAt: true } }),
@@ -37,7 +39,9 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
   const holding = (row: { accountId: string; assetId: string }) => `${row.accountId}:${row.assetId}`;
   const bonds = new Map(bondAssets.map((asset) => [asset.id, readInternationalBond(asset.fixedIncomeContract)]));
   const treasuryTransactions=[...transactions];
-  const groups=new Map(treasuryTransactions.filter(row=>bonds.get(row.position.assetId)?.treasuryMarket).map(row=>[holding(row.position),row]));
+  const integratedCash = await cashEnabled(db);
+  const cashReceipts = new Map(((integratedCash ? await getCashState() : null)?.movements ?? []).flatMap(row => row.sourceTransactionId ? [[row.sourceTransactionId, row] as const] : []));
+  const groups=new Map(treasuryTransactions.filter(row=>!integratedCash && bonds.get(row.position.assetId)?.treasuryMarket).map(row=>[holding(row.position),row]));
   const through=new Date(Math.min(Date.now(),end.getTime()-86400000)).toISOString().slice(0,10);
   for(const [key,template] of groups){
     const bond=bonds.get(template.position.assetId)!;
@@ -61,8 +65,9 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
     const bond = bonds.get(row.position.assetId);
     const acquisition = bond ? recordedBondAcquisition(row) : null;
     const fx = row.note?.includes("Missing Treasury coupon FX.") ? null : tradeReportingFx(row.occurredOn.toISOString().slice(0,10), row.note, target, dailyRates);
-    const usdRate = fx?.divisor ?? null;
-    const movement: GainMovement = { holding: key, kind: row.kind, quantity: row.quantity, amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note ?? "")?.[1] ?? exact?.amountBrl ?? acquisition?.amountBrl ?? row.amountBrl, usdRate, transferId: row.transferId, assetId: row.position.assetId, day: row.occurredOn.toISOString().slice(0, 10), feeBrl: exact?.feeBrl ?? recordedTradeFeeBrl(row.note), costRecoveryUsd: 0 };
+    const receipt = cashReceipts.get(row.id);
+    const usdRate = receipt ? cashReceiptDivisor(receipt, target) : fx?.divisor ?? null;
+    const movement: GainMovement = { holding: key, kind: row.kind, quantity: row.quantity, amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note ?? "")?.[1] ?? exact?.amountBrl ?? acquisition?.amountBrl ?? recordedCashReceiptBrl(row) ?? row.amountBrl, usdRate, transferId: row.transferId, assetId: row.position.assetId, day: row.occurredOn.toISOString().slice(0, 10), feeBrl: exact?.feeBrl ?? recordedTradeFeeBrl(row.note), costRecoveryUsd: 0 };
     // Both the holdings list and scoped detail need the same acquisition basis.
     if (fx && row.kind === "CONTRIBUTION") {
       const bankDebt = bankDebtAssets.has(row.position.assetId) && row.quantity.gt(0);

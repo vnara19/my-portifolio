@@ -7,11 +7,12 @@ unchanged. Canonical trade notes recover original precision only when their
 quantity, price and rounded payment reconcile with the stored ledger. Otherwise
 the stored values remain authoritative. Current FX never replaces acquisition FX.
 
-Overview gains are calculated once in EUR, then expressed in USD at current FX,
-as requested. Portfolio NAV remains the entire holdings value in USD/EUR/BRL.
-Asset pages use the asset's native reporting currency. Monthly balance changes
-in USD include the effects of changing FX and are distinct from the Overview's
-EUR-reference return. No wallet or cash account is created.
+Settings selects USD, EUR or BRL for portfolio monetary gains, daily TWR,
+XIRR and Analysis, using dated acquisition/flow FX and dated current valuation FX.
+Asset pages retain native reporting. Legacy EUR-reference audit results below
+retain their original scope and are not restated. Integrated cash books include
+native cash in portfolio NAV; legacy backups without a cash book retain their
+investments-only scope until explicitly reconciled.
 
 Open gain equals value minus open principal, excluding acquisition commission.
 Commission is realized expense once, including on open purchases. Sales remove
@@ -250,3 +251,38 @@ in Table regardless of selected lines. Twenty targeted tests cover unchanged
 portfolio drawdown/volatility behavior, independent USD/EUR/BRL controls, funding,
 initial fees, normalized wealth reuse, missing coverage and period boundaries.
 Mouse/touch and visual verification remain user-owned.
+
+
+## Integrated cash scope — 16 December 2026
+
+For an active cash book, the same daily TWR equation applies to investment value
+plus native cash converted at dated valuation references. Purchases, sales,
+confirmed coupons, redemptions and FX exchanges are internal. Only actual cash
+deposits and withdrawals provide the portfolio's gross external flows. Individual
+security TWR retains trade and distribution flows; no cash flow is removed from
+an individual asset simply because it is internal to the aggregate portfolio.
+Cash-only funding and withdrawal dates are mandatory observation boundaries.
+XIRR consumes these same portfolio flows and total terminal value.
+
+Cash balances never change denomination when Settings changes. External cash
+movements preserve captured USD/EUR reference rates. Linked investment cash
+payments preserve their original execution/reference conventions, so monetary
+cash FX attribution cancels storage-bridge differences rather than creating a
+second acquisition cost. Cash FX uses average cost on spending/conversion;
+remaining currency gains are unrealized. FX principal spread and separately
+recorded fees affect gain exactly once. Missing FX remains unavailable.
+
+Forecast coupons are not actual income or spendable cash. User-confirmed net
+amount/date are recorded once, without inferred personal tax. Pending maturity
+principal remains a holding receivable until receipt confirmation; the confirmed
+net proceeds then move to cash. Acquired bond interest is recovered from cost
+once, and later cost-valued snapshots reflect that recovery. No historical deposit
+is fabricated on receipt or reinvestment. Confirmations are idempotent and backups
+preserve the same economic identity after IDs are remapped.
+
+The initial private migration proposal covers 96 investment transactions with 93
+native deposits, reusing both existing sales. It changes no investment ledger row.
+Activation remains blocked pending independent identification of the configured
+Neon branch; no production migration is authorized. Financial write tests use
+only disposable isolated schemas, including funding rollback, undo, same-day
+spending, concurrent edits, receipt confirmation and backup restore.

@@ -1,6 +1,8 @@
 
 /** Versioned per-user backup. Validate every table, field and reference before a transactional replacement; shared quotes are inserted only when missing. */
 import { randomUUID } from "node:crypto";
+import { cashEnabled, cashSchemaAvailable, readCashLedger } from "@/modules/portfolio/application/cash";
+import { replayCash } from "@/modules/portfolio/domain/cash-ledger";
 
 import { Prisma } from "@/generated/prisma/client";
 import { DEFAULT_TARGETS_LOCK_KEY, MONTH_ROLLOVER_LOCK_KEY, QUOTE_REFRESH_LOCK_KEY } from "@/lib/advisory-locks";
@@ -54,6 +56,8 @@ type TableSpec = {
 const OWNED = ["userId"];
 
 const TABLE_SPECS: Record<BackupTableKey, TableSpec> = {
+  cashBooks: { model: "cashBook", table: "cash_books", fields: Prisma.CashBookScalarFieldEnum, omit: OWNED },
+  cashMovements: { model: "cashMovement", table: "cash_movements", fields: Prisma.CashMovementScalarFieldEnum, omit: OWNED, references: { sourceTransactionId: "positionTransactions", assetId: "assets", accountId: "accounts" } },
   dataImports: { model: "dataImport", table: "data_imports", fields: Prisma.DataImportScalarFieldEnum, omit: OWNED },
   institutions: {
     model: "institution",
@@ -155,6 +159,7 @@ function keepActiveTargetPlans(tables: RawTables): RawTables {
 
 
 const UPGRADES: Record<number, (tables: RawTables) => RawTables> = {
+  5: tables => ({ ...tables, cashBooks: [], cashMovements: [] }),
 
 
   1: (tables) => {
@@ -263,7 +268,7 @@ async function quoteSymbolsOf(client: Transaction) {
     client.manualQuote.findMany({ distinct: ["symbol"], select: { symbol: true } }),
   ]);
   return [
-    ...new Set(["USD", ...assets.map((asset) => asset.quoteSymbol!), ...manual.map((quote) => quote.symbol)]),
+    ...new Set(["USD", "EUR", ...assets.map((asset) => asset.quoteSymbol!), ...manual.map((quote) => quote.symbol)]),
   ].sort();
 }
 
@@ -285,6 +290,7 @@ export async function exportBackup(now = new Date()): Promise<BackupFile | null>
       const result = {} as Record<BackupTableKey, BackupRow[]>;
 
       for (const { key } of BACKUP_TABLES) {
+        if ((key === "cashBooks" || key === "cashMovements") && !await cashSchemaAvailable(transaction)) { result[key] = []; continue; }
         const fields = new Set(fieldsOf(key));
         const rows = await delegate(transaction, key).findMany({
           where: scopeOf(key, symbols),
@@ -414,6 +420,7 @@ async function currentCounts(client: Transaction): Promise<BackupCounts> {
   const symbols = await quoteSymbolsOf(client);
   const counts = {} as BackupCounts;
   for (const { key } of BACKUP_TABLES) {
+    if ((key === "cashBooks" || key === "cashMovements") && !await cashSchemaAvailable(client)) { counts[key] = 0; continue; }
     counts[key] = await delegate(client, key).count({ where: scopeOf(key, symbols) });
   }
   return counts;
@@ -507,9 +514,12 @@ export async function restoreBackup(input: unknown, options: { trustedSharedQuot
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${MONTH_ROLLOVER_LOCK_KEY})`;
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${QUOTE_REFRESH_LOCK_KEY})`;
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${DEFAULT_TARGETS_LOCK_KEY})`;
+      const hasCashSchema = await cashSchemaAvailable(transaction);
+      if (!hasCashSchema && (rows.cashBooks.length || rows.cashMovements.length)) throw new BackupValidationError("This backup requires cash support before it can be restored.");
 
 
       for (const { key, shared } of [...BACKUP_TABLES].reverse()) {
+        if ((key === "cashBooks" || key === "cashMovements") && !hasCashSchema) continue;
         if (!shared) {
           await delegate(transaction, key).deleteMany();
         }
@@ -529,8 +539,13 @@ export async function restoreBackup(input: unknown, options: { trustedSharedQuot
         }
       }
       const prepared = await replaceTakenIds(transaction, rows);
+      for (const row of prepared.cashMovements) if (row.assetId && row.accountId && row.scheduledOn) {
+        const scheduled = row.scheduledOn instanceof Date ? row.scheduledOn.toISOString().slice(0, 10) : String(row.scheduledOn).slice(0, 10);
+        row.sourceKey = `${row.kind}:${row.assetId}:${row.accountId}:${scheduled}`;
+      }
 
       for (const { key, shared } of BACKUP_TABLES) {
+        if ((key === "cashBooks" || key === "cashMovements") && !hasCashSchema) continue;
         if(shared && !options.trustedSharedQuotes)continue;
         const data = shared
           ? prepared[key].map((row) => Object.fromEntries(Object.entries(row).filter(([field]) => field !== "id")))
@@ -544,6 +559,8 @@ export async function restoreBackup(input: unknown, options: { trustedSharedQuot
         }
       }
 
+      if (await cashEnabled(transaction)) replayCash((await readCashLedger(transaction)).legs);
+      else if (hasCashSchema && await transaction.cashMovement.findFirst({ select: { id: true } })) throw new BackupValidationError("Cash transactions require an enabled cash ledger.");
       const counts = await currentCounts(transaction);
       const expected = countsOf(rows);
       const mismatch = BACKUP_TABLES.find(({ key, shared }) => !shared && counts[key] !== expected[key]);

@@ -9,7 +9,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { XIcon } from "@phosphor-icons/react/dist/ssr";
 import { useState, useTransition, type ReactNode } from "react";
 
-import { addTransactionAction, updateTransactionAction, type EditActionResult } from "@/app/actions/edit-month";
+import { addTransactionAction, updateTransactionAction, type EditActionResult } from "./cash-aware-actions";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Picker } from "@/components/ui/picker";
 import { cn } from "@/lib/utils";

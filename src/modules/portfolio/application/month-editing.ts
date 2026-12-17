@@ -1,4 +1,6 @@
 import { databaseReads } from "@/lib/database-reads";
+import { cashEnabled, cashSchemaAvailable, createCashBook, validateInvestmentCash } from "./cash";
+import { CashBalanceError } from "../domain/cash-ledger";
 import { isUsTreasuryIdentifier } from "../domain/fixed-income-navigation";
 import { prepareTreasuryMarket } from "@/modules/quotes/infrastructure/us-treasury-market";
 import { isCashKind } from "../domain/asset-kinds";
@@ -176,7 +178,7 @@ type SnapshotTransaction = {
   createdAt: Date;
 };
 
-type MonthSnapshot = { positions: SnapshotPosition[]; quotes: SnapshotQuote[]; transactions: SnapshotTransaction[] };
+type MonthSnapshot = { positions: SnapshotPosition[]; quotes: SnapshotQuote[]; transactions: SnapshotTransaction[]; cash?: Prisma.CashMovementGetPayload<object>[] };
 
 
 type CreatedEntities = {
@@ -195,6 +197,7 @@ type UndoEntry = { userId: string } & (
       fingerprint: string;
       expiresAt: number;
       created?: CreatedEntities;
+      cashCreated?: Prisma.CashMovementGetPayload<object>[];
 
       assets?: AssetState[];
       carried?: boolean;
@@ -1466,6 +1469,11 @@ export async function undoChange(token: string) {
         await transaction.portfolioMonth.delete({ where: { id: month.id } });
         return { referenceDate: month.referenceDate, deleted: true };
       }
+      if (entry.cashCreated?.length) {
+        const currentCash = await transaction.cashMovement.findMany({ where: { id: { in: entry.cashCreated.map(row => row.id) } }, orderBy: { id: "asc" } });
+        if (JSON.stringify(currentCash) !== JSON.stringify(entry.cashCreated)) throw new MonthEditError("The linked cash movement changed. This purchase cannot be undone safely.");
+        await transaction.cashMovement.deleteMany({ where: { id: { in: currentCash.map(row => row.id) } } });
+      }
 
       if (entry.carried) {
         const known = new Set((entry.following ?? []).map((later) => later.monthId));
@@ -1493,6 +1501,8 @@ export async function undoChange(token: string) {
       if (entry.created) {
         await removeUnusedCreated(transaction, entry.created);
       }
+
+      await validateInvestmentCash(transaction);
 
       return { referenceDate: month.referenceDate, deleted: false };
     },
@@ -1569,10 +1579,16 @@ export async function withUndo(
         // Serialize edits so simultaneous trades cannot spend the same units twice.
         await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}), hashtext(${"portfolio-edits"}))`;
         const month = await assertEditable(transaction, monthId);
+        if (await cashSchemaAvailable(transaction) && !await cashEnabled(transaction) && !await transaction.positionTransaction.findFirst({ select: { id: true } })) {
+          await createCashBook(transaction);
+        }
+        const previousCashIds = new Set(await cashEnabled(transaction) ? (await transaction.positionTransaction.findMany({ select: { id: true } })).map(row => row.id) : []);
+        const previousMovements = await cashEnabled(transaction) ? (await transaction.cashMovement.findMany({ select: { id: true } })).map(row => row.id) : [];
         const before = await readSnapshot(transaction, month);
         const later = (options.carryForward || options.linkedMonths) ? await transaction.portfolioMonth.findMany({ where: { referenceDate: { gt: month.referenceDate } }, orderBy: { referenceDate: "asc" }, select: { id: true, referenceDate: true } }) : [];
         const previous = await readSnapshots(transaction, later);
         const extras = await mutate(transaction, month);
+        await validateInvestmentCash(transaction, previousCashIds);
         const after = await readSnapshot(transaction, month);
         if (options.carryForward) {
           try { await carryDatedPositions(transaction, month, before.positions, after.positions); }
@@ -1587,6 +1603,7 @@ export async function withUndo(
           fingerprint: fingerprint(after),
           expiresAt: Date.now() + UNDO_TTL_MS,
           created: extras?.created,
+          cashCreated: await cashEnabled(transaction) ? await transaction.cashMovement.findMany({ where: { id: { notIn: previousMovements } }, orderBy: { id: "asc" } }) : [],
           assets: extras?.assets,
           following,
           carried: options.carryForward || options.linkedMonths,
@@ -1597,7 +1614,7 @@ export async function withUndo(
       { maxWait: 10_000, timeout: 60_000 },
     );
   } catch (error) {
-    if (error instanceof MonthEditError) {
+    if (error instanceof MonthEditError || error instanceof CashBalanceError) {
       throw error;
     }
 
@@ -1685,7 +1702,9 @@ async function readSnapshots(
   });
 
   const positionMonths = new Map(positions.map(position => [position.id, position.portfolioMonthId]));
+  const cash = await cashEnabled(transaction) ? await transaction.cashMovement.findMany({ where: { OR: months.map(month => ({ occurredOn: { gte: month.referenceDate, lte: lastDayOf(month.referenceDate) } })) }, orderBy: { id: "asc" } }) : [];
   return months.map(month => ({
+    cash: cash.filter(row => row.occurredOn >= month.referenceDate && row.occurredOn <= lastDayOf(month.referenceDate)),
     positions: positions.filter(position => position.portfolioMonthId === month.id).map(({ portfolioMonthId, ...position }) => { void portfolioMonthId; return position; }),
     quotes: quotes.filter(quote => quote.referenceDate.getTime() === month.referenceDate.getTime()).map(({ referenceDate, ...quote }) => { void referenceDate; return quote; }),
     transactions: transactions.filter(entry => positionMonths.get(entry.positionId) === month.id),
@@ -1697,6 +1716,10 @@ async function restoreSnapshot(
   month: { id: string; referenceDate: Date },
   snapshot: MonthSnapshot,
 ) {
+  if (snapshot.cash && await cashSchemaAvailable(transaction)) {
+    await transaction.cashMovement.deleteMany({ where: { occurredOn: { gte: month.referenceDate, lte: lastDayOf(month.referenceDate) } } });
+    if (snapshot.cash.length) await transaction.cashMovement.createMany({ data: snapshot.cash });
+  }
   const keepPositionIds = snapshot.positions.map((position) => position.id);
   await transaction.position.deleteMany({
     where: { portfolioMonthId: month.id, id: { notIn: keepPositionIds } },

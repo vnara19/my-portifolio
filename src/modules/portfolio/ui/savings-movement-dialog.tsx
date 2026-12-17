@@ -3,7 +3,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { ArrowsDownUpIcon, XIcon } from "@phosphor-icons/react/dist/ssr";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { getSavingsManagerAction } from "@/app/actions/savings";
+import { getSavingsManagerAction } from "./cash-aware-savings";
 import { SavingsManager } from "./savings-form";
 import { backdropClass, centeredPopupClass, secondaryButtonClass } from "./edit-dialogs";
 import type { Savings, SavingsCalculation } from "../domain/savings";

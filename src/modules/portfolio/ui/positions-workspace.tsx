@@ -1,4 +1,6 @@
 "use client";
+import { CashPanel } from "./cash-panel";
+import type { CashPanelData } from "../application/get-cash-panel";
 import type { ReportingCurrency } from "../domain/reporting-preference";
 import { useReportingCurrency } from "./reporting-currency-context";
 import {savePositionColumnsAction} from "@/app/actions/position-columns";
@@ -88,7 +90,9 @@ export function PositionsWorkspace({
   analytics = {},
   initialColumns = DEFAULT_POSITION_COLUMNS,
   summary,
+  cash,
 }: {
+  cash?: CashPanelData;
   summary?: {currency: ReportingCurrency; value:number|null; daily:number|null; dailyPercent:number|null; totalGain:number|null}|null;
   initialColumns?: string[];
   month: MonthPositions | null;
@@ -213,6 +217,7 @@ export function PositionsWorkspace({
     return (
       <>
         <EmptyPositions month={month} catalog={catalog} />
+        {cash ? <div className="mx-auto w-full max-w-[1472px] px-5 sm:px-7 xl:px-12"><CashPanel data={cash} /></div> : null}
         {ledger && month ? <div className="mx-auto w-full max-w-[1472px] px-5 pb-24 sm:px-7 xl:px-12"><PortfolioLedgerPanel ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} /></div> : null}
         <EditToast toast={toast} onDismiss={dismissToast} onUndo={undo} undoing={isUndoing} />
       </>
@@ -457,6 +462,7 @@ export function PositionsWorkspace({
       </section>
 
       {ledger ? <PortfolioLedgerPanel ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} /> : null}
+      {cash ? <CashPanel data={cash} /> : null}
 
       <PositionFormDialog
         open={form.open}

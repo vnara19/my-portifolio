@@ -2,11 +2,14 @@
 /** Scope the PostgreSQL adapter and search_path to the schema explicitly supplied in DATABASE_URL. */
 import { PrismaPg } from "@prisma/adapter-pg";
 import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+import { createHash } from "node:crypto";
 
-import { PrismaClient } from "@/generated/prisma/client";
+import { Prisma, PrismaClient } from "@/generated/prisma/client";
+const schemaRevision = JSON.stringify(Object.entries(Prisma).filter(([key]) => key === "ModelName" || key.endsWith("ScalarFieldEnum")));
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
+  prismaRevision?: string;
 };
 
 
@@ -30,6 +33,11 @@ export function getPrismaClient() {
   if (!connectionString) {
     return null;
   }
+  // Next development reloads modules while retaining global clients. Replace a
+  // client generated before a model/field change rather than reusing it. The
+  // connection hash also prevents a changed development URL reusing another DB.
+  const revision = createHash("sha256").update(schemaRevision).update(connectionString).digest("hex");
+  if (globalForPrisma.prisma && (globalForPrisma.prismaRevision !== revision || !("cashBook" in globalForPrisma.prisma))) globalForPrisma.prisma = undefined;
 
   if (!globalForPrisma.prisma) {
     const schema = databaseSchema(connectionString);
@@ -37,6 +45,7 @@ export function getPrismaClient() {
       ? new PrismaPg({ connectionString, options: `-c search_path="${schema}"` }, { schema })
       : new PrismaPg({ connectionString });
     globalForPrisma.prisma = new PrismaClient({ adapter });
+    globalForPrisma.prismaRevision = revision;
   }
 
   return globalForPrisma.prisma;

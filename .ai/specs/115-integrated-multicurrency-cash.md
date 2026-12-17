@@ -31,14 +31,14 @@ quantities, purchase terms and authentication data.
 - Add-position Cash must route to the cash ledger, not create another investment.
   Existing static cash holdings require reconciliation, never silent deletion.
 
-## Receipts: decision pending
+## Confirmed receipt behavior
 
-The user requests editable confirmation when a scheduled bond coupon is due.
-The outstanding question is whether predicted coupons/redemptions are spendable
-before confirmation. Recommended: Pending confirmation is visible but is not
-available cash; confirm actual payment date, gross amount, tax, fees and net.
-Actual receipt must be idempotent and attributable to its security/payment.
-Never charge a tax twice or treat redemption principal as income.
+Victor confirmed on 16 December: projections are Pending confirmation and are
+never spendable. The confirmation form has only actual received amount and date,
+prefilled from reliable contractual information when available. The user can
+adjust either. Do not ask for separate gross amount, tax or fee inputs. Record
+actual net receipt once, attributed to the scheduled security/payment. Redemption
+principal is not income. Missing reliable projected amounts remain blank.
 
 Existing contractual Treasury coupon observations already affect some metrics.
 They must be matched/reconciled with confirmed receipts, not counted again.
@@ -88,12 +88,29 @@ sales, maturity/receipt duplication, exchanges, retained proceeds, TWR funding
 neutrality, cash FX gains, backup/restore and user isolation. UI verification is
 user-owned. No production migration or release without explicit approval.
 
-## Preparatory implementation
+## Implementation and activation status
 
-`cash-ledger.ts` provides exact native replay, overdraft errors, migration
-shortfall planning and explicit exchange legs. `investment-cash.ts` recovers
-fee-inclusive native trades and bond payments without current FX or BRL storage
-rounding. Unknown foreign amounts and unresolved legacy cash/opening holdings
-fail closed. `scripts/audit-cash-migration.ts` is read-only and prints only counts;
-an optional private report is created exclusively with permissions 0600.
-These modules are not connected to active writes or displayed portfolio metrics.
+The full cash path is implemented behind the additive schema and per-user cash
+book. Legacy portfolios remain usable before activation. Entry forms retain their
+existing investment fields. An insufficient-cash modal follows submission, with
+editable prefilled date/amount and Cancel/Add. The failed first attempt rolls back;
+explicit Add authorizes a second atomic deposit-plus-purchase attempt. Increased
+funding leaves cash available; insufficient or late funding remains blocked.
+
+Cash balances, separate native transactions, payment confirmation, currency
+exchanges, NAV/allocation, monetary gain, TWR/XIRR, Analysis, CSV and version-6 JSON
+backup are connected. Version-5 restore retains legacy scope until reconciliation.
+Generated Prisma metadata/connection identity invalidate stale client reuse.
+
+The local production build passed. Financial/unit checks and disposable-schema
+integration checks cover rollback, same-day funding, concurrent spending, undo,
+receipt cost recovery, duplicate confirmation and backup remapping. User owns
+visual testing; no portfolio browser visual testing was run.
+
+Activation is blocked by automatic approval review because the configured Neon
+endpoint has not been independently proven to be development. The migration and
+93 deposits have not been applied to real data. The user prefers no Brave/browser
+access; a Neon connector was requested to identify the project/branch in chat.
+Persistent activation requires that identity check, a private backup, pinned
+endpoint, unchanged source fingerprint and idempotent application. There is no
+Preview/Production deployment or change to Vercel usage.

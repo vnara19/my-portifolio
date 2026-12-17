@@ -1,4 +1,8 @@
 import {incomeMetadata} from "../domain/fixed-income-exposure";
+import { getCashState } from "./cash";
+import { getCashFx } from "./cash-valuation";
+import { cashGains, cashValue, cashValuationFx } from "../domain/cash-reporting";
+import { replayCash } from "../domain/cash-ledger";
 import {holdingCountryMetadata} from "../domain/country-exposure";
 import type { ReportingCurrency } from "../domain/reporting-preference";
 import { sectorExposure } from "../domain/sector-exposure";
@@ -29,6 +33,7 @@ export type OverviewHistoryPoint = {
   day?: string;
   date: Date;
   totalBrl: number;
+  cashBrl?: number;
   totalUsd?: number | null;
   totalEur?: number | null;
   totalReference?: number | null;
@@ -114,7 +119,9 @@ const requestOverviewData=cache(async function requestOverviewData(referenceKey:
     const selected = months[selectedIndex];
 
     if (!selected) return null;
-    if (!months.some((month) => month.positions.length > 0) && !(await prisma.positionTransaction.findFirst({ select: { id: true } }))) return null;
+    const cash = await getCashState();
+    const cashFx = cash ? await getCashFx() : null;
+    if (!months.some((month) => month.positions.length > 0) && !cash?.movements.length && !(await prisma.positionTransaction.findFirst({ select: { id: true } }))) return null;
 
     const closingValues = await historicalClosingValues(selected.referenceDate, selected.positions.flatMap(p=>p.asset.quoteSymbol?[p.asset.quoteSymbol]:[]));
     for (const position of selected.positions) {
@@ -162,9 +169,9 @@ const requestOverviewData=cache(async function requestOverviewData(referenceKey:
     const yearAgoHistory = byTime.get(yearAgoMonth.getTime()) ?? null;
     const firstHistory = history.find((point) => point.date.getTime() >= PERIOD_START.getTime()) ?? history[0];
     const beforePeriodStart = selected.referenceDate.getTime() < firstHistory.date.getTime();
-    const changeBrl = previousHistory ? selectedHistory.totalBrl - previousHistory.totalBrl : null;
-    const change12mBrl = yearAgoHistory ? selectedHistory.totalBrl - yearAgoHistory.totalBrl : null;
-    const changeSinceStartBrl =
+    let changeBrl = previousHistory ? selectedHistory.totalBrl - previousHistory.totalBrl : null;
+    let change12mBrl = yearAgoHistory ? selectedHistory.totalBrl - yearAgoHistory.totalBrl : null;
+    let changeSinceStartBrl =
       selected.referenceDate.getTime() > firstHistory.date.getTime()
         ? selectedHistory.totalBrl - firstHistory.totalBrl
         : null;
@@ -197,14 +204,36 @@ const requestOverviewData=cache(async function requestOverviewData(referenceKey:
       rates.set(quote.symbol, quote.valueBrl.toNumber());
       fxByMonth.set(key, rates);
     }
+    const selectedFx = fxByMonth.get(selectedHistory.month);
+    usdRate ??= selectedFx?.get("USD") ?? null;
+    eurRate ??= selectedFx?.get("EUR") ?? null;
+    if (cash && cashFx) for (const point of history) {
+      const monthEnd = new Date(Date.UTC(point.date.getUTCFullYear(), point.date.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+      const on = monthEnd < new Date().toISOString().slice(0, 10) ? monthEnd : new Date().toISOString().slice(0, 10);
+      const rates = fxByMonth.get(point.month) ?? new Map<string, number>();
+      if (!rates.has("USD")) { const rate = cashFx("USD", "BRL", on); if (rate !== null) rates.set("USD", rate); }
+      if (!rates.has("EUR")) { const rate = cashFx("EUR", "BRL", on); if (rate !== null) rates.set("EUR", rate); }
+      fxByMonth.set(point.month, rates);
+      if (point === selectedHistory) { usdRate ??= rates.get("USD") ?? null; eurRate ??= rates.get("EUR") ?? null; }
+      const pointFx = cashValuationFx({ USD: point === selectedHistory ? usdRate : rates.get("USD") ?? null, EUR: point === selectedHistory ? eurRate : rates.get("EUR") ?? null }, cashFx, on);
+      const value = cashValue(cash.legs, on, "BRL", pointFx);
+      if (value === null) throw new Error("Cash valuation is unavailable.");
+      point.cashBrl = value;
+      point.totalBrl += value;
+      point.byClass.Cash = (point.byClass.Cash ?? 0) + value;
+      for (const [code, balance] of replayCash(cash.legs, on).balances) {
+        const fx = pointFx(code, "BRL", on);
+        if (fx !== null) point.byCurrency[code] = (point.byCurrency[code] ?? 0) + balance.mul(fx).toNumber();
+      }
+    }
+    changeBrl = previousHistory ? selectedHistory.totalBrl - previousHistory.totalBrl : null;
+    change12mBrl = yearAgoHistory ? selectedHistory.totalBrl - yearAgoHistory.totalBrl : null;
+    changeSinceStartBrl = selected.referenceDate > firstHistory.date ? selectedHistory.totalBrl - firstHistory.totalBrl : null;
     const amountsFor = (point: OverviewHistoryPoint | null) => {
       if (!point) return null;
       const rates = fxByMonth.get(point.month);
       return reportingAmounts(point.totalBrl, rates?.get("USD") ?? null, rates?.get("EUR") ?? null);
     };
-    const selectedFx = fxByMonth.get(selectedHistory.month);
-    usdRate ??= selectedFx?.get("USD") ?? null;
-    eurRate ??= selectedFx?.get("EUR") ?? null;
     const reportingTotal = reportingAmounts(selectedHistory.totalBrl, usdRate, eurRate);
     const reporting = {
       total: reportingTotal,
@@ -237,6 +266,7 @@ const requestOverviewData=cache(async function requestOverviewData(referenceKey:
       const label = position.productType || "Unclassified";
       typeTotals.set(label, (typeTotals.get(label) ?? 0) + position.totalBrl);
     }
+    if (selectedHistory.cashBrl) typeTotals.set("Cash", (typeTotals.get("Cash") ?? 0) + selectedHistory.cashBrl);
     const referenceRate = currency === "BRL" ? 1 : currency === "EUR" ? eurRate : usdRate;
     const byType = [...typeTotals].map(([label,valueBrl])=>({label,valueBrl,
       valueUsd: referenceRate && referenceRate > 0 ? valueBrl/referenceRate : null,
@@ -246,6 +276,24 @@ const requestOverviewData=cache(async function requestOverviewData(referenceKey:
     const dollarGains = await getPortfolioGains(selected.referenceDate, referenceRate, currency);
     const {byAsset:assetGains,realizedHistory,unrealizedUsd,unrealizedPercent,realizedUsd,realizedPercent,totalUsd,issue}=dollarGains;
     const referenceGains = {unrealizedUsd,unrealizedPercent,realizedUsd,realizedPercent,totalUsd,issue};
+    const cashOn = selectedHistory.day!;
+    const accountingCashFx = cashFx ? cashValuationFx({ USD: usdRate, EUR: eurRate }, cashFx, cashOn) : null;
+    const cashGain = cash && accountingCashFx ? cashGains(cash.legs, cashOn, currency, accountingCashFx) : null;
+    if (cash) {
+      referenceGains.unrealizedUsd = cashGain && unrealizedUsd !== null ? unrealizedUsd + cashGain.unrealized : null;
+      referenceGains.realizedUsd = cashGain && realizedUsd !== null ? realizedUsd + cashGain.realized : null;
+      referenceGains.totalUsd = cashGain && totalUsd !== null ? totalUsd + cashGain.total : null;
+      // Percentages require the combined portfolio's actual funding denominator.
+      const openCost = [...dollarGains.remainingCosts.values()].reduce((sum, value) => sum + value, 0) + (cashGain?.remainingCost ?? 0);
+      let deposits: number | null = 0;
+      for (const leg of cash.legs.filter(row => row.external && Number(row.amount) > 0 && row.day <= cashOn)) {
+        const fx = cashFx?.(leg.currency, currency, leg.day, leg);
+        if (fx == null) { deposits = null; break; }
+        deposits += Number(leg.amount) * fx;
+      }
+      referenceGains.unrealizedPercent = openCost > 0 && referenceGains.unrealizedUsd !== null ? referenceGains.unrealizedUsd / openCost * 100 : null;
+      referenceGains.realizedPercent = deposits !== null && deposits > 0 && referenceGains.realizedUsd !== null ? referenceGains.realizedUsd / deposits * 100 : null;
+    }
     const gainByAsset = new Map(assetGains.map(row=>[row.assetId,row.unrealizedUsd]));
     const bondLabels=bondChartLabels(positionsView?.positions??[]);
     const uniqueHoldings = new Map<string,DistributionHolding>();
@@ -255,6 +303,12 @@ const requestOverviewData=cache(async function requestOverviewData(referenceKey:
       const gainUsd=gainByAsset.get(position.assetId);
       const previous=uniqueHoldings.get(position.assetId);
       uniqueHoldings.set(position.assetId,{...holdingCountryMetadata(position),income:incomeMetadata(position),assetId:position.assetId,label:bondLabels.get(position.assetId)||maturityChartLabel(position.assetName,position.ticker,position.maturityDate),maturityDate:position.maturityDate,assetClass:englishLabel(dominant?.assetClass??"Unclassified"),productType:position.productType||"Unclassified",sectorSymbol:["ETF"].includes(position.productType??"")&&!(["CSH2.PA","CSH2"].includes((position.quoteSymbol??position.ticker??"").toUpperCase()))?(position.quoteSymbol??position.ticker??undefined):undefined,sectorExposure:sectorExposure(position,selectedHistory.day??selected.referenceDate.toISOString().slice(0,10)),currency:position.valueCurrency,valueUsd:(previous?.valueUsd??0)+position.totalBrl/referenceRate,unrealizedGainUsd:gainUsd??null});
+    }
+    if (cash && cashFx && referenceRate) for (const [code, balance] of replayCash(cash.legs, cashOn).balances) {
+      if (balance.isZero()) continue;
+      const fx = accountingCashFx?.(code, currency, cashOn) ?? null;
+      if (fx === null) continue;
+      uniqueHoldings.set(`cash:${code}`, { assetId: `cash:${code}`, label: `${code} Cash`, assetClass: "Cash", productType: "Cash", currency: code, valueUsd: balance.mul(fx).toNumber(), unrealizedGainUsd: null, countryExposure: { weights: [{ country: "Not Classified", weight: 100 }], sources: [] } });
     }
     const distribution=buildPortfolioDistribution([...uniqueHoldings.values()],selectedHistory.day??selected.referenceDate.toISOString().slice(0,10));
     const gains = referenceGains;

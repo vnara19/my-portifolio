@@ -24,7 +24,7 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 import { useEffect, useId, useState, useTransition, type ReactNode } from "react";
 
-import { addPositionAction, editPositionAction, type EditActionResult } from "@/app/actions/edit-month";
+import { addPositionAction, editPositionAction, type EditActionResult } from "./cash-aware-actions";
 import { Button } from "@/components/ui/button";
 import { fixedIncomeName, fixedIncomeAllocation, brazilianFixedIncomeSchema, type BrazilianFixedIncome } from "@/modules/portfolio/domain/brazilian-fixed-income";
 import { automaticAllocation } from "@/modules/portfolio/domain/automatic-allocation";

@@ -1,4 +1,8 @@
 import { cache } from "react";
+import { getCashState } from "./cash";
+import { getCashFx } from "./cash-valuation";
+import { cashValue, cashValuationFx } from "../domain/cash-reporting";
+import { readQuoteSeries } from "@/modules/quotes/application/month-quote-values";
 import { Prisma, type PortfolioMonthStatus } from "@/generated/prisma/client";
 import { getUserDb } from "@/lib/user-db";
 import { toMonthParam } from "@/modules/portfolio/presentation/reference-month";
@@ -31,15 +35,24 @@ export const getPortfolioMonths = cache(async function getPortfolioMonths(): Pro
       },
     });
 
+    const cash = await getCashState(), fx = cash ? await getCashFx() : null;
+    const references = cash ? await readQuoteSeries(prisma, ["USD", "EUR"]) : [];
+    const cashTotals = new Map(months.map(month => {
+      const on = new Date(Math.min(Date.now(), Date.UTC(month.referenceDate.getUTCFullYear(), month.referenceDate.getUTCMonth() + 1, 0))).toISOString().slice(0, 10);
+      const points = references.filter(row => row.referenceDate.getTime() === month.referenceDate.getTime());
+      const value = cash && fx ? cashValue(cash.legs, on, "BRL", cashValuationFx({ USD: points.find(row => row.symbol === "USD")?.valueBrl.toNumber() ?? null, EUR: points.find(row => row.symbol === "EUR")?.valueBrl.toNumber() ?? null }, fx, on)) : 0;
+      if (value === null) throw new Error("Cash valuation is unavailable.");
+      return [month.id, value];
+    }));
     return months.map((month, index) => {
       const totalBrl = month.positions
         .reduce((total, position) => total.plus(position.totalBrl), new Prisma.Decimal(0))
-        .toNumber();
+        .toNumber() + (cashTotals.get(month.id) ?? 0);
       const previous = months[index - 1];
       const previousTotalBrl = previous
         ? previous.positions
             .reduce((total, position) => total.plus(position.totalBrl), new Prisma.Decimal(0))
-            .toNumber()
+            .toNumber() + (cashTotals.get(previous.id) ?? 0)
         : null;
       const changeBrl = previousTotalBrl === null ? null : totalBrl - previousTotalBrl;
 

@@ -16,6 +16,8 @@ const OWNED_MODELS = new Set([
   "Position",
   "PositionAllocation",
   "PositionTransaction",
+  "CashBook",
+  "CashMovement",
   "TargetPlan",
   "AllocationTarget",
   "ManualQuote",
@@ -85,15 +87,15 @@ function scope(operation: string, args: Args, userId: string): Args {
   return scoped;
 }
 
-const globalForScoped = globalThis as unknown as { scopedClients?: Map<string, PrismaClient> };
+const globalForScoped = globalThis as unknown as { scopedClients?: Map<string, { base: PrismaClient; client: PrismaClient }> };
 const scopedClients = (globalForScoped.scopedClients ??= new Map());
 
 
 export function scopedPrisma(base: PrismaClient, userId: string): PrismaClient {
   const cached = scopedClients.get(userId);
 
-  if (cached) {
-    return cached;
+  if (cached?.base === base) {
+    return cached.client;
   }
 
   const client = base.$extends({
@@ -107,7 +109,7 @@ export function scopedPrisma(base: PrismaClient, userId: string): PrismaClient {
     },
   }) as unknown as PrismaClient;
 
-  scopedClients.set(userId, client);
+  scopedClients.set(userId, { base, client });
   return client;
 }
 

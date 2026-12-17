@@ -1,4 +1,6 @@
 import { getPublicListingHistory } from "@/modules/quotes/application/public-listing-history";
+import { cashEnabled } from "./cash";
+import { recordedCashReceiptBrl } from "../domain/cash-receipt-cost";
 import { treasuryEntitlements, treasuryMarketValue } from "../domain/us-treasury-market";
 import { brazilianNetValue } from "../domain/brazilian-net-value";
 import { MATURITY_EXIT_NOTE } from "./maturity-exits";
@@ -579,7 +581,7 @@ export async function readTransactions(assetId?: string): Promise<PositionTransa
       occurredOn: toDateKey(row.occurredOn),
       quantity: row.quantity.toNumber(),
       unitPriceBrl: row.unitPriceBrl?.toNumber() ?? null,
-      amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.test(row.note ?? "") ? Number(/^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note!)![1]) : row.amountBrl.toNumber(),
+      amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.test(row.note ?? "") ? Number(/^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note!)![1]) : (recordedCashReceiptBrl(row) ?? row.amountBrl).toNumber(),
       bondPurchase: row.kind === "CONTRIBUTION" ? readInternationalBond(row.position.asset.fixedIncomeContract) : null,
       locked: row.position.asset.assetType === "savings" || row.position.asset.assetType === "international-bond",
       fixedIncomePurchase: terms && row.position.asset.maturityDate && row.kind === "CONTRIBUTION" && row.occurredOn.getTime() === row.position.asset.appliedOn?.getTime() ? { quantity: terms.purchaseQuantity ?? null, contract: terms, maturityDate: toDateKey(row.position.asset.maturityDate) } : undefined,
@@ -591,7 +593,7 @@ export async function readTransactions(assetId?: string): Promise<PositionTransa
     };
   });
   const treasuryRows=rows.filter(row=>readInternationalBond(row.position.asset.fixedIncomeContract)?.treasuryMarket);
-  if(treasuryRows.length){
+  if(treasuryRows.length && !await cashEnabled(db)){
     const fx=await db.dailyQuote.findMany({where:{symbol:'USD'},orderBy:{quoteDate:'asc'},select:{quoteDate:true,valueBrl:true}});
     const through=new Date().toISOString().slice(0,10);
     const groups=new Map(treasuryRows.map(row=>[`${row.position.accountId}:${row.position.asset.id}`,row]));

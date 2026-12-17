@@ -41,3 +41,10 @@ test('minimal export keeps listing identity and only includes accounts when need
  const manual={...row,asset:{...row.asset,ticker:null,quoteSymbol:null}};
  assert.ok(transactionsCsv([manual],[]).includes('"Example","Buy"'));
 });
+test('cash funding and currency exchanges retain native amounts without fictitious security fills',()=>{
+ const csv=transactionsCsv([],[],[{date:'2026-12-10',currency:'USD',side:'Deposit',amount:'522.35'},{date:'2026-12-11',currency:'USD',side:'Exchange Out',amount:'-100'},{date:'2026-12-11',currency:'BRL',side:'Exchange In',amount:'500'}]);
+ assert.ok(csv.includes('"USD","Deposit","","","","2026-12-10","USD","522.35"'));
+ assert.ok(csv.includes('"USD","Exchange Out","","","","2026-12-11","USD","100"'));
+ assert.ok(csv.includes('"BRL","Exchange In","","","","2026-12-11","BRL","500"'));
+ assert.equal(csv.split('\r\n').filter(Boolean).length,4);
+});

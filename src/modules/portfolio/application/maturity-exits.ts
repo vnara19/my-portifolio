@@ -1,4 +1,5 @@
 import { treasuryPrincipal } from '../domain/us-treasury-market';
+import { cashEnabled } from "./cash";
 import { readInternationalBond } from "../domain/international-bond";
 import { Prisma } from "@/generated/prisma/client";
 import { currentUserId, getUserDb, SCOPED_USER } from "@/lib/user-db";
@@ -11,6 +12,8 @@ export const MATURITY_EXIT_NOTE = "Maturity exit at recorded value; no cash bala
 export async function applyMaturityExits(now = new Date()) {
   const db = await getUserDb();
   if (!db) return;
+  // Matured holdings remain receivables until their actual payment is confirmed.
+  if (await cashEnabled(db)) return;
   const today = calendarDay(now);
   const due = await db.position.findMany({ where: { quantity: { gt: 0 }, asset: { maturityDate: { lte: today } } }, select: { asset: { select: { maturityDate: true } }, portfolioMonth: { select: { referenceDate: true } } } });
   if (!due.some((row) => row.asset.maturityDate! <= lastDayOf(row.portfolioMonth.referenceDate))) return;

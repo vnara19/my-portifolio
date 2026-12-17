@@ -1,4 +1,6 @@
 "use server";
+import { cashFunding as cashFundingContext, prepareCashFundingRates } from "@/modules/portfolio/application/cash";
+import { CashBalanceError } from "@/modules/portfolio/domain/cash-ledger";
 
 import { LEGACY_DEBT_PRODUCTS } from "@/modules/portfolio/presentation/asset-classification";
 
@@ -15,7 +17,7 @@ import {
   removePosition,
   undoChange,
 } from "@/modules/portfolio/application/month-editing";
-import { ensureMonthsUpToDate } from "@/modules/portfolio/application/month-rollover";
+import { ensureMonthsUpToDate, ensureDatedMonth } from "@/modules/portfolio/application/month-rollover";
 import {
   addTransaction,
   liquidatePosition,
@@ -34,7 +36,7 @@ import { toMonthParam } from "@/modules/portfolio/presentation/reference-month";
 
 export type EditActionResult =
   | { ok: true; message: string; undoToken?: string; month?: string }
-  | { ok: false; message: string };
+  | { ok: false; message: string; cashRequest?: { day: string; currency: "USD" | "EUR" | "BRL"; amount: string } };
 
 const value = z.string().trim().min(1).max(40);
 // Legacy wire key remains null; strategy editing has been retired.
@@ -118,6 +120,10 @@ const editSchema = z.object({
 });
 
 export async function addPositionAction(input: unknown): Promise<EditActionResult> {
+  const permission = z.object({ cashFunding: z.object({ day, currency: z.enum(["USD", "EUR", "BRL"]), amount: value }).optional() }).safeParse(input);
+  return cashFundingContext.run(permission.success ? permission.data.cashFunding : undefined, () => addPositionCore(input));
+}
+async function addPositionCore(input: unknown): Promise<EditActionResult> {
   const parsed = addSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -182,6 +188,10 @@ const TRANSACTION_DONE: Record<(typeof TRANSACTION_KINDS)[number], string> = {
 
 
 export async function addTransactionAction(input: unknown): Promise<EditActionResult> {
+  const permission = z.object({ cashFunding: z.object({ day, currency: z.enum(["USD", "EUR", "BRL"]), amount: value }).optional() }).safeParse(input);
+  return cashFundingContext.run(permission.success ? permission.data.cashFunding : undefined, () => addTransactionCore(input));
+}
+async function addTransactionCore(input: unknown): Promise<EditActionResult> {
   const parsed = transactionSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -289,6 +299,9 @@ async function run(operation: () => Promise<EditActionResult>): Promise<EditActi
   await requireMutationUser();
 
   try {
+    const funding = cashFundingContext.getStore();
+    if (funding) await ensureDatedMonth(funding.day);
+    await prepareCashFundingRates();
     const result = await operation();
     revalidatePath("/");
     revalidatePath("/posicoes");
@@ -297,6 +310,7 @@ async function run(operation: () => Promise<EditActionResult>): Promise<EditActi
     return result;
   } catch (error) {
     unstable_rethrow(error);
+    if (error instanceof CashBalanceError) return { ok: false, message: error.message, cashRequest: { day: error.day, currency: error.currency, amount: error.shortfall } };
     return {
       ok: false,
       message: error instanceof MonthEditError ? error.message : "Could not complete the operation.",

@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cashGains, cashValue, cashValuationFx, portfolioWithCash, type CashFx } from "@/modules/portfolio/domain/cash-reporting";
+import { timeWeightedReturns } from "@/modules/portfolio/domain/time-weighted-return";
+import type { CashLeg } from "@/modules/portfolio/domain/cash-ledger";
+const leg = (id: string, day: string, amount: string, external = false, currency: CashLeg["currency"] = "USD", order = 0): CashLeg => ({ id, day, amount, external, currency, order });
+const identity: CashFx = (from, to) => from === to ? 1 : from === "USD" && to === "BRL" ? 5 : from === "BRL" && to === "USD" ? .2 : null;
+test("deposit and fee-inclusive purchase retain the fee as a loss; funding is counted once", () => {
+  const legs = [leg("deposit", "2026-01-01", "100", true, "USD", -1), leg("buy", "2026-01-01", "-100")];
+  const result = portfolioWithCash([{ day: "2026-01-01", value: 99, flow: 100 }], legs, "USD", identity);
+  assert.equal(result[0].inflow, 100); assert.equal(result[0].value, 99);
+  assert.ok(Math.abs(timeWeightedReturns(result).at(-1)!.percent! + 1) < 1e-10);
+});
+test("sale, retained proceeds and reinvestment do not create external funding or reset TWR", () => {
+  const legs = [leg("deposit", "2026-01-01", "100", true, "USD", -1), leg("buy", "2026-01-01", "-100"), leg("sale", "2026-01-02", "120"), leg("reinvest", "2026-01-03", "-120")];
+  const result = portfolioWithCash([{ day: "2026-01-01", value: 100, flow: 100 }, { day: "2026-01-02", value: 0, flow: -120 }, { day: "2026-01-03", value: 120, flow: 120 }], legs, "USD", identity);
+  assert.deepEqual(result.map(row => row.flow), [100, 0, 0]);
+  assert.deepEqual(result.map(row => row.value), [100, 120, 120]);
+  assert.ok(Math.abs(timeWeightedReturns(result).at(-1)!.percent! - 20) < 1e-10);
+});
+test("a confirmed coupon is internal income, not a personal contribution", () => {
+  const legs = [leg("deposit", "2026-01-01", "100", true, "USD", -1), leg("buy", "2026-01-01", "-100"), leg("coupon", "2026-01-02", "5")];
+  const result = portfolioWithCash([{ day: "2026-01-01", value: 100, flow: 100 }, { day: "2026-01-02", value: 100, flow: -5 }], legs, "USD", identity);
+  assert.equal(result[1].value, 105); assert.equal(result[1].flow, 0);
+  assert.ok(Math.abs(timeWeightedReturns(result).at(-1)!.percent! - 5) < 1e-10);
+});
+test("cash remains in native units while reporting FX drives gain and releases average cost", () => {
+  const fx: CashFx = (from, to, day) => from === to ? 1 : from === "BRL" && to === "USD" ? day === "2026-01-01" ? .2 : .25 : null;
+  const legs = [leg("deposit", "2026-01-01", "100", true, "BRL", -1), leg("spent", "2026-01-02", "-40", false, "BRL")];
+  assert.equal(cashValue(legs, "2026-01-02", "BRL", fx), 60);
+  assert.equal(cashValue(legs, "2026-01-02", "USD", fx), 15);
+  assert.deepEqual(cashGains(legs, "2026-01-02", "USD", fx), { realized: 2, unrealized: 3, total: 5, remainingCost: 12 });
+});
+test("missing FX invalidates foreign cash valuation, while matching native cash needs no FX", () => {
+  const legs = [leg("deposit", "2026-01-01", "100", true)];
+  const fx: CashFx = (from, to) => from === to ? 1 : null;
+  assert.equal(cashValue(legs, "2026-01-01", "EUR", fx), null);
+  assert.equal(cashValue(legs, "2026-01-01", "USD", fx), 100);
+});
+test("cash withdrawals are external and do not manufacture a loss", () => {
+  const legs = [leg("deposit", "2026-01-01", "100", true, "USD", -1), leg("withdraw", "2026-01-02", "-100", true)];
+  const result = portfolioWithCash([{ day: "2026-01-01", value: 0, flow: 0 }, { day: "2026-01-02", value: 0, flow: 0 }], legs, "USD", identity);
+  assert.equal(result[1].outflow, 100); assert.equal(timeWeightedReturns(result).at(-1)?.percent, 0);
+});
+test("an unfavorable executed exchange and its fee reconcile to the actual cash loss", () => {
+  const legs = [leg("deposit", "2026-01-01", "100", true, "USD", -1), leg("cash:fx:out", "2026-01-02", "-100"), leg("cash:fx:in", "2026-01-02", "480", false, "BRL", 1), leg("cash:fx:fee", "2026-01-02", "-2", false, "BRL", 2)];
+  assert.equal(cashValue(legs, "2026-01-02", "USD", identity), 95.6);
+  assert.equal(cashGains(legs, "2026-01-02", "USD", identity)?.total, -4.4);
+});
+test("monthly cash uses the portfolio's FX reference without changing native units or acquisition FX", () => {
+  const legs = [leg("deposit", "2026-01-01", "100", true, "USD", -1)];
+  const fx = cashValuationFx({ USD: 6, EUR: 7 }, identity, "2026-01-02");
+  assert.equal(cashValue(legs, "2026-01-02", "USD", fx), 100);
+  assert.equal(cashValue(legs, "2026-01-02", "BRL", fx), 600);
+  assert.equal(fx("USD", "BRL", "2026-01-01", legs[0]), 5);
+});

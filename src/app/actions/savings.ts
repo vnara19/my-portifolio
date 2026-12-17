@@ -1,4 +1,7 @@
 "use server";
+import { cashFunding as cashFundingContext, prepareCashFundingRates } from "@/modules/portfolio/application/cash";
+import { ensureDatedMonth } from "@/modules/portfolio/application/month-rollover";
+import { CashBalanceError } from "@/modules/portfolio/domain/cash-ledger";
 import { MonthEditError } from "@/modules/portfolio/application/month-editing";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
@@ -16,6 +19,9 @@ async function run(operation: () => Promise<{
     referenceDate: Date;
     undoToken: string;
 }>): Promise<EditActionResult> { await requireMutationUser(); try {
+    const funding = cashFundingContext.getStore();
+    if (funding) await ensureDatedMonth(funding.day);
+    await prepareCashFundingRates();
     const result = await operation();
     revalidatePath("/");
     revalidatePath("/posicoes");
@@ -24,11 +30,15 @@ async function run(operation: () => Promise<{
 }
 catch (error) {
     unstable_rethrow(error);
+    if (error instanceof CashBalanceError) return { ok: false, message: error.message, cashRequest: { day: error.day, currency: error.currency, amount: error.shortfall } };
     return { ok: false, message: error instanceof z.ZodError ? "Review the Savings fields." : error instanceof MonthEditError ? error.message : "Savings could not be saved." };
 } }
-export async function createSavingsAction(input: unknown) { const parsed = create.safeParse(input); if (!parsed.success)
+export async function createSavingsAction(input: unknown): Promise<EditActionResult> { return cashFundingContext.run(funding(input), () => createSavingsCore(input)); }
+function funding(input: unknown) { const parsed = z.object({ cashFunding: z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), currency: z.enum(["USD", "EUR", "BRL"]), amount: z.string().max(48) }).optional() }).safeParse(input); return parsed.success ? parsed.data.cashFunding : undefined; }
+async function createSavingsCore(input: unknown) { const parsed = create.safeParse(input); if (!parsed.success)
     return { ok: false as const, message: "Review the Savings fields." }; return run(() => createSavings(parsed.data)); }
-export async function changeSavingsAction(input: unknown) { const parsed = change.safeParse(input); if (!parsed.success)
+export async function changeSavingsAction(input: unknown): Promise<EditActionResult> { return cashFundingContext.run(funding(input), () => changeSavingsCore(input)); }
+async function changeSavingsCore(input: unknown) { const parsed = change.safeParse(input); if (!parsed.success)
     return { ok: false as const, message: "Review the Savings fields." }; return run(() => changeSavings(parsed.data)); }
 
 /** Load the current owned Savings ledger, independently of the viewed reporting month. */

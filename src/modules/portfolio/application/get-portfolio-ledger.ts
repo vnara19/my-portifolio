@@ -1,4 +1,7 @@
 import { cache } from "react";
+import { getCashState, cashReceiptDivisor } from "./cash";
+import { getCashFx } from "./cash-valuation";
+import { cashValue, cashValuationFx } from "../domain/cash-reporting";
 import { Prisma } from "@/generated/prisma/client";
 import { getUserDb } from "@/lib/user-db";
 import { readQuoteSeries } from "@/modules/quotes/application/month-quote-values";
@@ -19,11 +22,13 @@ export const transactionCurrency=(entry: PositionTransactionView):MoneyCurrency=
 /** Bulk, user-scoped reads only. No quote-provider requests and no ledger writes. */
 export const getPortfolioLedger = cache(async function getPortfolioLedger(months:PortfolioMonthSummary[]):Promise<PortfolioLedger|null>{
  const db=await getUserDb();if(!db || !months.length)return null;
- const [positions,stored,series,daily]=await Promise.all([
+ const [positions,stored,series,daily,cash]=await Promise.all([
   db.position.findMany({select:{id:true,accountId:true,assetId:true,portfolioMonthId:true,quantity:true,openingQuantity:true,totalBrl:true,unitPriceBrl:true,strategy:true,calculationStartDate:true,calculatedIncomeBrl:true,incomeCalculatedThrough:true,portfolioMonth:{select:{referenceDate:true}},asset:{select:{name:true,ticker:true,assetType:true,quoteSymbol:true,baseCurrency:true}},allocations:{select:{assetClass:true,subclass:true,duration:true,weight:true}}}}),
   readTransactions(),readQuoteSeries(db,["USD","EUR"]),
   db.dailyQuote.findMany({where:{symbol:{in:["USD","EUR"]}},orderBy:{quoteDate:"asc"},select:{symbol:true,quoteDate:true,valueBrl:true,provider:true,fetchedAt:true}}),
+  getCashState(),
  ]);
+ const cashReceipts=new Map((cash?.movements??[]).flatMap(row=>row.sourceTransactionId?[[row.sourceTransactionId,row] as const]:[]));
  const monthly=(currency:string)=>new Map(series.filter(q=>q.symbol===currency).map(q=>[q.referenceDate.toISOString().slice(0,7),q.valueBrl.toNumber()]));
  const rates={USD:monthly("USD"),EUR:monthly("EUR")};
  const days={USD:daily.filter(q=>q.symbol==="USD").map(q=>({day:q.quoteDate.toISOString().slice(0,10),rate:q.valueBrl.toNumber()})),EUR:daily.filter(q=>q.symbol==="EUR").map(q=>({day:q.quoteDate.toISOString().slice(0,10),rate:q.valueBrl.toNumber()}))};
@@ -36,14 +41,15 @@ export const getPortfolioLedger = cache(async function getPortfolioLedger(months
  const reportingRates = reportingFxSeries(daily);
  const transactions = originals.map(entry => {
   const fx = entry.moneyUnavailable ? null : tradeReportingFx(entry.occurredOn, entry.note, "USD", reportingRates);
-  if (!fx) return { ...entry, unitPriceBrl: null, moneyUnavailable: true };
+  const receipt=cashReceipts.get(entry.id),divisor=receipt?cashReceiptDivisor(receipt,"USD"):fx?.divisor;
+  if (!divisor) return { ...entry, unitPriceBrl: null, moneyUnavailable: true };
   const unitPrice = entry.unitPriceBrl === null ? null : new Prisma.Decimal(entry.unitPriceBrl);
   const exact = recordedTradeAmounts({
    ...entry, quantity: new Prisma.Decimal(entry.quantity), amountBrl: new Prisma.Decimal(entry.amountBrl), unitPriceBrl: unitPrice,
   });
   const netWithdrawal = /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(entry.note ?? "")?.[1];
-  return { ...entry, amountBrl: new Prisma.Decimal(netWithdrawal ?? exact?.amountBrl ?? entry.amountBrl).div(fx.divisor).toNumber(),
-   unitPriceBrl: unitPrice?.div(fx.divisor).toNumber() ?? null, moneyUnavailable: false };
+  return { ...entry, amountBrl: new Prisma.Decimal(netWithdrawal ?? exact?.amountBrl ?? entry.amountBrl).div(divisor).toNumber(),
+   unitPriceBrl: unitPrice?.div(divisor).toNumber() ?? null, moneyUnavailable: false };
  });
  const editEntries=originals.map(t=>convert(t,transactionCurrency(t)));
  const totals=new Map<string,Prisma.Decimal>();
@@ -80,6 +86,20 @@ export const getPortfolioLedger = cache(async function getPortfolioLedger(months
   const frame=frameMap.get(entry.month);if(!frame)continue;
   if(entry.moneyUnavailable)frame.distributions=null;
   else if(frame.distributions!==null)frame.distributions=(frame.distributions??0)+entry.amountBrl;
+ }
+ if(cash){
+  const fx=await getCashFx();
+  for(const frame of frames){
+   const end=new Date(Date.UTC(Number(frame.month.slice(0,4)),Number(frame.month.slice(5,7)),0)).toISOString().slice(0,10);
+   const today=new Date().toISOString().slice(0,10),through=end<today?end:today;
+   const balance=cashValue(cash.legs,through,"USD",cashValuationFx({USD:rates.USD.get(frame.month)??null,EUR:rates.EUR.get(frame.month)??null},fx,through));
+   frame.value=frame.value===null||balance===null?null:frame.value+balance;
+   frame.flow=0;frame.opening=0;frame.distributions=0;frame.estimated=false;
+   for(const leg of cash.legs.filter(row=>row.external&&row.day.slice(0,7)===frame.month)){
+    const rate=fx(leg.currency,"USD",leg.day,leg);
+    if(rate===null){frame.flow=null;break;}frame.flow+=Number(leg.amount)*rate;
+   }
+  }
  }
  return {rows:portfolioLedgerRows(frames),transactions,originals,editEntries,targets};
 });

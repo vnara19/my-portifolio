@@ -5,7 +5,7 @@
 export const BACKUP_FORMAT = "meu-portfolio-backup";
 
 
-export const BACKUP_VERSION = 5;
+export const BACKUP_VERSION = 6;
 
 
 export const BACKUP_TABLES = [
@@ -17,6 +17,8 @@ export const BACKUP_TABLES = [
   { key: "positions", label: "Positions", shared: false },
   { key: "positionAllocations", label: "Allocations", shared: false },
   { key: "positionTransactions", label: "Transactions", shared: false },
+  { key: "cashBooks", label: null, shared: false },
+  { key: "cashMovements", label: "Cash transactions", shared: false },
   { key: "targetPlans", label: "Targets", shared: false },
   { key: "allocationTargets", label: null, shared: false },
   { key: "manualQuotes", label: "Manual quotes", shared: false },

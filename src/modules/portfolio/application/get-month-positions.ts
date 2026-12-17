@@ -1,4 +1,7 @@
 import { cache } from "react";
+import { getCashState } from "./cash";
+import { getCashFx } from "./cash-valuation";
+import { cashValue, cashValuationFx } from "../domain/cash-reporting";
 import { historicalClosingValues } from "./historical-closing-values";
 import { readSavings } from "../domain/savings";
 import { productType, listingMarket, reviewedDebtProduct } from "../presentation/asset-classification";
@@ -181,9 +184,16 @@ async function loadMonthPositions(
       const close = position.asset.quoteSymbol ? closingValues.get(position.asset.quoteSymbol) : undefined;
       if (close !== undefined) { position.unitPriceBrl = new Prisma.Decimal(close); position.totalBrl = position.quantity.mul(close); }
     }
-    const totalBrl = month.positions
+    let totalBrl = month.positions
       .reduce((total, position) => total.plus(position.totalBrl), new Prisma.Decimal(0))
       .toNumber();
+    const cash = await getCashState();
+    if (cash) {
+      const on = new Date(Math.min(Date.now(), lastDayOf(month.referenceDate).getTime())).toISOString().slice(0, 10);
+      const value = cashValue(cash.legs, on, "BRL", cashValuationFx({ USD: quoteBySymbol.get("USD")?.toNumber() ?? null, EUR: quoteBySymbol.get("EUR")?.toNumber() ?? null }, await getCashFx(), on));
+      if (value === null) throw new Error("The cash exchange rate is unavailable.");
+      totalBrl += value;
+    }
 
     const usage = new Map<string, number>();
     for (const position of month.positions) {

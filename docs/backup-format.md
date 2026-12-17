@@ -1,13 +1,14 @@
 # Portfolio backup format
 
-The supported investment export uses `format: "meu-portfolio-backup"`, version 5,
+The supported investment export uses `format: "meu-portfolio-backup"`, version 6,
 `exportedAt` and `tables`. The format identifier and field/table keys are historical
 contracts and must not be translated. English UI labels do not rename stored taxonomy.
 
-Version-5 table order:
+Version-6 table order (version-5 imports remain supported):
 
 `dataImports`, `institutions`, `accounts`, `assets`, `portfolioMonths`, `positions`,
-`positionAllocations`, `positionTransactions`, `targetPlans`, `allocationTargets`,
+`positionAllocations`, `positionTransactions`, `cashBooks`, `cashMovements`,
+`targetPlans`, `allocationTargets`,
 `manualQuotes`, `marketQuotes`, `dailyQuotes`.
 
 User-scoped rows omit their owner ID. Restore binds them to the authenticated user.
@@ -54,3 +55,21 @@ column continue to import. No version bump is required.
 ## Security boundary for web restores
 
 Web restoration references existing shared market/daily quotes and never inserts client-supplied global prices. A backup with shared history missing from the destination server is rejected atomically; the administrator can first import a trusted archive using the CLI. Version-5 structure is unchanged. Web uploads are bounded to 10 MB (subject to hosting limits) and 100,000 rows per table.
+
+
+## Version 6: integrated cash
+
+Version 5 upgrades to empty cashBooks/cashMovements, preserving the legacy
+investments-only scope rather than inventing historical deposits. Active cash
+backups retain native amounts, exchange legs/fees, captured USD/EUR references,
+receipt identities and linked investment transaction IDs. Owner IDs are omitted
+and rebound on restore. Asset/account/transaction conflicts are remapped before
+receipt keys are rebuilt. Restore replays the entire dated cash book and rolls
+back an overdraft, broken receipt linkage or unsupported currency. Cash-only
+portfolios retain USD/EUR reference history. Import remains a user-confirmed,
+transactional replacement; migration to cash is a separate additive operation.
+
+Transaction CSV retains its minimal headers and original investment rows, with
+explicit Deposit/Withdrawal/Exchange Out/Exchange In/Exchange Fee cash rows.
+Confirmed receipt cash rows are not duplicated: their linked investment receipt
+already exports the actual payment. Full-fidelity restore uses the JSON backup.

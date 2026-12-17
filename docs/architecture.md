@@ -125,13 +125,12 @@ The overview information strip displays USD/BRL, EUR exchange rates, Bitcoin in 
 
 ## Position creation
 
-Add position uses one scrollable form and direct saving. Cash registration supports static BRL, USD and EUR balances, with a balance date and the existing Cash asset class. Cash never funds or debits other holdings automatically. New Cash uses a non-interest-bearing allocation, preserves dated acquisition FX, and retains native units while reporting values follow the account currency. Legacy interest-bearing BRL cash records remain compatible.
+Add position retains the existing investment fields and single-page form. For a portfolio with integrated cash enabled, an insufficient-balance popup appears only after submission. It prefills an editable deposit date and exact native shortfall. Cancel saves neither the trade nor a deposit; Add saves both atomically. BRL/USD/EUR cash is a separate ledger, not another investment position. Legacy static cash holdings remain readable and require explicit reconciliation before cash activation.
 Relevant ticker, name, quantity/balance, currency, maturity and allocation
 fields retain their validation and quote verification. There is no separate review
 step. New positions do not ask for institution or strategy: they use a user-scoped
 Portfolio/Main storage account and no strategy. Existing accounts and historical
-positions are unchanged. Cash here records a holding balance; external cash flows,
-salary tracking, fees and a new trade ledger are not introduced by this UI change.
+positions are unchanged. Integrated cash adds investment funding and withdrawals only; salary tracking remains retired.
 The overview information strip no longer displays an institution count.
 
 New-position creation no longer exposes manual allocation controls. Existing
@@ -201,20 +200,17 @@ an existing holding; sales use WITHDRAWAL and net proceeds after commission. The
 USD average-cost ledger releases proportional acquisition basis into realized gain
 and retains remaining basis for unrealized gain. Full sales preserve history.
 Sales cannot precede ownership or exceed units held on their execution date. Month
-edits are serialized per user/month to prevent concurrent overselling. Cash balances
-are not automatically credited by this recording operation. Historical holdings in
+edits are serialized per user to prevent concurrent overselling and spending the same cash twice. Active cash books debit fee-inclusive purchases and credit net sales in their actual payment currency. Historical holdings in
 a single non-default account can be resolved unambiguously; multiple-account
-holdings require selecting the corresponding position. Backup v5 remains unchanged.
+holdings require selecting the corresponding position. Version-5 backups remain importable; new exports use version 6.
 
-Cash creation supports BRL, USD and EUR through a name and native-currency balance.
-Cash has no new maturity, accrual setup, redundant currency field or trade side.
-Foreign cash stores native units with a dated FIAT/BRL quote; missing monthly USD
-or EUR reference rates are fetched before the write transaction. New cash receives
-Cash allocation on the server. The new eur-balance type is additive; existing keys,
-SQL migrations, historical records and backup v5 remain unchanged. Switching entry
-type, market or cash currency clears lower fields and invalidates pending ticker
-verification. Re-selecting the active option preserves entered values.
-
+Cash entry routes to the cash ledger and retains native currency units. Dated
+USD/EUR reference snapshots accompany cash movements, so changing Settings or
+refreshing a quote does not rewrite external funding. Explicit exchanges record
+actual paid/received amounts and any separately denominated fee. An exchange never
+happens just because the user changes the reporting currency. Only currencies
+with movements appear; zero balances retain their history. Existing static cash
+asset keys remain compatible without being silently converted or removed.
 
 ## Tesouro Direto acquisitions
 
@@ -395,8 +391,7 @@ rather than assuming Purchase Date is a settlement date. The
 gains engine removes the recovered portion from acquisition cost exactly once.
 Principal repayments remove face quantity and average
 acquisition cost; a full redemption requires zero remaining valuation. Repeated
-cash receipts on the same holding/date are rejected. Cash receipts do not fabricate
-a matching cash-account deposit or automatic reinvestment. Generic balance edits,
+cash receipts cannot be confirmed twice for the same scheduled entitlement. In an active cash book, confirmed coupons/redemptions credit the native cash ledger once, linked to the investment receipt; they are not external deposits or automatic reinvestments. Generic balance edits,
 transactions and liquidation are blocked for bonds to preserve native face semantics.
 
 Current totals and overview fixed-income allocation use the latest saved full
@@ -1602,3 +1597,56 @@ icons. The manifest uses standalone display without a service worker or offline
 financial-data cache. Apple web-app metadata is set in the root layout. These
 public icon/manifest files bypass authentication; investment and quote API routes
 remain protected. The source glyph is the same one used in the application header.
+
+
+### Integrated cash and receipt confirmation — 16 December 2026
+
+CashBook enables the complete accounting scope per user. CashMovement stores
+external deposits/withdrawals, exchanges and confirmed receipts, including dated
+native/ USD/EUR FX snapshots. Trade cash debits/credits are derived from original
+PositionTransaction payments, without copying or editing the investment history.
+Same-day deposits fund day start; other events share a creation chronology so a
+confirmed receipt or exchange can fund a subsequent same-day purchase. All
+investment edits, historical corrections, undo and cash mutations use the same
+user advisory lock and replay dated native balances. A positive final balance
+never excuses an earlier deficit. Automatic funding covers the maximum affected
+historical shortfall, with explicit confirmation, rather than adding a deposit
+silently. Changing an automatic deposit's date or increasing its value is allowed;
+undo removes that linked deposit even if it belongs to an earlier month.
+
+Positions has compact cash balances, native-currency Cash Transactions and Pending
+receipts. Investment entry fields are unchanged. Pending coupons and maturities
+never fund a purchase. Confirmation asks only for the actual received amount and
+date; no separate tax or fee fields are required. Projections are not realized
+income. Supported contractual coupon calendars prefill an amount only when inputs
+are complete; unsupported indexed amounts and Brazilian indexed coupons remain
+blank for actual entry. Matured principal remains a holding receivable until
+confirmation. Confirming a full redemption closes its later snapshots atomically;
+a cost-bond coupon also carries acquisition-interest recovery into later snapshots.
+Original investments are never modified by the migration.
+
+Whole-portfolio NAV, allocation, monthly ledger, TWR, XIRR and Analysis include
+cash. Security trades and confirmed receipts are internal; only cash deposits and
+withdrawals are external. Individual-security return histories retain their own
+trade/distribution flows. Cash FX uses average cost, execution conventions for
+linked security payments, captured references for external cash movements and
+current dated references for valuation. Executed FX spread and fees affect P&L.
+Cash arithmetic has its own 64-digit decimal constructor; investment math retains
+its existing precision. Daily cash replay is linear over ordered movements and
+observations. No cross-user financial cache or new background scheduler is added.
+Five-minute visible-page quote/FX checks remain unchanged.
+
+Prisma client reuse is keyed by generated model/field metadata and connection
+identity. User-scoped clients are keyed by their actual base client, avoiding the
+stale `cashBook` delegate crash during development schema regeneration. A missing
+additive cash schema keeps existing portfolios usable and hides cash controls;
+it never disables validation for an already active cash book.
+
+Activation is pending independently verified database-environment identity. The
+automatic approval review rejected the configured endpoint's persistent migration
+because it was not proven to be development. No real cash book or deposits have
+been inserted. The read-only audit proposed 93 deposits for 96 original investment
+transactions, reusing two sales. `scripts/migrate-cash.ts` requires explicit
+activation, a pinned verified development endpoint, a private backup, source
+fingerprint equality and an idempotent book check. Production release remains a
+separate approval. Only disposable schemas were used for write verification.

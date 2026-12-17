@@ -1,4 +1,8 @@
 import { cache } from "react";
+import { getCashState, cashReceiptDivisor } from "./cash";
+import { getCashFx } from "./cash-valuation";
+import { portfolioWithCash } from "../domain/cash-reporting";
+import { recordedCashReceiptBrl } from "../domain/cash-receipt-cost";
 import { fixedIncomeBalanceHistory } from "../domain/fixed-income-balance-history";
 import { readFixedIncomeContract } from "../domain/brazilian-fixed-income";
 import { autoIncomeParts } from "../domain/fixed-income-policy";
@@ -47,7 +51,11 @@ async function getPerformanceHistories(overview:OverviewData|null,ledger:Portfol
   const operationRates = reportingFxSeries(quotes);
   const usd=quotes.filter(q=>q.symbol==="USD").map(q=>({day:q.quoteDate.toISOString().slice(0,10),rate:q.valueBrl.toNumber()}));
   const prices=new Map(symbols.map(symbol=>[symbol,quotes.filter(q=>q.symbol===symbol).map(q=>({day:q.quoteDate.toISOString().slice(0,10),rate:q.valueBrl.toNumber(),currency:q.baseCurrency}))]));
-  const snapshots=new Map(history.map(h=>[h.day??new Date(Date.UTC(h.date.getUTCFullYear(),h.date.getUTCMonth()+1,0)).toISOString().slice(0,10),(currency==="BRL"?h.totalBrl:currency==="EUR"?h.totalEur:h.totalUsd)??null]));
+  const snapshots=new Map(history.map(h=>{
+    const value=(currency==="BRL"?h.totalBrl:currency==="EUR"?h.totalEur:h.totalUsd)??null;
+    const rate=currency==="BRL"?1:h.totalBrl&&value!==null?h.totalBrl/value:null;
+    return [h.day??new Date(Date.UTC(h.date.getUTCFullYear(),h.date.getUTCMonth()+1,0)).toISOString().slice(0,10),value===null?null:value-(h.cashBrl&&rate?h.cashBrl/rate:0)];
+  }));
   const end=[...snapshots.keys()].sort().at(-1)!;
   const bankAssets = assets.flatMap(asset => {
     const contract = readFixedIncomeContract(asset.fixedIncomeContract);
@@ -94,8 +102,10 @@ async function getPerformanceHistories(overview:OverviewData|null,ledger:Portfol
   const ambiguousTransfers = new Set([...linked].filter(([, legs]) => !custodyTransferPair(legs.map(leg => ({
     ...leg, account: leg.accountId, day: leg.occurredOn,
   })))).map(([id]) => id));
-  const flowDays=tx.filter(t=>t.occurredOn<=end).map(t=>t.occurredOn);
-  const firstDay=tx[0]?.occurredOn??[...snapshots.keys()].sort()[0];
+  const cash = await getCashState();
+  const cashReceipts = new Map((cash?.movements ?? []).flatMap(row => row.sourceTransactionId ? [[row.sourceTransactionId, row] as const] : []));
+  const flowDays=[...tx.filter(t=>t.occurredOn<=end).map(t=>t.occurredOn), ...(cash?.legs.filter(leg => leg.day <= end).map(leg => leg.day) ?? [])];
+  const firstDay=[tx[0]?.occurredOn, cash?.legs[0]?.day].filter((value): value is string => Boolean(value)).sort()[0]??[...snapshots.keys()].sort()[0];
   const treasuryDays=assets.flatMap(a=>readInternationalBond(a.fixedIncomeContract)?.treasuryMarket?.observations.map(p=>p.date)??[]).filter(day=>day>=firstDay&&day<=end);
   const days=[...new Set([...snapshots.keys(),...flowDays,...treasuryDays,...quotes.map(q=>q.quoteDate.toISOString().slice(0,10)).filter(day=>day>=firstDay&&day<=end)])].sort();
   const assetMap=new Map(assets.map(a=>[a.id,a]));
@@ -105,7 +115,8 @@ async function getPerformanceHistories(overview:OverviewData|null,ledger:Portfol
   const fxAt = { USD: datedObservationLookup(usd.filter(point => point.rate > 0)), EUR: datedObservationLookup(eur.filter(point => point.rate > 0)) };
   const readFx = (day: string, selected: "USD" | "EUR" | "BRL") => selected === "BRL" ? { rate: 1 } : fxAt[selected](day);
   const bankValue = (id: string, day: string) => {
-    const balance = bankBalances.get(id)?.get(day);
+    const maturity = assetMap.get(id)?.maturityDate?.toISOString().slice(0, 10);
+    const balance = bankBalances.get(id)?.get(cash && maturity && day > maturity ? maturity : day);
     const fx = readFx(day, currency);
     return balance !== undefined && fx ? balance / fx.rate : null;
   };
@@ -164,7 +175,7 @@ async function getPerformanceHistories(overview:OverviewData|null,ledger:Portfol
       const exact = recordedTradeAmounts(stored);
       const acquisition = id && bonds.has(id) ? recordedBondAcquisition(stored) : null;
       const netWithdrawal = /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(entry.note ?? "")?.[1];
-      const paid = new Prisma.Decimal(netWithdrawal ?? exact?.amountBrl ?? acquisition?.amountBrl ?? entry.amountBrl);
+      const paid = new Prisma.Decimal(netWithdrawal ?? exact?.amountBrl ?? acquisition?.amountBrl ?? recordedCashReceiptBrl(stored) ?? entry.amountBrl);
       if (id) holdings.set(id,(holdings.get(id)??0)+(entry.kind==="WITHDRAWAL"||(entry.kind==="INCOME"&&entry.amountBrl<0)?-1:1)*entry.quantity);
       if (entry.occurredOn !== day) continue;
       if (entry.transferId) {
@@ -183,14 +194,16 @@ async function getPerformanceHistories(overview:OverviewData|null,ledger:Portfol
         const principal=id&&bonds.has(id)?paid:exact?exact.amountBrl.minus(exact.feeBrl):entry.unitPriceBrl===null?null:new Prisma.Decimal(entry.unitPriceBrl).mul(entry.quantity);
         bought.set(id,{units:previous.units+entry.quantity,principal:previous.principal!==null&&principal!==null&&fx?previous.principal+principal.div(fx.divisor).toNumber():null});
       }
-      if(entry.moneyUnavailable){assetFlow(id,null);flow=null;inflow=null;outflow=null;continue;}
+      const receipt = cashReceipts.get(entry.id);
+      if(entry.moneyUnavailable && !receipt){assetFlow(id,null);flow=null;inflow=null;outflow=null;continue;}
       const paidIncome=entry.kind==="INCOME"&&entry.quantity===0;
       if(entry.kind==="INCOME"&&!paidIncome)continue;
       const fx=tradeReportingFx(day, entry.note, currency, operationRates);
-      if(!fx){assetFlow(id,null);flow=null;inflow=null;outflow=null;continue;}
-      if(paidIncome&&id&&bonds.get(id)?.treasuryMarket&&fx)distributions.set(id,(distributions.get(id)??0)+paid.div(fx.divisor).toNumber());
+      const divisor = receipt ? cashReceiptDivisor(receipt, currency) : fx?.divisor;
+      if(!divisor){assetFlow(id,null);flow=null;inflow=null;outflow=null;continue;}
+      if(paidIncome&&id&&bonds.get(id)?.treasuryMarket)distributions.set(id,(distributions.get(id)??0)+paid.div(divisor).toNumber());
       const outward=entry.kind==="WITHDRAWAL"||paidIncome;
-      const signed=paid.div(fx.divisor).mul(outward ? -1 : 1).toNumber();
+      const signed=paid.div(divisor).mul(outward ? -1 : 1).toNumber();
       assetFlow(id,signed);
       if(flow!==null && inflow!==null && outflow!==null){
         flow+=signed;
@@ -258,5 +271,5 @@ async function getPerformanceHistories(overview:OverviewData|null,ledger:Portfol
     }
     observations.push({day,value,flow,inflow,outflow,dailyGainUsd:invalidMonths.has(day.slice(0,7))?null:daily.amount,dailyGainPercent:invalidMonths.has(day.slice(0,7))?null:daily.percent});
   }
-  return {portfolio:observations,assets:assetObservations};
+  return {portfolio:cash ? portfolioWithCash(observations, cash.legs, currency, await getCashFx()) : observations,assets:assetObservations};
 }

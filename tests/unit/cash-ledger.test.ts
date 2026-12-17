@@ -41,3 +41,7 @@ test("reject impossible dates, duplicate IDs and invalid amounts instead of sile
   assert.throws(() => replayCash([leg("same", "2026-01-01", "1"), leg("same", "2026-01-02", "2")]), /duplicate/);
   assert.throws(() => replayCash([leg("bad", "2026-01-01", "NaN")]), /amount/);
 });
+test("large native cash payments retain cents without changing global investment precision", () => {
+  const result = replayCash([leg("deposit", "2026-01-01", "1000000000000000000000.01", "USD", true, -1), leg("buy", "2026-01-01", "-1000000000000000000000")]);
+  assert.equal(result.balances.get("USD")?.toFixed(), "0.01");
+});

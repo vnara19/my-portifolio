@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/browser";
 export const CASH_CURRENCIES = ["USD", "EUR", "BRL"] as const;
 export type CashCurrency = typeof CASH_CURRENCIES[number];
 type Decimal = InstanceType<typeof Prisma.Decimal>;
+const CashDecimal = Prisma.Decimal.clone({ precision: 64 });
 export type CashLeg = {
   id: string;
   day: string;
@@ -18,10 +19,10 @@ export class CashBalanceError extends Error {
     this.name = "CashBalanceError";
   }
 }
-const zero = () => new Prisma.Decimal(0);
+const zero = () => new CashDecimal(0);
 export function cashDecimal(value: string) {
   if (!/^-?\d+(?:\.\d+)?$/.test(value)) throw new Error("Enter a valid cash amount.");
-  const amount = new Prisma.Decimal(value);
+  const amount = new CashDecimal(value);
   if (!amount.isFinite() || amount.abs().gte("1e22") || amount.decimalPlaces() > 20) throw new Error("The cash amount exceeds the supported precision.");
   return amount;
 }
