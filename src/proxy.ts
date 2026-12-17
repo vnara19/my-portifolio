@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export function proxy(request: NextRequest) {
   const {pathname,search}=request.nextUrl;
-  const publicPage=pathname === "/entrar";
+  const publicPage=pathname === "/entrar" || pathname === "/api/mcp" || pathname.startsWith("/.well-known/oauth-");
   const nonce=Buffer.from(crypto.randomUUID()).toString("base64");
   const policy=contentSecurityPolicy(nonce,process.env.NODE_ENV === "development");
   const requestHeaders=new Headers(request.headers);

@@ -1,0 +1,7 @@
+import { z } from "zod";
+import { CASH_CURRENCIES } from "@/modules/portfolio/domain/cash-ledger";
+export const registrationPreferences = z.object({
+  reportingCurrency: z.enum(CASH_CURRENCIES),
+  enabledCurrencies: z.array(z.enum(CASH_CURRENCIES)).min(1).max(3).transform(value => [...new Set(value)]),
+  riskFreeRate: z.number().finite().min(0).max(100).refine(value => Math.abs(Math.round(value * 100) - value * 100) < 1e-6),
+}).refine(value => value.enabledCurrencies.includes(value.reportingCurrency), "The main currency must be enabled.");

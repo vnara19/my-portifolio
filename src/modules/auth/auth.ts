@@ -1,11 +1,17 @@
 
 /** Email/password authentication with PostgreSQL sessions. Public registration creates an empty user account and requires a separate sign-in. */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { registrationPreferences } from "./registration-preferences";
 import { z } from "zod";
 
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { jwt } from "better-auth/plugins";
+import { mcp } from "@better-auth/mcp";
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { mcpResource, PORTFOLIO_READ_SCOPE } from "@/modules/mcp/config";
 import { nextCookies } from "better-auth/next-js";
 
 import { consumeRateLimit } from "@/lib/rate-limit";
@@ -59,6 +65,7 @@ function createAuth() {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/update-user" && ctx.body && ["reportingCurrency", "enabledCurrencies", "riskFreeRate"].some(field => field in ctx.body)) throw new APIError("FORBIDDEN", { message: "Change portfolio preferences in Settings." });
         if (["/account-email", "/change-email"].includes(ctx.path) || ctx.path === "/update-user" && ctx.body && "email" in ctx.body) {
           throw new APIError("FORBIDDEN", { message: "The account email cannot be changed." });
         }
@@ -66,6 +73,9 @@ function createAuth() {
           const parsedName = z.string().trim().min(1).max(100).safeParse(ctx.body?.name);
           if (!parsedName.success) throw new APIError("BAD_REQUEST", { message: "Enter your name (up to 100 characters).", code: "INVALID_NAME" });
           ctx.body.name = parsedName.data;
+          const preferences = registrationPreferences.safeParse(signUpOverride.getStore() ? { reportingCurrency: "USD", enabledCurrencies: ["USD"], riskFreeRate: 2, ...ctx.body } : ctx.body);
+          if (!preferences.success) throw new APIError("BAD_REQUEST", { message: "Choose your main currency, enabled currencies and Risk-Free Rate.", code: "INVALID_PORTFOLIO_PREFERENCES" });
+          Object.assign(ctx.body, preferences.data);
         }
         if (["/sign-up/email", "/sign-in/email"].includes(ctx.path) && typeof ctx.body?.email === "string") {
           ctx.body.email = ctx.body.email.trim().toLowerCase();
@@ -96,7 +106,11 @@ function createAuth() {
         }
       }),
     },
-    user: { modelName: "user" },
+    user: { modelName: "user", additionalFields: {
+      reportingCurrency: { type: "string", required: false, input: true },
+      enabledCurrencies: { type: "string[]", required: false, input: true },
+      riskFreeRate: { type: "number", required: false, input: true, transform: { output: value => Number(value) } },
+    } },
     session: {
       modelName: "session",
       expiresIn: 24 * 60 * 60,
@@ -106,22 +120,45 @@ function createAuth() {
       cookieCache: { enabled: false },
     },
     account: { modelName: "authAccount" },
-    verification: { modelName: "verification" },
+    verification: { modelName: "verification", storeInDatabase: true },
 
 
-    rateLimit: { enabled: true, storage: "database", modelName: "rateLimit", customRules: { "/sign-up/email": { window: 60, max: 10 } } },
+    rateLimit: { enabled: true, storage: "database", modelName: "rateLimit", customRules: { "/sign-up/email": { window: 60, max: 10 }, "/oauth2/register": { window: 60, max: 10 } } },
     advanced: { database: { generateId: "uuid" }, defaultCookieAttributes: { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" } },
     telemetry: { enabled: false },
 
-    plugins: [nextCookies()],
+    disabledPaths: ["/token"],
+    plugins: [
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        loginPage: "/entrar", consentPage: "/mcp/authorize", resource: mcpResource(),
+        scopes: [PORTFOLIO_READ_SCOPE, "offline_access"],
+        resources: [{ identifier: mcpResource(), name: "My Portfolio", allowedScopes: [PORTFOLIO_READ_SCOPE], accessTokenTtl: 900 }],
+        grantTypes: ["authorization_code", "refresh_token"],
+        allowDynamicClientRegistration: true, allowUnauthenticatedClientRegistration: true,
+        clientRegistrationDefaultApplicationType: "infer", clientRegistrationDefaultScopes: [PORTFOLIO_READ_SCOPE, "offline_access"],
+        clientPrivileges: () => false, resourcePrivileges: () => false,
+        extensions: [{ claims: { accessToken: async ({ user, client }) => {
+          if (!user?.id) throw new APIError("FORBIDDEN", { message: "A portfolio user is required." });
+          const consent = await prisma.oauthConsent.findFirst({ where: { userId: user.id, clientId: client.clientId, scopes: { has: PORTFOLIO_READ_SCOPE }, resources: { has: mcpResource() }, userRelation: { mcpEnabled: true } }, select: { id: true } });
+          if (!consent) throw new APIError("FORBIDDEN", { message: "Portfolio access has not been authorized or was revoked." });
+          return { portfolio_grant: consent.id };
+        } } }],
+      }),
+      cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
+      nextCookies(),
+    ],
   });
 }
 
 type Auth = ReturnType<typeof createAuth>;
 
-const globalForAuth = globalThis as unknown as { auth?: Auth };
+const authRevision = Symbol("portfolio-auth-config");
+const globalForAuth = globalThis as unknown as { auth?: Auth; revision?: symbol; client?: ReturnType<typeof getPrismaClient> };
 
 
 export function getAuth(): Auth {
-  return (globalForAuth.auth ??= createAuth());
+  const client = getPrismaClient();
+  if (!globalForAuth.auth || globalForAuth.revision !== authRevision || globalForAuth.client !== client) { globalForAuth.auth = createAuth(); globalForAuth.revision = authRevision; globalForAuth.client = client; }
+  return globalForAuth.auth;
 }

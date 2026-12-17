@@ -20,6 +20,7 @@ model User {
   riskFreeRate     Decimal            @default(2) @map("risk_free_rate") @db.Decimal(5, 2)
   reportingCurrency String            @default("USD") @map("reporting_currency")
   enabledCurrencies String[]          @default(["USD"]) @map("enabled_currencies")
+  mcpEnabled Boolean @default(false) @map("mcp_enabled")
   positionColumns  Json?              @map("position_columns")
   emailVerified    Boolean            @default(false) @map("email_verified")
   image            String?
@@ -49,6 +50,10 @@ model User {
   cashMovements    CashMovement[]
 
   @@map("users")
+  oauthClient_userId       OauthClient[]       @relation("oauthClient_userId")
+  oauthRefreshToken_userId OauthRefreshToken[] @relation("oauthRefreshToken_userId")
+  oauthAccessToken_userId  OauthAccessToken[]  @relation("oauthAccessToken_userId")
+  oauthConsent_userId      OauthConsent[]      @relation("oauthConsent_userId")
 }
 
 
@@ -399,6 +404,8 @@ model Session {
 
   @@index([userId])
   @@map("sessions")
+  oauthRefreshToken_sessionId OauthRefreshToken[] @relation("oauthRefreshToken_sessionId")
+  oauthAccessToken_sessionId  OauthAccessToken[]  @relation("oauthAccessToken_sessionId")
 }
 
 model AuthAccount {
@@ -910,4 +917,185 @@ model AllocationTarget {
   @@unique([planId, key])
   @@index([planId, scope])
   @@map("allocation_targets")
+}
+
+model Jwks {
+  id         String    @id @default(uuid()) @db.Uuid
+  publicKey  String
+  privateKey String
+  createdAt  DateTime  @db.Timestamptz(3)
+  expiresAt  DateTime? @db.Timestamptz(3)
+  alg        String?
+  crv        String?
+
+  @@map("jwks")
+}
+
+model OauthClient {
+  id                               String                @id @default(uuid()) @db.Uuid
+  clientId                         String                @unique
+  clientSecret                     String?
+  clientDiscoveryId                String?
+  disabled                         Boolean?              @default(false)
+  skipConsent                      Boolean?
+  enableEndSession                 Boolean?
+  subjectType                      String?
+  scopes                           String[]              @default([])
+  clientCredentialsScopes          String[]              @default([])
+  userId                           String?               @db.Uuid
+  userRelation                     User?                 @relation("oauthClient_userId", fields: [userId], references: [id], onDelete: SetNull)
+  createdAt                        DateTime?             @db.Timestamptz(3)
+  updatedAt                        DateTime?             @db.Timestamptz(3)
+  name                             String?
+  uri                              String?
+  icon                             String?
+  contacts                         String[]              @default([])
+  tos                              String?
+  policy                           String?
+  softwareId                       String?
+  softwareVersion                  String?
+  softwareStatement                String?
+  redirectUris                     String[]
+  postLogoutRedirectUris           String[]              @default([])
+  backchannelLogoutUri             String?
+  backchannelLogoutSessionRequired Boolean?
+  tokenEndpointAuthMethod          String?
+  applicationType                  String?
+  jwks                             String?
+  jwksUri                          String?
+  grantTypes                       String[]              @default([])
+  responseTypes                    String[]              @default([])
+  requirePKCE                      Boolean?
+  dpopBoundAccessTokens            Boolean?              @default(false)
+  referenceId                      String?
+  metadata                         Json?
+  oauthClientResource_clientId     OauthClientResource[] @relation("oauthClientResource_clientId")
+  oauthRefreshToken_clientId       OauthRefreshToken[]   @relation("oauthRefreshToken_clientId")
+  oauthAccessToken_clientId        OauthAccessToken[]    @relation("oauthAccessToken_clientId")
+  oauthConsent_clientId            OauthConsent[]        @relation("oauthConsent_clientId")
+
+  @@index([userId])
+  @@map("oauth_client")
+}
+
+model OauthResource {
+  id                             String                @id @default(uuid()) @db.Uuid
+  identifier                     String                @unique
+  name                           String
+  accessTokenTtl                 Int?
+  refreshTokenTtl                Int?
+  signingAlgorithm               String?
+  signingKeyId                   String?
+  allowedScopes                  String[]              @default([])
+  customClaims                   Json?
+  dpopBoundAccessTokensRequired  Boolean?              @default(false)
+  disabled                       Boolean?              @default(false)
+  createdAt                      DateTime?             @db.Timestamptz(3)
+  updatedAt                      DateTime?             @db.Timestamptz(3)
+  policyVersion                  Int?                  @default(1)
+  metadata                       Json?
+  oauthClientResource_resourceId OauthClientResource[] @relation("oauthClientResource_resourceId")
+
+  @@map("oauth_resource")
+}
+
+model OauthClientResource {
+  id               String        @id @default(uuid()) @db.Uuid
+  clientId         String
+  clientRelation   OauthClient   @relation("oauthClientResource_clientId", fields: [clientId], references: [clientId], onDelete: Cascade)
+  resourceId       String
+  resourceRelation OauthResource @relation("oauthClientResource_resourceId", fields: [resourceId], references: [identifier], onDelete: Cascade)
+  metadata         Json?
+  createdAt        DateTime?     @db.Timestamptz(3)
+
+  @@unique([clientId, resourceId])
+  @@index([clientId])
+  @@index([resourceId])
+  @@map("oauth_client_resource")
+}
+
+model OauthRefreshToken {
+  id                         String             @id @default(uuid()) @db.Uuid
+  token                      String             @unique
+  clientId                   String
+  clientRelation             OauthClient        @relation("oauthRefreshToken_clientId", fields: [clientId], references: [clientId], onDelete: Cascade)
+  sessionId                  String?            @db.Uuid
+  sessionRelation            Session?           @relation("oauthRefreshToken_sessionId", fields: [sessionId], references: [id], onDelete: SetNull)
+  userId                     String             @db.Uuid
+  userRelation               User               @relation("oauthRefreshToken_userId", fields: [userId], references: [id], onDelete: Cascade)
+  referenceId                String?
+  authorizationCodeId        String?
+  resources                  String[]           @default([])
+  requestedUserInfoClaims    String[]           @default([])
+  expiresAt                  DateTime           @db.Timestamptz(3)
+  createdAt                  DateTime           @db.Timestamptz(3)
+  revoked                    DateTime?          @db.Timestamptz(3)
+  rotatedAt                  DateTime?          @db.Timestamptz(3)
+  rotationReplayResponse     String?
+  rotationReplayExpiresAt    DateTime?          @db.Timestamptz(3)
+  authTime                   DateTime?          @db.Timestamptz(3)
+  confirmation               Json?
+  scopes                     String[]
+  oauthAccessToken_refreshId OauthAccessToken[] @relation("oauthAccessToken_refreshId")
+
+  @@index([clientId])
+  @@index([sessionId])
+  @@index([userId])
+  @@index([authorizationCodeId])
+  @@map("oauth_refresh_token")
+}
+
+model OauthAccessToken {
+  id                      String             @id @default(uuid()) @db.Uuid
+  token                   String             @unique
+  clientId                String
+  clientRelation          OauthClient        @relation("oauthAccessToken_clientId", fields: [clientId], references: [clientId], onDelete: Cascade)
+  sessionId               String?            @db.Uuid
+  sessionRelation         Session?           @relation("oauthAccessToken_sessionId", fields: [sessionId], references: [id], onDelete: SetNull)
+  userId                  String?            @db.Uuid
+  userRelation            User?              @relation("oauthAccessToken_userId", fields: [userId], references: [id], onDelete: SetNull)
+  referenceId             String?
+  authorizationCodeId     String?
+  resources               String[]           @default([])
+  requestedUserInfoClaims String[]           @default([])
+  refreshId               String?            @db.Uuid
+  refreshRelation         OauthRefreshToken? @relation("oauthAccessToken_refreshId", fields: [refreshId], references: [id], onDelete: SetNull)
+  expiresAt               DateTime           @db.Timestamptz(3)
+  createdAt               DateTime           @db.Timestamptz(3)
+  revoked                 DateTime?          @db.Timestamptz(3)
+  confirmation            Json?
+  scopes                  String[]
+
+  @@index([clientId])
+  @@index([sessionId])
+  @@index([userId])
+  @@index([authorizationCodeId])
+  @@index([refreshId])
+  @@map("oauth_access_token")
+}
+
+model OauthConsent {
+  id                      String      @id @default(uuid()) @db.Uuid
+  clientId                String
+  clientRelation          OauthClient @relation("oauthConsent_clientId", fields: [clientId], references: [clientId], onDelete: Cascade)
+  userId                  String?     @db.Uuid
+  userRelation            User?       @relation("oauthConsent_userId", fields: [userId], references: [id], onDelete: SetNull)
+  referenceId             String?
+  resources               String[]    @default([])
+  requestedUserInfoClaims String[]    @default([])
+  scopes                  String[]
+  createdAt               DateTime    @db.Timestamptz(3)
+  updatedAt               DateTime    @db.Timestamptz(3)
+  lastUsedAt              DateTime?   @db.Timestamptz(3)
+
+  @@index([clientId])
+  @@index([userId])
+  @@map("oauth_consent")
+}
+
+model OauthClientAssertion {
+  id        String   @id @default(uuid())
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@map("oauth_client_assertion")
 }

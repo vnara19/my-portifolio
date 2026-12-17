@@ -16,7 +16,7 @@ async function main(){
  const legacy=await withSignUpOverride(()=>auth.api.signUpEmail({body:{email:legacyEmail,password,name:"Isolated legacy login"}}));
  await db.authAccount.updateMany({where:{userId:legacy.user.id,providerId:"credential"},data:{password:await hashPassword("Oldpass!91")}});
  const origin="http://localhost:3210";
- const request=async(path:string,body?:unknown,cookie?:string,originValue=origin)=>auth.handler(new Request(`${origin}/api/auth${path}`,{method:body?"POST":"GET",headers:{"content-type":"application/json",origin:originValue,...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})}));
+ const request=async(path:string,body?:unknown,cookie?:string,originValue=origin)=>auth.handler(new Request(`${origin}/api/auth${path}`,{method:body?"POST":"GET",headers:{"content-type":"application/json",origin:originValue,...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(path === '/sign-up/email' ? {reportingCurrency:'USD',enabledCurrencies:['USD'],riskFreeRate:2,...(body as object)} : body)}:{})}));
  const cookie=(response:Response)=>response.headers.getSetCookie().map(c=>c.split(";")[0]).join("; ");
  const login=async(address:string,pw:string)=>request("/sign-in/email",{email:address,password:pw});
  const legacyLogin=await login(legacyEmail,"Oldpass!91");assert.equal(legacyLogin.status,200);

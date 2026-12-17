@@ -1742,3 +1742,35 @@ The additive dividend and currency-preference/note migrations were applied only
 to the verified Neon development endpoint after a private backup. A read-only audit
 retained 96 investment records, 93 funding deposits and 19 active holdings. No
 real dividend or conversion was created for testing. Production is unchanged.
+
+### Registration, transaction presentation and MCP — 17 December 2026
+
+Public registration now requires main reporting currency, enabled USD/EUR/BRL
+currencies containing that main currency, and an annual Risk-Free Rate from 0 to
+100 with at most two decimal places. They are validated before account creation
+and persisted in the existing user preference fields. The internal provisioning
+helper supplies defaults explicitly; public requests cannot invoke that override.
+Profile-update endpoints cannot bypass currency/rate settings validation. Decimal
+risk rates are converted to plain numbers at the auth output boundary before
+Better Auth clones user/session objects. Auth instances are invalidated across
+configuration reloads and Prisma client regeneration.
+
+Dividend/conversion forms no longer offer user notes, and the conversion/history
+views do not expose a Note column. Existing stored notes and essential internal
+financial markers remain preserved for history, calculation and backup fidelity.
+The All transaction summary keeps Trades and Cash on separate full-width rows at
+all sizes, with responsive cash totals that wrap instead of overlapping. The
+Overview caption is Total Dividends.
+
+Read-only MCP is available in Account Settings, disabled by default, with endpoint
+copy, authorized clients, last use and revocation. See [MCP](mcp.md). No financial
+mutation tools, external connection, tunnel or production deployment are created
+implicitly. Its additive auth migration was applied only to the independently
+verified Neon development endpoint after a private backup.
+
+Automatic stock/fund dividend notifications remain deferred. The existing public
+price feed does not establish a uniform, reliable payment-date/calendar contract
+for every supported market/product; an ex-date is not the payment date, and
+current quantity alone cannot establish entitlement. Manual net receipts remain
+available, while contractual bond coupon forecasts keep the existing confirmation
+flow. Forecasting never credits spendable cash without user confirmation.

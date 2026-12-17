@@ -1,0 +1,2 @@
+import { mcpResource, PORTFOLIO_READ_SCOPE } from "@/modules/mcp/config";
+export function GET() { const resource = mcpResource(); return Response.json({ resource, authorization_servers: [`${new URL(resource).origin}/api/auth`], scopes_supported: [PORTFOLIO_READ_SCOPE], bearer_methods_supported: ["header"], resource_name: "My Portfolio" }, { headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } }); }

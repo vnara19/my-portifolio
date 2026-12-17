@@ -14,11 +14,13 @@ export const metadata: Metadata = {
 
 
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ para?: string; updated?: string }> }) {
-  const { para, updated } = await searchParams;
-  const target = safeSignInTarget(para);
+export default async function SignInPage({ searchParams }: { searchParams: Promise<Record<string,string|string[]|undefined>> }) {
+  const query = await searchParams;
+  const { para, updated } = query;
+  const target = safeSignInTarget(typeof para === "string" ? para : undefined);
 
   if (await getSessionUser()) {
+    if (query.client_id && query.code_challenge && query.sig) redirect(`/api/auth/oauth2/authorize?${new URLSearchParams(Object.entries(query).flatMap(([key,value])=>typeof value === "string" ? [[key,value]] : Array.isArray(value) ? value.map(item=>[key,item]) : []))}`);
     redirect(target);
   }
 

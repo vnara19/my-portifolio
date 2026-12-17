@@ -3,6 +3,10 @@
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/ssr";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Picker } from "@/components/ui/picker";
+import { CASH_CURRENCIES, type CashCurrency } from "@/modules/portfolio/domain/cash-ledger";
+import { normalizeLocaleNumberInput } from "@/modules/portfolio/presentation/portfolio-format";
+import { registrationPreferences } from "../registration-preferences";
 import { authClient } from "@/modules/auth/auth-client";
 import { passwordPolicyError, PASSWORD_REQUIREMENTS, MAX_PASSWORD_LENGTH } from "../password-policy";
 import { Field, inputClass, primaryButtonClass } from "@/modules/portfolio/ui/edit-dialogs";
@@ -13,6 +17,7 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState(false);
+  const [mainCurrency, setMainCurrency] = useState<CashCurrency>("USD"), [currencies, setCurrencies] = useState<CashCurrency[]>(["USD"]), [riskFreeRate, setRiskFreeRate] = useState("2");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,11 +30,13 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
     if (registering && (!name || name.length > 100)) { setError("Enter your name (up to 100 characters)."); return; }
     const issue = registering ? passwordPolicyError(password) : null;
     if (issue) { setError(issue); return; }
+    const preferences = registrationPreferences.safeParse({ reportingCurrency: mainCurrency, enabledCurrencies: currencies, riskFreeRate: Number(normalizeLocaleNumberInput(riskFreeRate) ?? NaN) });
+    if (registering && (!riskFreeRate.trim() || !preferences.success)) { setError("Choose your currencies and a Risk-Free Rate from 0 to 100, with up to two decimals."); return; }
     setPending(true);
     setError(null);
     try {
       const result = registering
-        ? await authClient.signUp.email({ email, password, name })
+        ? await authClient.signUp.email({ email, password, name, ...(preferences.success ? preferences.data : {}) })
         : await authClient.signIn.email({ email, password });
       if (result.error) {
         setError(result.error.status === 429
@@ -45,6 +52,8 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
         setRegistering(false);
         setCreated(true);
       } else {
+        const continuation = result.data as { redirect?: boolean; url?: string } | null;
+        if (continuation?.redirect && continuation.url) { window.location.assign(continuation.url); return; }
         router.replace(redirectTo);
         router.refresh();
       }
@@ -61,6 +70,7 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
     <Field label="Email"><input aria-label="Email" name="email" type="email" autoComplete="email" inputMode="email" maxLength={254} required disabled={pending} className={inputClass} /></Field>
     <Field label="Password"><input aria-label="Password" name="password" type="password" autoComplete={registering ? "new-password" : "current-password"} maxLength={MAX_PASSWORD_LENGTH} required disabled={pending} aria-describedby={registering ? "password-requirements" : undefined} className={inputClass} /></Field>
     {registering ? <p id="password-requirements" className="text-xs text-muted-foreground">{PASSWORD_REQUIREMENTS}</p> : null}
+    {registering ? <div className="space-y-4 border-t border-border pt-4"><Field label="Main Currency"><Picker aria-label="Main portfolio currency" value={mainCurrency} onValueChange={value => { const code = value as CashCurrency; setMainCurrency(code); setCurrencies(current => current.includes(code) ? current : [...current, code]); }} options={CASH_CURRENCIES.map(value => ({ value, label: value }))}/></Field><fieldset><legend className="text-xs font-medium">Enabled Currencies</legend><div className="mt-2 flex flex-wrap gap-4">{CASH_CURRENCIES.map(code => <label key={code} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={currencies.includes(code)} disabled={pending || code === mainCurrency} onChange={event => setCurrencies(current => event.target.checked ? [...current, code] : current.filter(value => value !== code))} className="size-4 accent-primary"/>{code}</label>)}</div></fieldset><Field label="Risk-Free Rate (% per year)"><input aria-label="Risk-Free Rate" inputMode="decimal" value={riskFreeRate} disabled={pending} onChange={event => setRiskFreeRate(event.target.value)} className={inputClass} required/></Field><p className="text-xs leading-5 text-muted-foreground">Used for risk comparisons in your main currency. You can change these preferences in Settings.</p></div> : null}
     {error ? <p role="alert" className="text-xs leading-relaxed text-destructive">{error}</p> : null}
     <button type="submit" disabled={pending} className={`${primaryButtonClass} w-full`}>
       {pending ? <CircleNotchIcon aria-hidden="true" size={14} className="animate-spin" /> : null}
