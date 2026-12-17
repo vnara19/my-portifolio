@@ -72,8 +72,12 @@ export async function pendingCashReceipts(tx: Prisma.TransactionClient, through:
 /** Confirm only an owned, currently pending entitlement. The cash credit and
  * linked investment receipt are committed once, including any cost recovery. */
 export async function confirmCashReceipt(monthId: string, data: { key: string; date: string; amount: string }) {
+  return withUndo(monthId, (tx, month) => applyCashReceipt(tx, monthId, month, data), { linkedMonths: true });
+}
+
+/** Shared transaction body for confirmation and explicitly approved historical reconciliation. */
+export async function applyCashReceipt(tx: Prisma.TransactionClient, monthId: string, month: { referenceDate: Date }, data: { key: string; date: string; amount: string }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data.date) || !Number.isFinite(Date.parse(data.date)) || new Date(data.date).toISOString().slice(0, 10) !== data.date || data.date > new Date().toISOString().slice(0, 10) || cashDecimal(data.amount).lt(0)) throw new Error("Review the received amount and date.");
-  return withUndo(monthId, async (tx, month) => {
       if (data.date < date(month.referenceDate) || data.date > date(lastDayOf(month.referenceDate))) throw new Error("The payment must belong to this reporting month.");
       if (!await cashEnabled(tx)) throw new Error("Cash is not enabled for this portfolio.");
       if (await tx.cashMovement.findFirst({ where: { sourceKey: data.key } })) return;
@@ -114,5 +118,4 @@ export async function confirmCashReceipt(monthId: string, data: { key: string; d
       }
       await tx.cashMovement.create({ data: { userId: SCOPED_USER, sourceKey: current.key, sourceTransactionId: source.id, assetId: current.assetId, accountId: current.accountId, scheduledOn: new Date(current.scheduledOn), kind: current.kind, occurredOn: new Date(data.date), currency: current.currency, amount: data.amount, fxBrl: fx, ...await cashReferenceRates(tx, data.date) } });
       return priorAsset ? { assets: [priorAsset] } : undefined;
-    }, { linkedMonths: true });
 }

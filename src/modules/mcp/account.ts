@@ -1,13 +1,13 @@
 import { getUserDb, currentUserId } from "@/lib/user-db";
-import { mcpResource, PORTFOLIO_READ_SCOPE } from "./config";
-export type McpAccount = { enabled: boolean; endpoint: string; connections: { id: string; name: string; clientId: string; authorizedAt: string; lastUsedAt: string | null }[] };
+import { mcpResource, PORTFOLIO_READ_SCOPE, MCP_PRODUCTION_ENDPOINT } from "./config";
+export type McpAccount = { enabled: boolean; endpoint: string; productionEndpoint: string; connections: { id: string; name: string; clientId: string; authorizedAt: string; lastUsedAt: string | null }[] };
 export async function readMcpAccount(): Promise<McpAccount> {
   const db = (await getUserDb())!, userId = await currentUserId();
   const [user, grants] = await Promise.all([
     db.user.findUniqueOrThrow({ where: { id: userId }, select: { mcpEnabled: true } }),
     db.oauthConsent.findMany({ where: { userId, scopes: { has: PORTFOLIO_READ_SCOPE }, resources: { has: mcpResource() } }, include: { clientRelation: { select: { name: true, clientId: true } } }, orderBy: { createdAt: "desc" } }),
   ]);
-  return { enabled: user.mcpEnabled, endpoint: mcpResource(), connections: grants.map(grant => ({ id: grant.id, name: grant.clientRelation.name || "MCP client", clientId: grant.clientId, authorizedAt: grant.createdAt.toISOString(), lastUsedAt: grant.lastUsedAt?.toISOString() ?? null })) };
+  return { enabled: user.mcpEnabled, endpoint: mcpResource(), productionEndpoint: MCP_PRODUCTION_ENDPOINT, connections: grants.map(grant => ({ id: grant.id, name: grant.clientRelation.name || "MCP client", clientId: grant.clientId, authorizedAt: grant.createdAt.toISOString(), lastUsedAt: grant.lastUsedAt?.toISOString() ?? null })) };
 }
 export async function setMcpEnabled(enabled: boolean) {
   const db = (await getUserDb())!, userId = await currentUserId();

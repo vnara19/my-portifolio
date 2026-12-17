@@ -5,3 +5,6 @@ export function mcpResource() {
   if (url.username || url.password || url.search || url.hash || !(url.protocol === "https:" || url.protocol === "http:" && ["localhost","127.0.0.1","[::1]"].includes(url.hostname))) throw new Error("Configure a canonical HTTPS MCP URL, or loopback HTTP for local testing.");
   return url.toString().replace(/\/$/, "");
 }
+
+/** Verified stable production alias; local OAuth keeps its own resource identity. */
+export const MCP_PRODUCTION_ENDPOINT = "https://my-portifolio-eight-ruddy.vercel.app/api/mcp";

@@ -1778,3 +1778,20 @@ flow. Forecasting never credits spendable cash without user confirmation.
 MCP Connections now has its own Settings card, directly after Data Backup and
 before Account Settings. Its authorization, read-only tools and revocation behavior
 are unchanged. Consent screens link directly to the MCP card.
+
+Historical coupon reconciliation is an explicit, one-time owner-approved operation,
+not automatic receipt confirmation. `scripts/audit-pending-cash.ts` simulates receipt
+credits against the chronological native cash ledger. The development-only
+`scripts/reconcile-historical-coupons.ts` saves a private backup, applies the five
+specified historical coupons and recalculates migration funding in one locked
+transaction. It checks every dated balance and fingerprints all original investment
+transactions; any mismatch rolls back the entire operation. Its default dry run
+also rolls back. The accepted historical forecast values do not establish verified
+broker net payments or change the requirement to confirm future actual receipts.
+
+Cash deposits and withdrawals accept an optional 128-character note, visible only
+in the Cash transaction table. Dividend and conversion forms retain no note input.
+Purchase shortfall deposits default to the exact linked asset's ticker (or full
+fixed-income name). `scripts/label-cash-funding.ts` fills empty historical funding
+notes through stored source keys, preserving all amounts, dates, FX and trades;
+it never matches purchases by proximity or overwrites an existing user note.

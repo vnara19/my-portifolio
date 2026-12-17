@@ -1,3 +1,4 @@
+import { cashFundingNote } from "../domain/cash-funding-note";
 import { requireEnabledCurrencies } from "./currency-settings";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { cache } from "react";
@@ -82,7 +83,7 @@ export async function validateInvestmentCash(tx: Tx, previousIds?: Set<string>) 
     const required = new CashBalanceError(failed.day, error.currency, minimum.neg().toFixed());
     if (!permission || permission.day > failed.day || permission.currency !== required.currency || cashDecimal(permission.amount).lt(required.shortfall)) throw required;
     const fxBrl = await cashRate(tx, permission.currency, permission.day);
-    await tx.cashMovement.create({ data: { userId: SCOPED_USER, kind: "DEPOSIT", occurredOn: new Date(permission.day), currency: permission.currency, amount: permission.amount, fxBrl, ...await cashReferenceRates(tx, permission.day), sourceKey: `purchase-funding:${failed.id}` } });
+    await tx.cashMovement.create({ data: { userId: SCOPED_USER, kind: "DEPOSIT", note: cashFundingNote(state.sources.find(row => row.id === failed.id)!.position.asset), occurredOn: new Date(permission.day), currency: permission.currency, amount: permission.amount, fxBrl, ...await cashReferenceRates(tx, permission.day), sourceKey: `purchase-funding:${failed.id}` } });
     state = await readCashLedger(tx);
     replayCash(state.legs);
   }

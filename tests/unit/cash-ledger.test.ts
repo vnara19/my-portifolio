@@ -45,3 +45,14 @@ test("large native cash payments retain cents without changing global investment
   const result = replayCash([leg("deposit", "2026-01-01", "1000000000000000000000.01", "USD", true, -1), leg("buy", "2026-01-01", "-1000000000000000000000")]);
   assert.equal(result.balances.get("USD")?.toFixed(), "0.01");
 });
+test("historical coupons replace migration funding only when later purchases consume the receipts", () => {
+  const trades = [leg("initial", "2026-01-01", "-100"), leg("small", "2026-03-01", "-10"), leg("later", "2026-04-01", "-30"), leg("eur", "2026-04-01", "-50", "EUR")];
+  const unchanged = structuredClone(trades);
+  const coupon = leg("coupon", "2026-02-01", "25");
+  const plan = planCashFunding([...trades, coupon]);
+  assert.deepEqual(plan.deposits.map(row => [row.id, row.amount]), [["funding:initial", "100"], ["funding:eur", "50"], ["funding:later", "15"]]);
+  assert.ok([...replayCash([...trades, coupon, ...plan.deposits]).balances.values()].every(value => value.isZero()));
+  assert.deepEqual(trades, unchanged);
+  const unspent = planCashFunding([...trades, leg("late-coupon", "2026-05-01", "25")]);
+  assert.equal(unspent.balances.get("USD")?.toFixed(), "25", "A receipt after the last purchase must remain cash, never an invented withdrawal.");
+});

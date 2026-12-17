@@ -59,3 +59,10 @@ Last-use writes are throttled to five minutes and affect authorization metadata
 only. Financial backups intentionally exclude sessions, signing keys and OAuth
 credentials/consents. Auth tables are additive and production migration/release
 still requires explicit approval.
+
+The verified stable production connector URL is
+`https://my-portifolio-eight-ruddy.vercel.app/api/mcp`. Local Settings displays
+this public link for later cloud-client setup; local OAuth, grants and enablement
+remain scoped to the local resource. The production endpoint becomes usable only
+after the reviewed release (including its production migrations) and resumption
+of the Vercel project. Merely resuming the older deployment does not install MCP.

@@ -26,7 +26,10 @@ async function main() {
         try { const leg = investmentCashLeg(source, order); if (leg) legs.push(leg); }
         catch (error) { issues.push({ transaction: source.id, message: error instanceof Error ? error.message : "Unknown cash amount." }); }
       });
-      const plan = issues.length ? null : planCashFunding(legs);
+      const activeState = await cashEnabled(db) ? await readCashLedger(db) : null;
+      const migrationIds = new Set(activeState?.movements.filter(row => row.sourceKey?.startsWith("migration:")).map(row => `cash:${row.id}`) ?? []);
+      const fundingLegs = activeState ? activeState.legs.filter(row => !migrationIds.has(row.id)) : legs;
+      const plan = issues.length ? null : planCashFunding(fundingLegs);
       if (process.argv.includes("--verify-funding")) {
         assert.ok(plan);
         assert.ok(await cashEnabled(db));
