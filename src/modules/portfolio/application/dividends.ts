@@ -17,7 +17,7 @@ export async function getDividendAssets(): Promise<DividendAsset[]> {
   return assets.filter(asset => !nonDividendTypes.includes(asset.assetType ?? "")).map(asset => ({ id: asset.id, name: asset.name, symbol: asset.ticker ?? asset.name, currency: asset.baseCurrency === "EUR" ? "EUR" : asset.baseCurrency === "USD" ? "USD" : "BRL", assetType: asset.assetType, quoteSymbol: asset.quoteSymbol }));
 }
 /** Receipt and zero-unit investment income share one identity and commit together. */
-export async function saveDividend(monthId: string, input: DividendInput, correction?: { id: string; revision: string }) {
+export async function saveDividend(monthId: string, input: DividendInput, correction?: { id: string; revision: string }, declaredPaymentDay?: string) {
   const data = dividendInput.parse(input);
   return withCashLock(async tx => {
     await requireEnabledCurrencies(tx, [data.currency]);
@@ -46,7 +46,7 @@ export async function saveDividend(monthId: string, input: DividendInput, correc
     if (!position) position = await tx.position.create({ data: { userId: SCOPED_USER, portfolioMonthId: monthId, assetId: asset.id, accountId: first.position.accountId, quantity: 0, totalBrl: 0 } });
     const income = { positionId: position.id, kind: "INCOME" as const, occurredOn: new Date(data.date), quantity: "0", amountBrl: new Prisma.Decimal(data.amount).mul(fxBrl).toDecimalPlaces(2), unitPriceBrl: null, note: dividendNote(data.currency, data.amount, data.date, fxBrl.toFixed(), data.note) };
     const source = existing ? await tx.positionTransaction.update({ where: { id: existing.sourceTransactionId! }, data: income }) : await tx.positionTransaction.create({ data: { userId: SCOPED_USER, ...income } });
-    const record = { kind: "DIVIDEND", occurredOn: new Date(data.date), scheduledOn: new Date(data.date), currency: data.currency, amount: data.amount, fxBrl, ...rates, sourceTransactionId: source.id, assetId: asset.id, accountId: first.position.accountId };
+    const record = { kind: "DIVIDEND", occurredOn: new Date(data.date), scheduledOn: existing?.scheduledOn ?? new Date(declaredPaymentDay ?? data.date), currency: data.currency, amount: data.amount, fxBrl, ...rates, sourceTransactionId: source.id, assetId: asset.id, accountId: first.position.accountId };
     if (existing) await tx.cashMovement.update({ where: { id: existing.id }, data: record });
     else await tx.cashMovement.create({ data: { userId: SCOPED_USER, sourceKey: `dividend:${data.requestId}`, ...record } });
     replayCash((await readCashLedger(tx)).legs);

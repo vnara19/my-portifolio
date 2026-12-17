@@ -1,4 +1,5 @@
 "use server";
+import { getCashNotifications } from "@/modules/portfolio/application/get-cash-notifications";
 import { requireEnabledCurrencies } from "@/modules/portfolio/application/currency-settings";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
@@ -7,7 +8,7 @@ import { requireMutationUser } from "@/modules/auth/session";
 import { getUserDb, SCOPED_USER } from "@/lib/user-db";
 import { CASH_CURRENCIES, cashDecimal, replayCash } from "@/modules/portfolio/domain/cash-ledger";
 import { cashEnabled, cashSchemaAvailable, createCashBook, cashRate, cashReferenceRates, readCashLedger, withCashLock } from "@/modules/portfolio/application/cash";
-import { pendingCashReceipts, confirmCashReceipt } from "@/modules/portfolio/application/cash-receipts";
+import { confirmCashReceipt } from "@/modules/portfolio/application/cash-receipts";
 import { ensureDatedMonth } from "@/modules/portfolio/application/month-rollover";
 import { fetchReferenceFxLatest } from "@/modules/quotes/infrastructure/frankfurter";
 import type { EditActionResult } from "./edit-month";
@@ -60,15 +61,20 @@ export async function saveCashMovementAction(input: unknown): Promise<EditAction
 }
 export async function confirmCashReceiptAction(input: unknown): Promise<EditActionResult> {
   await requireMutationUser();
-  const parsed = z.object({ key: z.string().max(240), date: on, amount }).safeParse(input);
+  const parsed = z.object({ key: z.string().max(240), date: on, amount, currency: currency.optional() }).safeParse(input);
   if (!parsed.success) return { ok: false, message: "Review the received amount and date." };
   try {
     const db = (await getUserDb())!, data = parsed.data;
     if (await db.cashMovement.findFirst({ where: { sourceKey: data.key } })) return { ok: true, message: "This receipt has already been confirmed." };
-    const pending = (await pendingCashReceipts(db, new Date().toISOString().slice(0, 10))).find(row => row.key === data.key);
+    const pending = (await getCashNotifications()).find(row => row.key === data.key);
     if (!pending) throw new Error("This pending receipt is no longer available.");
-    await prepareRates(data.date, [pending.currency]);
+    const receivedCurrency = pending.kind === "DIVIDEND" ? currency.parse(data.currency ?? pending.currency) : pending.currency;
+    await prepareRates(data.date, [receivedCurrency]);
     const month = await ensureDatedMonth(data.date);
+    if (pending.kind === "DIVIDEND") {
+      await saveDividend(month.id, { assetId: pending.assetId, date: data.date, currency: receivedCurrency, amount: data.amount, requestId: pending.requestId, note: "" }, undefined, pending.scheduledOn);
+      refreshCash(); return { ok: true, message: "Dividend confirmed. Cash is now available." };
+    }
     const result = await confirmCashReceipt(month.id, data);
     refreshCash(); return { ok: true, message: "Receipt confirmed. Cash is now available.", undoToken: result.undoToken };
   } catch (error) { unstable_rethrow(error); return { ok: false, message: error instanceof Error ? error.message : "The receipt could not be confirmed." }; }

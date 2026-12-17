@@ -45,7 +45,7 @@ async function readTreasuryOrigins(): Promise<Record<string, MarketPoint> | null
  }
 }
 /** Read-only enrichment. Public requests contain listing symbols only, never balances or trades. */
-export async function getHoldingsAnalytics(month:MonthPositions,ledger:PortfolioLedger|null,currency:ReportingCurrency="USD"){
+export async function getHoldingsAnalytics(month:MonthPositions,ledger:PortfolioLedger|null,currency:ReportingCurrency="USD", listingReader:typeof getPublicListingHistory=getPublicListingHistory){
  const asOf=month.referenceDay;
  const treasuryDb=month.positions.some(p=>p.assetType==='international-bond'&&!p.bondAtCost)?await getUserDb():null;
  const usContracts=new Map((treasuryDb?await treasuryDb.asset.findMany({where:{id:{in:month.positions.filter(p=>p.assetType==='international-bond').map(p=>p.assetId)}},select:{id:true,fixedIncomeContract:true}}):[]).flatMap(a=>{const b=readInternationalBond(a.fixedIncomeContract);return b?.treasuryMarket?[[a.id,b] as const]:[];}));
@@ -116,7 +116,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
  const publicSymbols = [...new Set([...symbols, "^GSPC", "EURUSD=X", "BRL=X"])];
  for (let index = 0; index < publicSymbols.length; index += 4) {
   await Promise.all(publicSymbols.slice(index, index + 4).map(async symbol => {
-   results.set(symbol, await getPublicListingHistory(symbol));
+   results.set(symbol, await listingReader(symbol));
   }));
  }
  const benchmark = results.get("^GSPC");

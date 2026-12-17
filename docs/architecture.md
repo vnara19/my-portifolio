@@ -1795,3 +1795,52 @@ Purchase shortfall deposits default to the exact linked asset's ticker (or full
 fixed-income name). `scripts/label-cash-funding.ts` fills empty historical funding
 notes through stored source keys, preserving all amounts, dates, FX and trades;
 it never matches purchases by proximity or overwrites an existing user note.
+
+Analysis displays a Cash chart after Profit using daily closing native balances,
+converted with dated reporting FX in one chronological replay. Same-day funding
+and purchases do not create artificial intraday peaks. Missing nonzero-balance FX
+produces a gap; zero cash does not require an exchange rate. The chart does not
+change solvency rules or permit overdrafts.
+
+Upcoming Payments follows Volatility and contains declared dividends, contractual
+coupons and maturities for the next twelve months. Earnings announcements are
+excluded. It shows the payment date, exact declared per-share precision, estimated
+gross entitlement and the provider's annual dividend yield. Current holdings are
+used only for prospective ex-dates; historical eligibility uses quantities held
+before the ex-date, including securities subsequently sold. Forecast records are
+excluded. Neither this calendar nor a source refresh confirms income or changes cash.
+
+Dividend coverage uses public DivvyDiary security/search pages, with explicit ISIN
+identity matching and exchange-aware ticker resolution. European cross-listings
+require an independently verified Yahoo issuer name and one unambiguous ISIN.
+Reviewed listing metadata and an exchange-qualified public FT fund identity can
+resolve ETF aliases. Nasdaq declared cash events are an independent USD-listing
+fallback. Access-restricted APIs are not used. Only public identifiers enter the
+six-hour provider cache; private eligibility calculations remain request-scoped.
+Failures stay unavailable and are retried, rather than becoming an empty successful
+calendar. A compact Coverage control distinguishes unavailable coverage from a
+valid calendar with no declared distributions and assets where dividends do not
+apply. Arbitrary future coverage is checked dynamically and is not guaranteed by
+the representative audit. Coupons remain distinct from Dividends in Transactions.
+
+Declared dividends become virtual pending-receipt notifications on their payment
+date. The owner can change the actual net amount, received currency (among enabled
+currencies) and date before confirming. Declared amounts in other currencies stay
+visible but are never implicitly converted or credited; selecting another received
+currency clears the amount. Confirmation reuses the atomic manual-dividend engine,
+including dated FX and ownership/cash validation. Components for one asset/payment
+date/currency are grouped. An owner-scoped deterministic UUID based on provider event identity and existing manual
+receipts prevent duplicate confirmation; editing the received date retains that
+identity. Reading a calendar/notification never writes income or spendable cash.
+To avoid silently importing historical dividends, suggestions start no earlier
+than 17 December 2026 or the cash book's creation date, whichever is later.
+
+
+Automatic quote-result refreshes notify mounted consumers instead of dispatching
+through callbacks from disposed routes. The month-following URL update waits one
+task after mounting, and queued quote-page refreshes check their component lifetime.
+This preserves the five-minute visible-page quote cadence while avoiding automatic
+router actions during initialization or after navigation/HMR disposal.
+Cached dividend snapshots older than 24 hours are treated as unavailable until
+successfully refreshed, preventing an indefinite stale-cache success after a
+provider outage. They cannot produce new receipt suggestions while stale.

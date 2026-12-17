@@ -50,10 +50,11 @@ export function MonthTimeline({ months, selectedMonth, scoped = false, monthlyRe
       try { sessionStorage.setItem("portfolio:calendar-month",current); } catch {}
       if (monthParam && monthParam !== current) void setMonth(null,{history:"replace"});
     };
-    followCalendar();
+    // Let AppRouter hydration settle before a calendar-driven URL replacement.
+    const initialCheck=window.setTimeout(followCalendar,0);
     const timer=window.setInterval(followCalendar,60_000);
     document.addEventListener("visibilitychange",followCalendar);
-    return ()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",followCalendar);};
+    return ()=>{window.clearTimeout(initialCheck);window.clearInterval(timer);document.removeEventListener("visibilitychange",followCalendar);};
   }, [months,monthParam,setMonth]);
   const items = useMemo(() => months.map(month => toItem(month, shownReturns?.[month.month] ?? null, currency)), [months, shownReturns, currency]);
 

@@ -27,9 +27,11 @@ async function main() {
         let labeled = 0;
         for (const movement of before.movements) {
           const id = /^(?:migration:funding:|purchase-funding:)(.+)$/.exec(movement.sourceKey ?? "")?.[1];
-          if (!id || movement.kind !== "DEPOSIT" || movement.note) continue;
+          if (!id || movement.kind !== "DEPOSIT") continue;
           const source = before.sources.find(row => row.id === id); assert.ok(source, "Funding must link to its exact original purchase.");
-          await tx.cashMovement.update({ where: { id: movement.id }, data: { note: cashFundingNote(source.position.asset) } });
+          const note = cashFundingNote(source.position.asset);
+          if (movement.note && movement.note !== source.position.asset.name || movement.note === note) continue;
+          await tx.cashMovement.update({ where: { id: movement.id }, data: { note } });
           labeled++;
         }
         const after = await readCashLedger(tx);

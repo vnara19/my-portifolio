@@ -1,3 +1,4 @@
+import { fixedIncomeCashLabel } from "../domain/cash-funding-note";
 import { getCashState, cashSchemaAvailable } from "./cash";
 import { getUserDb } from "@/lib/user-db";
 import { editableCashMovement, type EditableCashMovement } from "./cash-editing";
@@ -17,7 +18,7 @@ export async function getCashPanel(on = new Date().toISOString().slice(0, 10)): 
   for (const row of state.movements) {
     const source = row.sourceTransactionId ? sources.get(row.sourceTransactionId) : null;
     const held = source?.position.asset;
-    const asset: DividendAsset | undefined = held && row.assetId ? { id: row.assetId, name: held.name, symbol: held.ticker ?? held.name, currency: held.baseCurrency === "EUR" ? "EUR" : held.baseCurrency === "USD" ? "USD" : "BRL", assetType: held.assetType, quoteSymbol: held.quoteSymbol } : undefined;
+    const asset: DividendAsset | undefined = held && row.assetId ? { id: row.assetId, name: row.kind === "COUPON" || row.kind === "REDEMPTION" ? fixedIncomeCashLabel(held) : held.name, symbol: held.ticker ?? held.name, currency: held.baseCurrency === "EUR" ? "EUR" : held.baseCurrency === "USD" ? "USD" : "BRL", assetType: held.assetType, quoteSymbol: held.quoteSymbol } : undefined;
     const label = { DEPOSIT: "Deposit", WITHDRAWAL: "Withdrawal", EXCHANGE: "Currency exchange", COUPON: "Coupon received", REDEMPTION: "Redemption received", DIVIDEND: "Dividend" }[row.kind] ?? row.kind;
     const record = { kind: row.kind, note: row.note, edit: editableCashMovement(row), sourceTransactionId: row.sourceTransactionId, asset, dividend: editableDividend(row, source?.note ?? null), payment: { kind: row.kind, day: row.occurredOn.toISOString().slice(0, 10), currency: row.currency as CashCurrency, amount: row.amount.toFixed(), fxBrl: row.fxBrl.toFixed(), usdRateBrl: row.usdRateBrl?.toFixed() ?? null, eurRateBrl: row.eurRateBrl?.toFixed() ?? null } };
     for (const suffix of ["", ":out", ":in", ":fee"]) { labels.set(`cash:${row.id}${suffix}`, suffix === ":fee" ? "Exchange fee" : label); records.set(`cash:${row.id}${suffix}`, record); }

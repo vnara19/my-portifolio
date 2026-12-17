@@ -8,3 +8,9 @@ test("funding notes identify the linked purchase without replacing fixed-income 
   assert.equal(cashFundingNote({ name: "CDB Bank 2028", assetType: "cdb", ticker: "CDI" }), "CDB Bank 2028");
   assert.equal(cashFundingNote({ name: "Manual fund" }), "Manual fund");
 });
+test("CDB funding notes retain only maturity in day/month/year format", () => {
+  assert.equal(cashFundingNote({ name: "CDB Omni 108% CDI · 2028-05-05 · 2025-05-05", assetType: "cdb", maturityDate: "2028-05-05" }), "CDB Omni 108% CDI · 05/05/2028");
+});
+test("bond cash labels remove security identifiers and purchase dates", () => {
+  assert.equal(cashFundingNote({ name: "Morgan Stanley · US61690D6W39 · 2025-06-23", assetType: "international-bond", maturityDate: "2030-12-18" }), "Morgan Stanley · 18/12/2030");
+});

@@ -49,7 +49,11 @@ export function QuotesWorkspace({
   const rows = month?.quotes ?? [];
 
   useEffect(
-    () => subscribeQuoteRunFinished(() => refreshUnlessEditing(() => router.refresh())),
+    () => {
+      let mounted = true;
+      const unsubscribe = subscribeQuoteRunFinished(() => refreshUnlessEditing(() => { if (mounted) router.refresh(); }));
+      return () => { mounted = false; unsubscribe(); };
+    },
     [router],
   );
 

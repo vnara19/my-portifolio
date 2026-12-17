@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 import {
   getQuoteRefreshServerState,
   getQuoteRefreshState,
   refreshUnlessEditing,
   subscribeQuoteRefresh,
+  subscribeQuoteDataChanged,
 } from "@/components/product/quote-refresh-client";
 import type { QuoteRefreshSummary } from "@/modules/quotes/domain/quote-refresh";
 import { describeRefreshTime } from "@/modules/quotes/presentation/refresh-time";
@@ -20,7 +21,11 @@ export function useQuoteRefresh(serverSummary: QuoteRefreshSummary | null) {
   const client = useSyncExternalStore(subscribeQuoteRefresh, getQuoteRefreshState, getQuoteRefreshServerState);
   const now = useClock();
   const summary = newestSummary(serverSummary, client.summary);
-  const onDataChanged = useCallback(() => refreshUnlessEditing(() => router.refresh()), [router]);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  // Quote requests outlive navigation/HMR. Never dispatch into a disposed router.
+  const onDataChanged = useCallback(() => refreshUnlessEditing(() => { if (mounted.current) router.refresh(); }), [router]);
+  useEffect(() => subscribeQuoteDataChanged(onDataChanged), [onDataChanged]);
 
   const time = summary?.lastUpdatedAt && now !== null ? describeRefreshTime(summary.lastUpdatedAt, now) : null;
   const lastRun = summary?.lastRun ?? null;

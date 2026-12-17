@@ -7,9 +7,9 @@ import { useState } from "react";
 import { authClient } from "../auth-client";
 import { showAppToast } from "@/components/product/app-toaster";
 import { NotificationsDialog } from "@/modules/portfolio/ui/notifications-dialog";
-import type { PendingCashReceipt } from "@/modules/portfolio/application/cash-receipts";
+import type { CashNotification } from "@/modules/portfolio/application/get-cash-notifications";
 
-export function ProfileMenu({name,email,notifications=[],notificationError=false,notificationLoading=false}:{name:string;email:string;notifications?:PendingCashReceipt[];notificationError?:boolean;notificationLoading?:boolean}) {
+export function ProfileMenu({name,email,notifications=[],notificationError=false,notificationLoading=false}:{name:string;email:string;notifications?:CashNotification[];notificationError?:boolean;notificationLoading?:boolean}) {
   const router=useRouter(); const [leaving,setLeaving]=useState(false);
   const [notificationsOpen,setNotificationsOpen]=useState(false);
   async function signOut(){

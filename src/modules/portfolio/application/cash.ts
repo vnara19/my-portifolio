@@ -48,7 +48,7 @@ export function cashMovementLegs(row: CashMovement, order: number): CashLeg[] {
  */
 export async function readCashLedger(tx: Tx) {
   const movements = await tx.cashMovement.findMany({ orderBy: [{ occurredOn: "asc" }, { createdAt: "asc" }, { id: "asc" }] });
-  const sources = await tx.positionTransaction.findMany({ orderBy: [{ occurredOn: "asc" }, { createdAt: "asc" }, { id: "asc" }], include: { position: { select: { assetId: true, accountId: true, asset: { select: { name: true, ticker: true, quoteSymbol: true, baseCurrency: true, assetType: true, cashAccount: true } } } } } });
+  const sources = await tx.positionTransaction.findMany({ orderBy: [{ occurredOn: "asc" }, { createdAt: "asc" }, { id: "asc" }], include: { position: { select: { assetId: true, accountId: true, asset: { select: { name: true, maturityDate: true, ticker: true, quoteSymbol: true, baseCurrency: true, assetType: true, cashAccount: true } } } } } });
   const linked = new Set(movements.flatMap(row => row.sourceTransactionId ? [row.sourceTransactionId] : []));
   for (const movement of movements) if (movement.sourceTransactionId) {
     const source = sources.find(row => row.id === movement.sourceTransactionId);

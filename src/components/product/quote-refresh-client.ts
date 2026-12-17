@@ -33,6 +33,7 @@ let refreshQueued = false;
 
 let seen: Pick<QuoteRefreshSummary, "lastUpdatedAt"> & { lastRunId: string | null } | null = null;
 const listeners = new Set<() => void>();
+const dataChangeListeners = new Set<() => void>();
 const runListeners = new Set<(run: QuoteRefreshRunView) => void>();
 
 export function subscribeQuoteRefresh(listener: () => void) {
@@ -40,6 +41,12 @@ export function subscribeQuoteRefresh(listener: () => void) {
   return () => {
     listeners.delete(listener);
   };
+}
+
+/** A request may finish on another route; notify current mounted consumers. */
+export function subscribeQuoteDataChanged(listener: () => void) {
+  dataChangeListeners.add(listener);
+  return () => { dataChangeListeners.delete(listener); };
 }
 
 export function getQuoteRefreshState() {
@@ -135,7 +142,8 @@ async function execute(onDataChanged: () => void) {
       payload.targetPlan === "created" ||
       quotesChanged
     ) {
-      onDataChanged();
+      if (dataChangeListeners.size) dataChangeListeners.forEach(listener => listener());
+      else onDataChanged();
     }
   } catch (error) {
     console.warn("Opening quote check failed", { reason: error instanceof Error ? error.message : "Unknown error" });
