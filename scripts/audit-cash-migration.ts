@@ -2,7 +2,7 @@
 import "dotenv/config";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { getPrismaClient } from "../src/lib/prisma";
 import { runAsUser, getUserDb } from "../src/lib/user-db";
 import { investmentCashLeg } from "../src/modules/portfolio/domain/investment-cash";
@@ -41,6 +41,11 @@ async function main() {
       if (process.argv.includes("--backup")) {
         const file = await exportBackup(); assert.ok(file);
         const preview = await previewBackup(file); assert.ok(preview);
+        if (process.argv.includes("--save-backup")) {
+          await mkdir("backups", { recursive: true, mode: 0o700 });
+          await writeFile(`backups/pre-cash-schema-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, JSON.stringify(file), { mode: 0o600, flag: "wx" });
+          console.log(JSON.stringify({ privateBackupSaved: true }));
+        }
         console.log(JSON.stringify({ readOnly: true, backupPreviewReady: true, version: file.version, investmentTransactions: file.tables.positionTransactions.length, cashMovements: file.tables.cashMovements.length }));
       }
     });

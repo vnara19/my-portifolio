@@ -1,0 +1,61 @@
+/** Read-only activation checks. Never print personal balances or backup contents. */
+import "dotenv/config";
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { getPrismaClient } from "../src/lib/prisma";
+import { getUserDb, runAsUser } from "../src/lib/user-db";
+import { exportBackup } from "../src/modules/backup/application/backup";
+import { cashEnabled, readCashLedger } from "../src/modules/portfolio/application/cash";
+import { replayCash } from "../src/modules/portfolio/domain/cash-ledger";
+import { getCashPanel } from "../src/modules/portfolio/application/get-cash-panel";
+import { getOverviewData } from "../src/modules/portfolio/application/get-overview-data";
+import { getPortfolioMonths } from "../src/modules/portfolio/application/get-portfolio-months";
+import { getPortfolioLedger } from "../src/modules/portfolio/application/get-portfolio-ledger";
+import { getOverviewPerformance } from "../src/modules/portfolio/application/get-overview-performance";
+import type { BackupRow } from "../src/modules/backup/domain/backup-format";
+
+const canonical = (rows: BackupRow[]) => JSON.stringify(rows.map(row => Object.fromEntries(Object.entries(row).sort(([a], [b]) => a.localeCompare(b)))).sort((a, b) => String(a.id).localeCompare(String(b.id))));
+async function main() {
+  const base = getPrismaClient(); assert.ok(base);
+  try {
+    const names = (await readdir("backups")).filter(name => /^pre-cash-schema-.*\.json$/.test(name)).sort();
+    assert.ok(names.length, "A pre-activation backup is required.");
+    const before = JSON.parse(await readFile(`backups/${names.at(-1)}`, "utf8"));
+    const users = await base.user.findMany({ where: process.env.AUDIT_USER_EMAIL ? { email: process.env.AUDIT_USER_EMAIL } : {}, take: 2, select: { id: true } });
+    assert.equal(users.length, 1, "Select the portfolio explicitly using AUDIT_USER_EMAIL.");
+    await runAsUser(users[0].id, async () => {
+      const db = (await getUserDb())!;
+      assert.ok(await cashEnabled(db));
+      const after = await exportBackup(); assert.ok(after);
+      for (const key of ["assets", "accounts", "portfolioMonths", "positions", "positionAllocations", "positionTransactions"] as const) {
+        // Normal valuation reads can touch Position.updatedAt even when all
+        // financial fields stay identical. Investment rows remain exact.
+        const comparable = (rows: BackupRow[]) => key === "positions" ? rows.map(row => Object.fromEntries(Object.entries(row).filter(([field]) => field !== "updatedAt"))) : rows;
+        if (canonical(comparable(after.tables[key])) !== canonical(comparable(before.tables[key]))) {
+          const previous = new Map<string, BackupRow>(before.tables[key].map((row: BackupRow) => [String(row.id), row]));
+          const fields = new Set(after.tables[key].flatMap(row => Object.keys(row).filter(field => JSON.stringify(row[field]) !== JSON.stringify(previous.get(String(row.id))?.[field]))));
+          console.log(JSON.stringify({ table: key, changedFields: [...fields] }));
+          throw new Error(`${key} changed during activation.`);
+        }
+      }
+      const state = await readCashLedger(db);
+      replayCash(state.legs);
+      const panel = await getCashPanel();
+      assert.ok(panel.available);
+      assert.equal(panel.balances.length, 3);
+      const months = await getPortfolioMonths();
+      const ledger = await getPortfolioLedger(months); assert.ok(ledger);
+      for (const currency of ["USD", "EUR", "BRL"] as const) {
+        const overview = await getOverviewData(undefined, currency); assert.ok(overview);
+        assert.ok(Number.isFinite(overview.totalBrl));
+        assert.ok(overview.gains.totalUsd !== null && Number.isFinite(overview.gains.totalUsd), `Gain unavailable in ${currency}.`);
+        const observations = await getOverviewPerformance(overview, ledger, currency);
+        assert.ok(observations.length > 1);
+        assert.ok(observations.some(row => row.value !== null));
+        console.log(JSON.stringify({ readOnly: true, currency, overviewAndPerformanceReadable: true, observations: observations.length }));
+      }
+      console.log(JSON.stringify({ readOnly: true, originalInvestmentTransactionsUnchanged: true, positionFinancialFieldsUnchanged: true, investmentTransactions: after.tables.positionTransactions.length, cashMovements: state.movements.length, nonNegativeDatedBalances: true, cashPanelReadable: true, pendingReceipts: panel.pending.length }));
+    });
+  } finally { await base.$disconnect(); }
+}
+main().catch(error => { console.error(error instanceof Error ? error.message.split("\n")[0].replace(/postgres(?:ql)?:\/\/\S+/g, "[redacted]") : "Cash verification failed."); process.exitCode = 1; });

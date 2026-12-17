@@ -107,10 +107,13 @@ integration checks cover rollback, same-day funding, concurrent spending, undo,
 receipt cost recovery, duplicate confirmation and backup remapping. User owns
 visual testing; no portfolio browser visual testing was run.
 
-Activation is blocked by automatic approval review because the configured Neon
-endpoint has not been independently proven to be development. The migration and
-93 deposits have not been applied to real data. The user prefers no Brave/browser
-access; a Neon connector was requested to identify the project/branch in chat.
-Persistent activation requires that identity check, a private backup, pinned
-endpoint, unchanged source fingerprint and idempotent application. There is no
-Preview/Production deployment or change to Vercel usage.
+Activation completed in development on 17 December 2026. The user authorized the
+official Neon CLI OAuth flow without computer control. Read-only Neon API metadata
+identified endpoint `ep-polished-surf-b6kte70u` as branch `development` in project
+`my-portifolio`; production is a different endpoint. This resolved the earlier
+automatic approval review's environment-identity blocker. Private backups were
+saved before the schema migration and before funding. The additive migration and
+93 deposits were applied with the independently verified endpoint pinned and all
+96 investment transactions fingerprinted unchanged. Cash schema, book, native
+balances, Positions reads and version-6 export/preview are active locally.
+No Preview/Production deployment or production migration was performed.

@@ -1642,11 +1642,12 @@ stale `cashBook` delegate crash during development schema regeneration. A missin
 additive cash schema keeps existing portfolios usable and hides cash controls;
 it never disables validation for an already active cash book.
 
-Activation is pending independently verified database-environment identity. The
-automatic approval review rejected the configured endpoint's persistent migration
-because it was not proven to be development. No real cash book or deposits have
-been inserted. The read-only audit proposed 93 deposits for 96 original investment
-transactions, reusing two sales. `scripts/migrate-cash.ts` requires explicit
-activation, a pinned verified development endpoint, a private backup, source
-fingerprint equality and an idempotent book check. Production release remains a
-separate approval. Only disposable schemas were used for write verification.
+Cash was activated in development on 17 December 2026 after user-authorized Neon
+CLI OAuth independently mapped the configured endpoint to the `development`
+branch. The additive migration and 93 funding deposits were applied with private
+backups and an unchanged fingerprint of all 96 investment transactions, reusing
+two sales. `scripts/migrate-cash.ts` requires explicit activation, a pinned
+verified development endpoint, a private backup, source fingerprint equality and
+an idempotent book check. `scripts/verify-cash-activation.ts` compares financial
+records with the pre-schema backup and exercises cash and currency reporting.
+Production was not migrated or deployed. Write tests still use disposable schemas.
