@@ -6,6 +6,14 @@ the Vercel project additionally skips non-production Git builds. Keep changes in
 the working branch until reviewed. A manual Production release still requires
 explicit user approval and validation; no release should bypass an account pause.
 
+Workflow clarified on 17 December 2026: local application testing uses Neon
+`development`, while the published application uses Neon `production`. Retain
+both database branches. No separate local PostgreSQL or deployed Vercel Preview
+is needed. The desired Vercel setup is one production website. Review any legacy
+test project before removal and preserve its real data and production resources.
+After local approval, release code and reviewed additive production migrations;
+never copy test holdings, transactions or cash deposits over production data.
+
 Data entered in the Vercel test environment is real user data. Preserve holdings,
 transactions, authentication records and backups. Never reset, reseed, replace or
 delete this data for testing. Any tests that write must use an isolated test schema.

@@ -20,8 +20,12 @@ longer the source of truth. Do not act on archived account identifiers.
 ## Environments and authorization
 
 - Repository: `vnara19/my-portifolio`.
-- `dev`: Vercel Preview and Neon `development`.
+- Local testing: the working Git branch and Neon `development`; no Preview deployment is needed.
 - `main`: Vercel Production and Neon `production`.
+- Workflow clarified on 17 December 2026: retain both Neon branches to isolate
+  local testing from production. Keep only the production website on Vercel;
+  do not merge/delete Neon development or install a separate local PostgreSQL.
+  Publishing code does not copy test portfolio transactions into production.
 - Current user workflow (2 December 2026): implement, verify and commit locally. Do not automatically publish Vercel Preview deployments. Production remains a separately approved manual release.
 - Data entered in the Vercel test environment is real user data. Preserve all holdings, transactions, authentication records and backups. Never reset, reseed, replace or delete it for testing.
 - Keep checks proportional to the change; avoid redundant builds and repeated broad test runs.
