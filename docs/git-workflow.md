@@ -14,6 +14,12 @@ test project before removal and preserve its real data and production resources.
 After local approval, release code and reviewed additive production migrations;
 never copy test holdings, transactions or cash deposits over production data.
 
+On 17 December, an authorized Vercel CLI audit found one project and removed its
+55 legacy `dev` Preview deployments. All three production deployments and the
+active production target were verified unchanged. Non-production builds remain
+blocked; the repository also disables automatic Git deployments. No project was
+resumed or published, and both Neon branches were retained.
+
 Data entered in the Vercel test environment is real user data. Preserve holdings,
 transactions, authentication records and backups. Never reset, reseed, replace or
 delete this data for testing. Any tests that write must use an isolated test schema.
