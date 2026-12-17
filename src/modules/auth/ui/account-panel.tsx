@@ -1,12 +1,12 @@
 "use client";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, PASSWORD_REQUIREMENTS, passwordPolicyError } from "../password-policy";
 import { authClient } from "../auth-client";
 import { inputClass, primaryButtonClass } from "@/modules/portfolio/ui/edit-dialogs";
 
 /** Email is immutable. Password changes retain the same portfolio and revoke other sessions. */
-export function AccountPanel({name,email,children}:{name:string;email:string;children?:ReactNode}) {
+export function AccountPanel({name,email}:{name:string;email:string}) {
  const router=useRouter();const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState<{ok:boolean;text:string}|null>(null);
  async function save(event:FormEvent<HTMLFormElement>){
@@ -32,6 +32,5 @@ export function AccountPanel({name,email,children}:{name:string;email:string;chi
    <button className={primaryButtonClass} disabled={busy}>{busy?'Saving…':'Change Password'}</button>
   </form>
   {message?<p role={message.ok?'status':'alert'} className={`mt-4 text-xs ${message.ok?'text-primary':'text-destructive'}`}>{message.text}</p>:null}
-  {children}
  </section>;
 }

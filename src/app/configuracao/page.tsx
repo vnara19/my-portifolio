@@ -19,7 +19,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const [rate, mcpAccount] = await Promise.all([getRiskFreeRate(), readMcpAccount()]);
   return <AppShell active="settings" months={months} selectedMonth={selected?.month ?? null}>
     {rate === null ? <p role="alert" className="mx-auto max-w-3xl px-5 py-6 text-sm text-destructive">Could not load Risk-Free Rate. Please try again.</p> : <RiskFreeRateEditor rate={rate}>
-      <BackupPanel /><AccountPanel name={user.name} email={user.email}><McpAccountPanel account={mcpAccount}/></AccountPanel>
+      <BackupPanel /><McpAccountPanel account={mcpAccount}/><AccountPanel name={user.name} email={user.email}/>
     </RiskFreeRateEditor>}
   </AppShell>;
 }

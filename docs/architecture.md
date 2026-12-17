@@ -1774,3 +1774,7 @@ for every supported market/product; an ex-date is not the payment date, and
 current quantity alone cannot establish entitlement. Manual net receipts remain
 available, while contractual bond coupon forecasts keep the existing confirmation
 flow. Forecasting never credits spendable cash without user confirmation.
+
+MCP Connections now has its own Settings card, directly after Data Backup and
+before Account Settings. Its authorization, read-only tools and revocation behavior
+are unchanged. Consent screens link directly to the MCP card.

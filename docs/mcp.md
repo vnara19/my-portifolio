@@ -1,6 +1,7 @@
 # Read-only portfolio MCP
 
-Account Settings → MCP Connections provides the endpoint, enable/disable control,
+Settings → MCP Connections is a standalone card after Data Backup and before
+Account Settings. It provides the endpoint, enable/disable control,
 authorized clients and last use. Access starts disabled. Enabling MCP does not
 share data by itself: each chatbot must complete OAuth sign-in and explicit consent.
 Revoke removes that client's consent and revokes its refresh/access records;
@@ -9,7 +10,7 @@ Disable MCP revokes every connection for that account.
 ## Connect
 
 1. Start the normal local application with `./scripts/start-local.sh`.
-2. In Account Settings, enable MCP and copy `http://localhost:3000/api/mcp`.
+2. In Settings → MCP Connections, enable MCP and copy `http://localhost:3000/api/mcp`.
 3. Add that URL to a local MCP client that supports HTTP OAuth, then sign in and
    approve read-only access. The app displays the client identifier and callback
    destination; client-supplied names are not verification badges.
