@@ -5,7 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { getPrismaClient } from "../src/lib/prisma";
 import { getUserDb, runAsUser } from "../src/lib/user-db";
 import { exportBackup } from "../src/modules/backup/application/backup";
-import { cashEnabled, readCashLedger } from "../src/modules/portfolio/application/cash";
+import { cashEnabled, cashMovementLegs, readCashLedger } from "../src/modules/portfolio/application/cash";
 import { replayCash } from "../src/modules/portfolio/domain/cash-ledger";
 import { getCashPanel } from "../src/modules/portfolio/application/get-cash-panel";
 import { getOverviewData } from "../src/modules/portfolio/application/get-overview-data";
@@ -26,6 +26,17 @@ async function main() {
     await runAsUser(users[0].id, async () => {
       const db = (await getUserDb())!;
       assert.ok(await cashEnabled(db));
+      const state = await readCashLedger(db);
+      const replay = replayCash(state.legs);
+      const panel = await getCashPanel();
+      assert.ok(panel.available);
+      assert.ok(panel.rows.every(row => row.id.startsWith("cash:")), "Security trades must remain outside the Cash list.");
+      assert.equal(panel.rows.length, state.movements.flatMap(row => cashMovementLegs(row, 0)).length);
+      for (const balance of panel.balances) assert.equal(balance.amount, replay.balances.get(balance.currency)?.toFixed(), "Cash balances must still include security purchases and sales.");
+      if (process.argv.includes("--panel-only")) {
+        console.log(JSON.stringify({ readOnly: true, explicitCashRows: panel.rows.length, storedCashMovements: state.movements.length, currencies: panel.balances.map(row => row.currency), investmentRowsExcluded: true, tradeInclusiveBalancesUnchanged: true }));
+        return;
+      }
       const after = await exportBackup(); assert.ok(after);
       for (const key of ["assets", "accounts", "portfolioMonths", "positions", "positionAllocations", "positionTransactions"] as const) {
         // Normal valuation reads can touch Position.updatedAt even when all
@@ -38,10 +49,6 @@ async function main() {
           throw new Error(`${key} changed during activation.`);
         }
       }
-      const state = await readCashLedger(db);
-      replayCash(state.legs);
-      const panel = await getCashPanel();
-      assert.ok(panel.available);
       assert.equal(panel.balances.length, 3);
       const months = await getPortfolioMonths();
       const ledger = await getPortfolioLedger(months); assert.ok(ledger);

@@ -6,6 +6,8 @@
 import { purchaseCost, treasuryUnitPriceFromTotal } from "../domain/purchase-cost";
 import { FieldFeedbackProvider, type FieldFeedback } from "./field-feedback";
 import { SavingsForm } from "./savings-form";
+import { CashMovementForm } from "./cash-movement-form";
+import type { CashCurrency } from "../domain/cash-ledger";
 import { fixedIncomeProducts, FIXED_INCOME_REGIONS, type FixedIncomeGroup } from "../domain/fixed-income-navigation";
 import { InternationalBondForm } from "./international-bond-form";
 import { productType, LEGACY_DEBT_PRODUCTS } from "../presentation/asset-classification";
@@ -206,7 +208,8 @@ function PositionForm({
   const [kind, setKind] = useState<AssetKind | null>(null);
   const bondEntry = !editing && kind === "international-bond";
   const savingsEntry = !editing && kind === "savings";
-  const delegatedEntry = bondEntry || savingsEntry;
+  const cashEntry = !editing && isCashKind(kind);
+  const delegatedEntry = bondEntry || savingsEntry || cashEntry;
   const busy = isSaving || (delegatedEntry && bondSaving);
   const [verificationEpoch, setVerificationEpoch] = useState(0);
   const [assetName, setAssetName] = useState(editing?.assetName ?? "");
@@ -272,6 +275,7 @@ function PositionForm({
   const chooseKind = (next: AssetKind | null) => {
     if (next === kind) return;
     resetFields();
+    setBondIssues([isCashKind(next) ? "Cash details" : "Investment details"]);
     setKind(next);
     if (next === "fixed-income") setAutoIncome(true);
     if (next === "treasury") void prefetchTreasuryCatalog().catch(() => undefined);
@@ -306,7 +310,6 @@ function PositionForm({
   const automaticName = !editing && definition?.ticker === "market";
   const response = check.state === "done" ? check.response : null;
   const identity = response?.status === "found" ? response.identity : undefined;
-  const cashEntry = !editing && isCashKind(kind);
   const purchaseEntry = !editing && kind !== null && (isMarketKind(kind) || kind === "crypto" || kind === "treasury");
   const tradeCurrency = identity?.currency ?? (kind === "crypto" ? "USD" : kind === "treasury" ? "BRL" : null);
   const priceNative = response?.status === "found" ? response.priceNative ?? null : null;
@@ -663,12 +666,12 @@ function PositionForm({
       <header className="flex items-start gap-4 border-b border-border/70 px-5 pt-5 pb-4 sm:px-6">
         <div className="min-w-0">
           <Dialog.Title className="truncate text-base font-semibold tracking-[-0.02em]">
-            {editing ? `Edit ${editing.assetName}` : purchaseEntry ? kind === "treasury" ? "Add purchase" : "Record trade" : "Add position"}
+            {editing ? `Edit ${editing.assetName}` : cashEntry ? "Cash" : purchaseEntry ? kind === "treasury" ? "Add purchase" : "Record trade" : "Add position"}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-xs leading-5 text-muted-foreground">
             {editing
               ? englishLabel(month.label)
-              : `${englishLabel(month.label)} · enter the position details and save.`}
+              : cashEntry ? "Record a deposit, withdrawal or currency exchange." : `${englishLabel(month.label)} · enter the position details and save.`}
           </Dialog.Description>
         </div>
         <Dialog.Close
@@ -709,7 +712,7 @@ function PositionForm({
           })}
         </Tabs.List> : null}
 
-        {!editing && catalogAsset ? (
+        {!editing && !cashEntry && catalogAsset ? (
           <div className="mx-5 mt-3 sm:mx-6" data-asset-existing="">
             <StatusLine tone="success">
               {"Existing asset found. Its saved classification will be used."}
@@ -812,7 +815,7 @@ function PositionForm({
 
           </PositionSection>
 
-          {savingsEntry && savingsProduct ? <SavingsForm key={savingsProduct.value} currency={savingsProduct.currency} defaultName={savingsProduct.label} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : bondEntry ? <InternationalBondForm key={fixedGroup==='government'?governmentCountry:'bonds'} governmentCountry={fixedGroup==='government'?governmentCountry??undefined:undefined} defaultIssuerCountry={governmentCountry??undefined} formId={bondFormId} month={month} account={account} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : <>
+          {cashEntry ? <CashMovementForm key={kind} currency={baseCurrencyOf(kind!, null) as CashCurrency} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : savingsEntry && savingsProduct ? <SavingsForm key={savingsProduct.value} currency={savingsProduct.currency} defaultName={savingsProduct.label} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : bondEntry ? <InternationalBondForm key={fixedGroup==='government'?governmentCountry:'bonds'} governmentCountry={fixedGroup==='government'?governmentCountry??undefined:undefined} defaultIssuerCountry={governmentCountry??undefined} formId={bondFormId} month={month} account={account} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : <>
           <PositionSection single={!editing} value="ativo" className="space-y-4 outline-none">
             {!editing ? <SectionHeading title={fixedIncomeEntry ? "Investment details" : kind === "treasury" ? "Purchase details" : purchaseEntry ? "Trade details" : "Enter the asset and current balance"} description={cashEntry || fixedIncomeEntry || kind === "treasury" ? null : purchaseEntry ? "Record a buy or sell. Commission is included in your gains." : "The quote is verified automatically. Then enter the quantity or balance for this position."} /> : null}
             {!editing && !kind ? (
@@ -1054,7 +1057,7 @@ function PositionForm({
           <Dialog.Close className={secondaryButtonClass} disabled={busy}>Cancel</Dialog.Close>
           <button type={delegatedEntry ? "submit" : "button"} form={delegatedEntry ? bondFormId : undefined} onClick={delegatedEntry ? undefined : submit} disabled={busy || (!editing && !ready) || Boolean(identity && !identity.exposure)} className={primaryButtonClass}>
             {busy ? <CircleNotchIcon aria-hidden="true" className="animate-spin" size={14} weight="bold" /> : null}
-            {busy ? "Saving…" : editing ? "Save" : purchaseEntry ? kind === "treasury" ? "Add purchase" : "Record trade" : "Add position"}
+            {busy ? "Saving…" : editing || cashEntry ? "Save" : purchaseEntry ? kind === "treasury" ? "Add purchase" : "Record trade" : "Add position"}
           </button>
         </div>
       </footer>

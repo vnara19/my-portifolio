@@ -1625,6 +1625,14 @@ confirmation. Confirming a full redemption closes its later snapshots atomically
 a cost-bond coupon also carries acquisition-interest recovery into later snapshots.
 Original investments are never modified by the migration.
 
+As clarified on 17 December, the collapsible history is titled Cash and contains
+only explicit cash records. Derived security debits/credits still enter every
+dated balance and performance calculation, but appear only in investment
+Transactions. Add Position → Cash is the single entry for deposits, withdrawals
+and currency exchanges; it creates CashMovement records rather than holdings.
+The cash summary has no separate add button. Receipt confirmation remains beside
+the corresponding pending payment.
+
 Whole-portfolio NAV, allocation, monthly ledger, TWR, XIRR and Analysis include
 cash. Security trades and confirmed receipts are internal; only cash deposits and
 withdrawals are external. Individual-security return histories retain their own
