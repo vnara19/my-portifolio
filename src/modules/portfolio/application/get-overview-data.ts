@@ -3,6 +3,7 @@ import { getCashState } from "./cash";
 import { getCashFx } from "./cash-valuation";
 import { cashGains, cashValue, cashValuationFx } from "../domain/cash-reporting";
 import { replayCash } from "../domain/cash-ledger";
+import { dividendIncomeTotal } from "../domain/dividends";
 import {holdingCountryMetadata} from "../domain/country-exposure";
 import type { ReportingCurrency } from "../domain/reporting-preference";
 import { sectorExposure } from "../domain/sector-exposure";
@@ -46,6 +47,7 @@ export type OverviewHistoryPoint = {
 };
 
 export type OverviewData = {
+  dividendsReceived: number | null;
   referenceDate: Date;
   monthStatus: PortfolioMonthStatus;
   totalBrl: number;
@@ -325,6 +327,7 @@ const requestOverviewData=cache(async function requestOverviewData(referenceKey:
       gains,
       accountingCurrency: currency,
       realizedHistory,
+      dividendsReceived: dividendIncomeTotal((cash?.movements ?? []).map(row => ({ kind: row.kind, day: row.occurredOn.toISOString().slice(0, 10), currency: row.currency as "USD" | "EUR" | "BRL", amount: row.amount.toFixed(), fxBrl: row.fxBrl.toFixed(), usdRateBrl: row.usdRateBrl?.toFixed() ?? null, eurRateBrl: row.eurRateBrl?.toFixed() ?? null })), cashOn, currency),
       holdingResults: assetGains.map(row=>({...row,maturityDate:positionsView?.positions.find(p=>p.assetId===row.assetId)?.maturityDate??null})),
       changeBrl,
       changePercent:

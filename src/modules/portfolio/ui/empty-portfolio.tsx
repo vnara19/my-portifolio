@@ -2,6 +2,7 @@
 
 import { PlusIcon, WalletIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { headerPrimaryButtonClass } from "@/modules/portfolio/ui/edit-dialogs";
 
@@ -9,7 +10,9 @@ export function EmptyPortfolio({
   title = "Your portfolio is empty",
   onAdd,
   adding = false,
+  actions,
 }: {
+  actions?: ReactNode;
   title?: string;
 
   onAdd?: () => void;
@@ -24,7 +27,7 @@ export function EmptyPortfolio({
       <p className="mt-3 text-sm leading-6 text-muted-foreground">Add your first position.
       </p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-        {onAdd ? (
+        {actions ?? (onAdd ? (
           <button type="button" onClick={onAdd} disabled={adding} className={headerPrimaryButtonClass}>
             <PlusIcon aria-hidden="true" size={14} weight="bold" />
             {adding ? "Preparando…" : "Add position"}
@@ -33,7 +36,7 @@ export function EmptyPortfolio({
           <Link prefetch={false} href="/posicoes?incluir=1" className={headerPrimaryButtonClass}>
             <PlusIcon aria-hidden="true" size={14} weight="bold" />Add position
           </Link>
-        )}
+        ))}
       </div>
     </div>
   );

@@ -35,7 +35,8 @@ export const getPortfolioLedger = cache(async function getPortfolioLedger(months
  const generated=positions.flatMap(p=>automaticIncome([p]).map(t=>({...t,assetId:p.assetId,assetName:p.asset.name,ticker:p.asset.ticker,assetType:p.asset.assetType,quoteSymbol:p.asset.quoteSymbol,baseCurrency:p.asset.baseCurrency})));
  const originals=[...stored,...generated].map(t=>({...t,assetName:positionTitle(t.assetName??"",t.ticker??null)})).sort((a,b)=>b.occurredOn.localeCompare(a.occurredOn)||a.id.localeCompare(b.id));
  const convert=(entry:PositionTransactionView,currency:MoneyCurrency):PositionTransactionView=>{
-  const fx=entry.moneyUnavailable?null:currency==="BRL"?{rate:1,estimated:false}:datedFx(entry.occurredOn,entry.note,currency,days[currency],rates[currency]);
+  const receipt = cashReceipts.get(entry.id), captured = receipt ? cashReceiptDivisor(receipt,currency) : null;
+  const fx=entry.moneyUnavailable?null:captured?.gt(0)?{rate:captured.toNumber(),estimated:false}:currency==="BRL"?{rate:1,estimated:false}:datedFx(entry.occurredOn,entry.note,currency,days[currency],rates[currency]);
   return {...entry,amountBrl:fx?entry.amountBrl/fx.rate:entry.amountBrl,unitPriceBrl:fx&&entry.unitPriceBrl!==null?entry.unitPriceBrl/fx.rate:null,moneyUnavailable:!fx};
  };
  const reportingRates = reportingFxSeries(daily);

@@ -1,5 +1,6 @@
 "use client";
 import {useReportingCurrency} from "./reporting-currency-context";
+import { CurrencySettingsEditor } from "./currency-settings-editor";
 import {ReportingCurrencyEditor} from "./reporting-currency-editor";
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
@@ -42,6 +43,7 @@ export function RiskFreeRateEditor({ rate, children }: { rate: number; children?
       <h1 className="mt-1 text-2xl font-semibold tracking-[-0.04em]">Portfolio Settings</h1>
     </header>
     <ReportingCurrencyEditor />
+    <CurrencySettingsEditor />
     <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-6" aria-label="Risk-Free Rate">
       <h2 className="text-base font-semibold tracking-[-0.025em]">Risk-Free Rate</h2>
       <p className="mt-2 text-xs leading-5 text-muted-foreground">Annual reference rate for Alpha, Sharpe Ratio and Sortino Ratio in {currency}. Review this rate when changing portfolio currency. Changing it does not change your gains.</p>

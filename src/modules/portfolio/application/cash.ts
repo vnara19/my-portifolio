@@ -1,3 +1,4 @@
+import { requireEnabledCurrencies } from "./currency-settings";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { cache } from "react";
 import { Prisma, type CashMovement } from "@/generated/prisma/client";
@@ -33,7 +34,8 @@ export async function createCashBook(tx: Tx) {
 export function cashMovementLegs(row: CashMovement, order: number): CashLeg[] {
   const currency = row.currency as CashCurrency;
   if (!CASH_CURRENCIES.includes(currency)) throw new Error("Unsupported cash currency.");
-  if (!["DEPOSIT", "WITHDRAWAL", "EXCHANGE", "COUPON", "REDEMPTION"].includes(row.kind) || row.amount.lt(0) || row.fxBrl.lte(0) || row.occurredOn.toISOString().slice(0, 10) > new Date().toISOString().slice(0, 10)) throw new Error("Invalid cash movement.");
+  if (!["DEPOSIT", "WITHDRAWAL", "EXCHANGE", "COUPON", "REDEMPTION", "DIVIDEND"].includes(row.kind) || row.amount.lt(0) || row.fxBrl.lte(0) || row.occurredOn.toISOString().slice(0, 10) > new Date().toISOString().slice(0, 10)) throw new Error("Invalid cash movement.");
+  if (row.kind === "DIVIDEND" && (!row.amount.gt(0) || !row.sourceTransactionId || !row.assetId || !row.accountId || !row.scheduledOn || !/^dividend:[0-9a-f-]{36}$/.test(row.sourceKey ?? ""))) throw new Error("A dividend requires its original investment linkage.");
   if (["COUPON", "REDEMPTION"].includes(row.kind) && (!row.sourceTransactionId || !row.assetId || !row.accountId || !row.scheduledOn || row.sourceKey !== `${row.kind}:${row.assetId}:${row.accountId}:${day(row.scheduledOn)}`)) throw new Error("A confirmed receipt requires its original investment linkage.");
   if (row.kind !== "EXCHANGE" && (!row.fee.isZero() || row.toCurrency || row.toAmount || row.toFxBrl)) throw new Error("Exchange details require a currency exchange.");
   const base = { id: `cash:${row.id}`, day: day(row.occurredOn), currency, order, external: row.kind === "DEPOSIT" || row.kind === "WITHDRAWAL" };
@@ -45,11 +47,11 @@ export function cashMovementLegs(row: CashMovement, order: number): CashLeg[] {
  */
 export async function readCashLedger(tx: Tx) {
   const movements = await tx.cashMovement.findMany({ orderBy: [{ occurredOn: "asc" }, { createdAt: "asc" }, { id: "asc" }] });
-  const sources = await tx.positionTransaction.findMany({ orderBy: [{ occurredOn: "asc" }, { createdAt: "asc" }, { id: "asc" }], include: { position: { select: { assetId: true, accountId: true, asset: { select: { name: true, baseCurrency: true, assetType: true, cashAccount: true } } } } } });
+  const sources = await tx.positionTransaction.findMany({ orderBy: [{ occurredOn: "asc" }, { createdAt: "asc" }, { id: "asc" }], include: { position: { select: { assetId: true, accountId: true, asset: { select: { name: true, ticker: true, quoteSymbol: true, baseCurrency: true, assetType: true, cashAccount: true } } } } } });
   const linked = new Set(movements.flatMap(row => row.sourceTransactionId ? [row.sourceTransactionId] : []));
   for (const movement of movements) if (movement.sourceTransactionId) {
     const source = sources.find(row => row.id === movement.sourceTransactionId);
-    if (!source || (movement.kind === "COUPON" ? source.kind !== "INCOME" || !source.quantity.isZero() : movement.kind !== "REDEMPTION" || source.kind !== "WITHDRAWAL" || !source.quantity.gt(0)) || source.position.assetId !== movement.assetId || source.position.accountId !== movement.accountId || +source.occurredOn !== +movement.occurredOn || !source.amountBrl.eq(movement.amount.mul(movement.fxBrl).toDecimalPlaces(2))) throw new Error("This confirmed receipt must be corrected together with its cash record.");
+    if (!source || (["COUPON", "DIVIDEND"].includes(movement.kind) ? source.kind !== "INCOME" || !source.quantity.isZero() : movement.kind !== "REDEMPTION" || source.kind !== "WITHDRAWAL" || !source.quantity.gt(0)) || source.position.assetId !== movement.assetId || source.position.accountId !== movement.accountId || +source.occurredOn !== +movement.occurredOn || !source.amountBrl.eq(movement.amount.mul(movement.fxBrl).toDecimalPlaces(2))) throw new Error("This confirmed receipt must be corrected together with its cash record.");
   }
   // Receipt/FX credits must be spendable by a later trade on the same day.
   // Keep the shared creation chronology, while all deposits still fund day start.
@@ -66,6 +68,7 @@ export async function readCashLedger(tx: Tx) {
 export async function validateInvestmentCash(tx: Tx, previousIds?: Set<string>) {
   if (!await cashEnabled(tx)) return;
   let state = await readCashLedger(tx);
+  await requireEnabledCurrencies(tx, state.legs.filter(leg => !previousIds || (!leg.id.startsWith("cash:") && !previousIds.has(leg.id))).map(leg => leg.currency));
   try { replayCash(state.legs); }
   catch (error) {
     if (!(error instanceof CashBalanceError)) throw error;

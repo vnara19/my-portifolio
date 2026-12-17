@@ -202,7 +202,7 @@ and retains remaining basis for unrealized gain. Full sales preserve history.
 Sales cannot precede ownership or exceed units held on their execution date. Month
 edits are serialized per user to prevent concurrent overselling and spending the same cash twice. Active cash books debit fee-inclusive purchases and credit net sales in their actual payment currency. Historical holdings in
 a single non-default account can be resolved unambiguously; multiple-account
-holdings require selecting the corresponding position. Version-5 backups remain importable; new exports use version 6.
+holdings require selecting the corresponding position. Version-5 backups remain importable; new exports use version 7.
 
 Cash entry routes to the cash ledger and retains native currency units. Dated
 USD/EUR reference snapshots accompany cash movements, so changing Settings or
@@ -1683,3 +1683,62 @@ verified development endpoint, a private backup, source fingerprint equality and
 an idempotent book check. `scripts/verify-cash-activation.ts` compares financial
 records with the pre-schema backup and exercises cash and currency reporting.
 Production was not migrated or deployed. Write tests still use disposable schemas.
+
+### Manual dividends and unified transactions — 17 December 2026
+
+Positions now has Add → Trade / Dividend / Cash / Convert currency. Trade preserves existing forms
+and products, excluding the old Cash asset-type entry. The separate Cash dialog
+uses the same money-movement form without an asset-type selector. Cash balances
+remain above the filters; cash never becomes a holdings row.
+
+Transactions has All / Trades / Cash / Dividends / Conversions filters. All is a dated union of
+investment trades and explicit money records. Linked receipt investment sources
+are excluded from the trade list so each actual receipt appears once. Individual
+views retain their relevant native cash totals or recorded trade totals, with
+asset/currency icons and the existing edit/delete protections.
+
+Manual dividends accept an owned stock/fund, actual payment date, payment currency
+(USD/EUR/BRL), positive net received amount and optional note. There is no inferred
+personal tax or automatic dividend feed. An idempotent request creates a zero-unit
+investment INCOME and matching native DIVIDEND cash record in one locked
+transaction. Corrections/deletions update both sides, check ownership and revision,
+and replay the entire cash history; a historical deficit rolls everything back.
+Original purchases/sales remain unchanged. Closed previously owned stocks/funds
+remain eligible, but payment cannot precede their first recorded purchase.
+
+The Realized Gain detail shows Total dividends in the selected reporting currency
+using captured payment-date FX. Later FX on retained cash is separate cash P&L.
+Portfolio return uses actual security NAV plus cash and treats dividends as
+internal income, while individual-security history retains its distribution flow.
+Daily gain includes cash distributions for stocks/funds as well as bond coupons.
+Receipt history conversion uses its captured references, including when a source
+quote is subsequently corrected. JSON backup version 7 preserves these identities
+and upgrades versions 5/6. Financial write tests use disposable schemas only.
+
+### Enabled currencies and conversions — 17 December 2026
+
+Settings → Currencies selects the supported USD/EUR/BRL currencies. Existing
+accounts retain all three; new accounts default to USD. Main reporting currency
+is separate and must be enabled. Currencies with assets, native cash or recorded
+history cannot be disabled, even with zero ending cash. Changes use the shared
+portfolio-edit lock; writes validate enabled payment currencies on the server.
+A trade in a disabled currency rolls back and offers explicit activation before
+retrying; cash funding remains a separate explicit confirmation. No market or
+asset type is hidden based solely on listing venue. Current crypto execution is
+USD. No implicit foreign exchange occurs when changing reporting preferences.
+
+Cash/dividend/conversion currency pickers and secondary Overview/holdings totals
+follow enabled currencies. Conversion requires two enabled currencies and sufficient
+dated native funds, records actual sold/received amounts and a separate optional
+fee/note, and affects cash only. Add → Convert currency and Transactions →
+Conversions share the existing locked cash-edit/delete machinery. All shows one
+exchange event with both native amounts and resulting balances, while Cash
+excludes exchange legs. Amount is the event value; Cash Balance is the native
+balance after the event. All also exposes derived balances for security trades.
+Trade badges use Buy/Sell; external money uses Deposit/Withdrawal. Transaction
+icons are slightly smaller; cash and All columns retain both amount and balance.
+
+The additive dividend and currency-preference/note migrations were applied only
+to the verified Neon development endpoint after a private backup. A read-only audit
+retained 96 investment records, 93 funding deposits and 19 active holdings. No
+real dividend or conversion was created for testing. Production is unchanged.

@@ -18,6 +18,7 @@ import { formatDay } from "@/modules/portfolio/presentation/maturity";
 import { monthLabel } from "@/modules/portfolio/presentation/position-page";
 import { CollapsibleSection } from "@/modules/portfolio/ui/collapsible-section";
 import { MovementBadge } from "./movement-badge";
+import { AssetIcon } from "./asset-icon";
 
 const QUANTITY = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 8 });
 
@@ -56,7 +57,9 @@ export function PositionTransactions({
   removing,
   onEdit,
   onRemove,
+  embedded = false,
 }: {
+  embedded?: boolean;
   transactions: PositionTransactionView[];
   editableAccountId: string | null;
   showAccountLabels?: boolean;
@@ -81,6 +84,7 @@ export function PositionTransactions({
   return (
     <CollapsibleSection
       id="position-transactions"
+      embedded={embedded}
       title="Transactions"
       summary={`${inPeriod.length} ${inPeriod.length === 1 ? "transaction" : "transactions"}`}
       icon={<ArrowsDownUpIcon aria-hidden="true" className="text-primary" size={16} weight="bold" />}
@@ -145,10 +149,10 @@ export function PositionTransactions({
                       {dayLabel(entry.occurredOn)}
                       <span className="ml-1.5 text-[10px] text-muted-foreground/70">{monthLabel(entry.month)}</span>
                     </td>
-                    {showAssets ? <td data-record-heading className="py-2.5 pr-3 text-foreground">{entry.assetName}</td> : null}
+                    {showAssets ? <td data-record-heading className="py-2.5 pr-3 text-foreground"><span className="flex items-center gap-2"><AssetIcon compact symbol={entry.ticker ?? entry.assetName ?? ""} name={entry.assetName} assetType={entry.assetType} quoteSymbol={entry.quoteSymbol}/>{entry.assetName}</span></td> : null}
                     <td data-label="Type" className="py-2.5 pr-3">
                       <MovementBadge direction={entry.kind === "CONTRIBUTION" || (entry.kind === "INCOME" && entry.amountBrl >= 0) ? "in" : entry.kind === "WITHDRAWAL" ? "out" : "neutral"}>
-                        {TRANSACTION_LABELS[entry.kind]}
+                        {entry.note?.startsWith("Dividend: ") ? "Dividend" : entry.kind === "CONTRIBUTION" ? "Buy" : entry.kind === "WITHDRAWAL" ? "Sell" : TRANSACTION_LABELS[entry.kind]}
                       </MovementBadge>
                       {entry.transferId ? (
                         <span className="ml-1.5 text-[10px] text-muted-foreground">internal transfer</span>
@@ -215,7 +219,7 @@ export function PositionTransactions({
 }
 
 
-function RecordedTotals({ transactions }: { transactions: PositionTransactionView[] }) {
+export function RecordedTotals({ transactions }: { transactions: PositionTransactionView[] }) {
  const { formatBrl } = usePositionMoney();
 
   const totals = [...recordedByMonth(transactions).values()].reduce(

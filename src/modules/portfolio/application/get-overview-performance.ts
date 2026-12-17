@@ -201,7 +201,7 @@ async function getPerformanceHistories(overview:OverviewData|null,ledger:Portfol
       const fx=tradeReportingFx(day, entry.note, currency, operationRates);
       const divisor = receipt ? cashReceiptDivisor(receipt, currency) : fx?.divisor;
       if(!divisor){assetFlow(id,null);flow=null;inflow=null;outflow=null;continue;}
-      if(paidIncome&&id&&bonds.get(id)?.treasuryMarket)distributions.set(id,(distributions.get(id)??0)+paid.div(divisor).toNumber());
+      if(paidIncome&&id)distributions.set(id,(distributions.get(id)??0)+paid.div(divisor).toNumber());
       const outward=entry.kind==="WITHDRAWAL"||paidIncome;
       const signed=paid.div(divisor).mul(outward ? -1 : 1).toNumber();
       assetFlow(id,signed);

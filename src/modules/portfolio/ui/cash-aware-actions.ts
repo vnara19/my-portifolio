@@ -1,6 +1,7 @@
 "use client";
 import { addPositionAction as addPosition, addTransactionAction as addTransaction, type EditActionResult } from "@/app/actions/edit-month";
 import { saveCashMovementAction } from "@/app/actions/cash";
+import { requestCurrencyActivation } from "./currency-activation-dialog";
 import { requestCashFunding } from "./cash-funding-dialog";
 export * from "@/app/actions/edit-month";
 
@@ -8,7 +9,11 @@ export * from "@/app/actions/edit-month";
  * a second atomic deposit-plus-purchase attempt, with the exact dated shortfall.
  */
 export async function cashAwareAction(action: (input: unknown) => Promise<EditActionResult>, input: unknown): Promise<EditActionResult> {
-  const result = await action(input);
+  let result = await action(input);
+  for (let attempt = 0; attempt < 3 && !result.ok && result.currencyRequest; attempt++) {
+    if (!await requestCurrencyActivation(result.currencyRequest)) return result;
+    result = await action(input);
+  }
   if (!result.ok && result.cashRequest) {
     const permission = await requestCashFunding(result.cashRequest);
     if (permission) return action({ ...(input as object), cashFunding: permission });

@@ -740,7 +740,7 @@ function PositionForm({
                 <Field label={"Asset type"}>
                   <Picker
                     aria-label={"Asset type"}
-                    options={[...POSITION_CATEGORIES]}
+                    options={POSITION_CATEGORIES.filter(entry => entry.value !== "cash")}
                     value={category}
                     onValueChange={(value) => {
                       const next = value as PositionCategory;

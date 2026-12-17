@@ -1,6 +1,6 @@
 # Portfolio backup format
 
-The supported investment export uses `format: "meu-portfolio-backup"`, version 6,
+The supported investment export uses `format: "meu-portfolio-backup"`, version 7,
 `exportedAt` and `tables`. The format identifier and field/table keys are historical
 contracts and must not be translated. English UI labels do not rename stored taxonomy.
 
@@ -73,3 +73,18 @@ Transaction CSV retains its minimal headers and original investment rows, with
 explicit Deposit/Withdrawal/Exchange Out/Exchange In/Exchange Fee cash rows.
 Confirmed receipt cash rows are not duplicated: their linked investment receipt
 already exports the actual payment. Full-fidelity restore uses the JSON backup.
+
+## Version 7: manual dividends
+
+Version 6 upgrades without altering rows. Version 7 additionally accepts linked
+DIVIDEND receipts, with native net amount, actual date and captured payment FX.
+The zero-unit INCOME transaction and its cash credit are one economic event.
+Restore remaps asset/account/source transaction IDs together, preserves the unique
+dividend request identity and validates the whole cash ledger. Dividend CSV rows
+use the actual payment currency, even when it differs from the listing currency;
+the corresponding cash credit is not exported a second time.
+
+Cash movement notes are optional and preserved in version 7; older exports omit
+them without losing compatibility. Currency preferences are account settings,
+not financial transactions. A confirmed restore enables currencies used by its
+assets/cash/history without disabling the recipient account's enabled currencies.

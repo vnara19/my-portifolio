@@ -1,4 +1,7 @@
+import { getCurrencySettings, getEnabledCurrencySettings } from "@/modules/portfolio/application/currency-settings";
+import { CurrencySettingsProvider } from "@/modules/portfolio/ui/currency-settings-context";
 import {getReportingCurrency} from "@/modules/portfolio/application/reporting-preference";
+import { CurrencyActivationDialog } from "@/modules/portfolio/ui/currency-activation-dialog";
 import { CashFundingDialog } from "@/modules/portfolio/ui/cash-funding-dialog";
 import { getCashNotifications } from "@/modules/portfolio/application/get-cash-notifications";
 import {ReportingCurrencyProvider} from "@/modules/portfolio/ui/reporting-currency-context";
@@ -36,10 +39,10 @@ type AppShellProps = {
 
 export async function AppShell({ active, months, selectedMonth, context, performance, children }: AppShellProps) {
   const user = await getSessionUser();
-  const reportingCurrency=await getReportingCurrency();
+  const [reportingCurrency, currencySettings] = await Promise.all([getReportingCurrency(), active === "settings" ? getCurrencySettings() : getEnabledCurrencySettings()]);
   const returnCacheKey = user ? `${user.id}:${reportingCurrency}` : undefined;
   return (
-    <ReportingCurrencyProvider currency={reportingCurrency}><AppFrame
+    <ReportingCurrencyProvider currency={reportingCurrency}><CurrencySettingsProvider settings={currencySettings}><AppFrame
       area="investments"
       header={(menu) => (
         <header className="sticky top-0 z-30 border-b border-border/70 bg-background/88 backdrop-blur-xl">
@@ -95,7 +98,8 @@ export async function AppShell({ active, months, selectedMonth, context, perform
     >
       {children}
       <CashFundingDialog />
-    </AppFrame></ReportingCurrencyProvider>
+      <CurrencyActivationDialog />
+    </AppFrame></CurrencySettingsProvider></ReportingCurrencyProvider>
   );
 }
 

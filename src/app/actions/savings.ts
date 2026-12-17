@@ -1,6 +1,7 @@
 "use server";
 import { cashFunding as cashFundingContext, prepareCashFundingRates } from "@/modules/portfolio/application/cash";
 import { ensureDatedMonth } from "@/modules/portfolio/application/month-rollover";
+import { CurrencyRequiredError } from "@/modules/portfolio/domain/currency-settings";
 import { CashBalanceError } from "@/modules/portfolio/domain/cash-ledger";
 import { MonthEditError } from "@/modules/portfolio/application/month-editing";
 import { revalidatePath } from "next/cache";
@@ -30,6 +31,7 @@ async function run(operation: () => Promise<{
 }
 catch (error) {
     unstable_rethrow(error);
+    if (error instanceof CurrencyRequiredError) return { ok: false, message: error.message, currencyRequest: error.currency };
     if (error instanceof CashBalanceError) return { ok: false, message: error.message, cashRequest: { day: error.day, currency: error.currency, amount: error.shortfall } };
     return { ok: false, message: error instanceof z.ZodError ? "Review the Savings fields." : error instanceof MonthEditError ? error.message : "Savings could not be saved." };
 } }

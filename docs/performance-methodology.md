@@ -296,3 +296,22 @@ coupons, redemptions and FX legs are not personal deposits or withdrawals.
 Financial write tests use only disposable isolated schemas, including funding
 rollback, undo, same-day spending, concurrent edits, receipt confirmation and
 backup restore.
+
+### Manual stock/fund dividends
+
+Only the user-confirmed net received amount is income. A manual dividend creates
+one zero-unit INCOME and a linked native cash credit atomically; the credit is
+internal, never a personal deposit. Portfolio TWR/XIRR therefore includes receipt
+cash once; an ex-dividend price decline offset by cash does not invent a loss.
+Individual-security returns continue to recognize the distribution outflow.
+Total dividends and realized income use captured payment-date USD/EUR/BRL FX,
+while subsequent FX on retained cash is separate cash gain. Native amount-only
+corrections retain that FX; changing currency/date captures the new payment
+references. Edit/delete must preserve every dated cash balance, including later
+reinvestment. Missing rates remain unavailable rather than estimated.
+
+Enabled-currency preferences never redenominate cash, alter acquisition FX or
+perform exchanges. Recorded conversions retain actual amounts paid/received and
+separate fees; both currency principals are internal flows. FX spread and fees
+remain P&L, not personal funding. Visibility preferences cannot remove a currency
+with assets or history and are validated under the portfolio edit lock.

@@ -1,0 +1,27 @@
+"use client";
+import { useId, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Menu } from "@base-ui/react/menu";
+import { Dialog } from "@base-ui/react/dialog";
+import { ArrowsLeftRightIcon, CaretDownIcon, CoinsIcon, PlusIcon, ReceiptIcon } from "@phosphor-icons/react/dist/ssr";
+import { Picker } from "@/components/ui/picker";
+import { useCurrencySettings } from "./currency-settings-context";
+import { type CashCurrency } from "../domain/cash-ledger";
+import type { DividendAsset } from "../domain/dividends";
+import { CashMovementForm } from "./cash-movement-form";
+import { DividendDialog } from "./dividend-dialog";
+import { Field, backdropClass, centeredPopupClass, headerPrimaryButtonClass, primaryButtonClass, secondaryButtonClass } from "./edit-dialogs";
+export function AddMenu({ onTrade, assets, disabled = false }: { onTrade: () => void; assets: DividendAsset[]; disabled?: boolean }) {
+  const { enabled } = useCurrencySettings();
+  const [cash, setCash] = useState(false), [dividend, setDividend] = useState(false), [conversion, setConversion] = useState(false);
+  const item = "flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-xs outline-none data-highlighted:bg-primary/10 data-highlighted:text-primary data-disabled:pointer-events-none data-disabled:opacity-40";
+  return <><Menu.Root><Menu.Trigger disabled={disabled} className={headerPrimaryButtonClass}><PlusIcon size={14} weight="bold" aria-hidden="true"/>Add<CaretDownIcon size={12} aria-hidden="true"/></Menu.Trigger><Menu.Portal><Menu.Positioner align="end" sideOffset={8} className="z-50"><Menu.Popup className="w-44 rounded-2xl border border-border bg-card p-2 shadow-xl outline-none"><Menu.Item className={item} onClick={onTrade}><ReceiptIcon size={16} aria-hidden="true"/>Trade</Menu.Item><Menu.Item className={item} onClick={() => setDividend(true)}><CoinsIcon size={16} aria-hidden="true"/>Dividend</Menu.Item><Menu.Item className={item} onClick={() => setCash(true)}><ArrowsLeftRightIcon size={16} aria-hidden="true"/>Cash</Menu.Item><Menu.Item className={item} disabled={enabled.length < 2} title={enabled.length < 2 ? "Enable another currency in Settings first." : undefined} onClick={() => setConversion(true)}><ArrowsLeftRightIcon size={16} aria-hidden="true"/>Convert currency</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal></Menu.Root>
+    {cash ? <CashDialog onClose={() => setCash(false)}/> : null}{conversion ? <CashDialog conversion onClose={() => setConversion(false)}/> : null}{dividend ? <DividendDialog assets={assets} onClose={() => setDividend(false)}/> : null}
+  </>;
+}
+export function CashDialog({ onClose, conversion = false }: { onClose: () => void; conversion?: boolean }) {
+  const { enabled } = useCurrencySettings();
+  const router = useRouter(), id = useId();
+  const [currency, setCurrency] = useState<CashCurrency>(enabled[0]), [busy, setBusy] = useState(false), [issues, setIssues] = useState<string[]>(["Amount"]);
+  return <Dialog.Root open onOpenChange={open => { if (!open && !busy) onClose(); }}><Dialog.Portal><Dialog.Backdrop className={backdropClass}/><Dialog.Popup className={`${centeredPopupClass} max-h-[85dvh] overflow-y-auto`}><Dialog.Title className="text-base font-semibold">{conversion ? "Convert currency" : "Cash"}</Dialog.Title><Dialog.Description className="mt-1 text-xs text-muted-foreground">{conversion ? "Record the amounts sold and received, including any separate fee." : "Record a cash deposit or withdrawal."}</Dialog.Description><div className="mt-5 space-y-4"><Field label="Currency"><Picker aria-label="Cash currency" value={currency} onValueChange={value => setCurrency(value as CashCurrency)} options={enabled.map(value => ({ value, label: value }))}/></Field><CashMovementForm key={currency} conversion={conversion} currency={currency} formId={id} onSaved={() => { onClose(); router.refresh(); }} onPendingChange={setBusy} onValidationChange={setIssues}/></div><div className="mt-6 flex justify-end gap-2"><button className={secondaryButtonClass} disabled={busy} onClick={onClose}>Cancel</button><button className={primaryButtonClass} type="submit" form={id} disabled={busy || issues.length > 0}>{busy ? "Saving…" : "Save"}</button></div></Dialog.Popup></Dialog.Portal></Dialog.Root>;
+}

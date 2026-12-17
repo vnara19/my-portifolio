@@ -2,19 +2,27 @@ import { getCashState, cashSchemaAvailable } from "./cash";
 import { getUserDb } from "@/lib/user-db";
 import { editableCashMovement, type EditableCashMovement } from "./cash-editing";
 import { replayCash, type CashCurrency } from "../domain/cash-ledger";
+import { editableDividend } from "./dividends";
+import type { EditableDividend, DividendAsset, DividendPayment } from "../domain/dividends";
 
-export type CashPanelData = { available: boolean; balances: { currency: CashCurrency; amount: string }[]; rows: { id: string; day: string; currency: CashCurrency; amount: string; balance: string; label: string; kind: string; edit: EditableCashMovement | null }[] };
+export type CashRow = { id: string; day: string; currency: CashCurrency; amount: string; balance: string; label: string; kind: string; edit: EditableCashMovement | null; sourceTransactionId: string | null; asset?: DividendAsset; dividend: EditableDividend | null; payment: DividendPayment };
+export type CashPanelData = { tradeBalances?: Record<string, { currency: CashCurrency; balance: string }>; available: boolean; balances: { currency: CashCurrency; amount: string }[]; rows: CashRow[] };
 export async function getCashPanel(on = new Date().toISOString().slice(0, 10)): Promise<CashPanelData> {
   const state = await getCashState();
   if (!state) { const db = await getUserDb(); return { available: Boolean(db && await cashSchemaAvailable(db)), balances: [], rows: [] }; }
   const replay = replayCash(state.legs, on);
   const labels = new Map<string, string>();
-  const records = new Map<string, { kind: string; edit: EditableCashMovement | null }>();
+  const records = new Map<string, Pick<CashRow, "kind" | "edit" | "sourceTransactionId" | "asset" | "dividend" | "payment">>();
+  const sources = new Map(state.sources.map(row => [row.id, row]));
   for (const row of state.movements) {
-    const label = { DEPOSIT: "Deposit", WITHDRAWAL: "Withdrawal", EXCHANGE: "Currency exchange", COUPON: "Coupon received", REDEMPTION: "Redemption received" }[row.kind] ?? row.kind;
-    for (const suffix of ["", ":out", ":in", ":fee"]) { labels.set(`cash:${row.id}${suffix}`, suffix === ":fee" ? "Exchange fee" : label); records.set(`cash:${row.id}${suffix}`, { kind: row.kind, edit: editableCashMovement(row) }); }
+    const source = row.sourceTransactionId ? sources.get(row.sourceTransactionId) : null;
+    const held = source?.position.asset;
+    const asset: DividendAsset | undefined = held && row.assetId ? { id: row.assetId, name: held.name, symbol: held.ticker ?? held.name, currency: held.baseCurrency === "EUR" ? "EUR" : held.baseCurrency === "USD" ? "USD" : "BRL", assetType: held.assetType, quoteSymbol: held.quoteSymbol } : undefined;
+    const label = { DEPOSIT: "Deposit", WITHDRAWAL: "Withdrawal", EXCHANGE: "Currency exchange", COUPON: "Coupon received", REDEMPTION: "Redemption received", DIVIDEND: "Dividend" }[row.kind] ?? row.kind;
+    const record = { kind: row.kind, edit: editableCashMovement(row), sourceTransactionId: row.sourceTransactionId, asset, dividend: editableDividend(row, source?.note ?? null), payment: { kind: row.kind, day: row.occurredOn.toISOString().slice(0, 10), currency: row.currency as CashCurrency, amount: row.amount.toFixed(), fxBrl: row.fxBrl.toFixed(), usdRateBrl: row.usdRateBrl?.toFixed() ?? null, eurRateBrl: row.eurRateBrl?.toFixed() ?? null } };
+    for (const suffix of ["", ":out", ":in", ":fee"]) { labels.set(`cash:${row.id}${suffix}`, suffix === ":fee" ? "Exchange fee" : label); records.set(`cash:${row.id}${suffix}`, record); }
   }
   // Trades still determine spendable balances; the Cash list contains only
   // explicit money movements, while security trades stay in Transactions.
-  return { available: true, balances: [...replay.balances].map(([currency, amount]) => ({ currency, amount: amount.toFixed() })), rows: replay.rows.filter(row => labels.has(row.id)).map(row => ({ id: row.id, day: row.day, currency: row.currency, amount: row.amount, balance: row.balance, label: labels.get(row.id)!, ...records.get(row.id)! })).reverse() };
+  return { available: true, tradeBalances: Object.fromEntries(replay.rows.filter(row => !labels.has(row.id)).map(row => [row.id, { currency: row.currency, balance: row.balance }])), balances: [...replay.balances].map(([currency, amount]) => ({ currency, amount: amount.toFixed() })), rows: replay.rows.filter(row => labels.has(row.id)).map(row => ({ id: row.id, day: row.day, currency: row.currency, amount: row.amount, balance: row.balance, label: labels.get(row.id)!, ...records.get(row.id)! })).reverse() };
 }

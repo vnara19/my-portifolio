@@ -1,5 +1,5 @@
 import { getPublicListingHistory } from "@/modules/quotes/application/public-listing-history";
-import { cashEnabled } from "./cash";
+import { cashEnabled, cashReceiptDivisor, getCashState } from "./cash";
 import { recordedCashReceiptBrl } from "../domain/cash-receipt-cost";
 import { treasuryEntitlements, treasuryMarketValue } from "../domain/us-treasury-market";
 import { brazilianNetValue } from "../domain/brazilian-net-value";
@@ -106,6 +106,7 @@ export type CdiView = {
 };
 
 export type PositionTransactionView = {
+  receiptFx?: Partial<Record<MoneyCurrency, number>>;
   id: string;
   accountId: string;
   accountLabel: string;
@@ -564,10 +565,13 @@ export async function readTransactions(assetId?: string): Promise<PositionTransa
     },
   });
 
+  const receipts = new Map(((await getCashState())?.movements ?? []).flatMap(row => row.sourceTransactionId ? [[row.sourceTransactionId, row] as const] : []));
   const result:PositionTransactionView[] = rows.map((row) => {
     const terms = readFixedIncomeContract(row.position.asset.fixedIncomeContract);
+    const receipt = receipts.get(row.id);
     return {
       id: row.id,
+      ...(receipt ? { receiptFx: Object.fromEntries((["USD", "EUR", "BRL"] as const).flatMap(currency => { const rate = cashReceiptDivisor(receipt, currency); return rate?.gt(0) ? [[currency, rate.toNumber()]] : []; })) } : {}),
       positionId: row.positionId,
       assetId: row.position.asset.id,
       assetName: readInternationalBond(row.position.asset.fixedIncomeContract)?.issuer ?? row.position.asset.name,
@@ -583,7 +587,7 @@ export async function readTransactions(assetId?: string): Promise<PositionTransa
       unitPriceBrl: row.unitPriceBrl?.toNumber() ?? null,
       amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.test(row.note ?? "") ? Number(/^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note!)![1]) : (recordedCashReceiptBrl(row) ?? row.amountBrl).toNumber(),
       bondPurchase: row.kind === "CONTRIBUTION" ? readInternationalBond(row.position.asset.fixedIncomeContract) : null,
-      locked: row.position.asset.assetType === "savings" || row.position.asset.assetType === "international-bond",
+      locked: row.note?.startsWith("Dividend: ") || row.position.asset.assetType === "savings" || row.position.asset.assetType === "international-bond",
       fixedIncomePurchase: terms && row.position.asset.maturityDate && row.kind === "CONTRIBUTION" && row.occurredOn.getTime() === row.position.asset.appliedOn?.getTime() ? { quantity: terms.purchaseQuantity ?? null, contract: terms, maturityDate: toDateKey(row.position.asset.maturityDate) } : undefined,
       automatic: row.note === MATURITY_EXIT_NOTE || row.position.asset.assetType === "savings" && row.note === "Savings automatic return",
       note: row.note,

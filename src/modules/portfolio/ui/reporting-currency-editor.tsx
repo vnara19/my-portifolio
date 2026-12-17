@@ -6,6 +6,7 @@ import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger 
 import { Button } from "@/components/ui/button";
 import { saveReportingCurrencyAction } from "@/app/actions/reporting-currency";
 import { parseReportingCurrency, type ReportingCurrency } from "../domain/reporting-preference";
+import { useCurrencySettings } from "./currency-settings-context";
 import { useReportingCurrency } from "./reporting-currency-context";
 
 const CURRENCY_OPTIONS: ReportingCurrency[] = ["USD", "EUR", "BRL"];
@@ -13,6 +14,7 @@ const CURRENCY_LABELS = { USD: "USD · US Dollar", EUR: "EUR · Euro", BRL: "BRL
 
 export function ReportingCurrencyEditor() {
   const currency = useReportingCurrency();
+  const { enabled } = useCurrencySettings();
   const [draft, setDraft] = useState<ReportingCurrency>(currency);
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; message: string } | null>(null);
@@ -22,7 +24,7 @@ export function ReportingCurrencyEditor() {
     <p className="mt-2 text-xs leading-5 text-muted-foreground">Currency for portfolio values, gains, returns and risk comparisons. Asset Currency views keep each instrument’s own currency.</p>
     <div className="mt-4">
       <span id="portfolio-currency-label" className="block text-xs text-muted-foreground">Main Currency</span>
-      <Combobox<ReportingCurrency> items={CURRENCY_OPTIONS} filter={null} value={draft} disabled={pending}
+      <Combobox<ReportingCurrency> items={CURRENCY_OPTIONS.filter(code => enabled.includes(code))} filter={null} value={draft} disabled={pending}
         itemToStringLabel={option => CURRENCY_LABELS[option]}
         onValueChange={value => { const next = parseReportingCurrency(value); if (next) { setDraft(next); setMessage(null); } }}>
         <ComboboxTrigger aria-label="Main portfolio currency" aria-describedby="portfolio-currency-label"

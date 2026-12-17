@@ -19,6 +19,7 @@ model User {
   email            String             @unique
   riskFreeRate     Decimal            @default(2) @map("risk_free_rate") @db.Decimal(5, 2)
   reportingCurrency String            @default("USD") @map("reporting_currency")
+  enabledCurrencies String[]          @default(["USD"]) @map("enabled_currencies")
   positionColumns  Json?              @map("position_columns")
   emailVerified    Boolean            @default(false) @map("email_verified")
   image            String?
@@ -648,6 +649,7 @@ model CashMovement {
   toFxBrl             Decimal? @map("to_fx_brl") @db.Decimal(20, 8)
   feeCurrency         String?  @map("fee_currency")
   fee                 Decimal  @default(0) @db.Decimal(42, 20)
+  note                String?
   sourceKey           String?  @map("source_key")
   sourceTransactionId String?  @map("source_transaction_id") @db.Uuid
   assetId             String?  @map("asset_id") @db.Uuid

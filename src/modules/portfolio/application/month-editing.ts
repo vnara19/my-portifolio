@@ -1,3 +1,4 @@
+import { CurrencyRequiredError } from "../domain/currency-settings";
 import { databaseReads } from "@/lib/database-reads";
 import { cashEnabled, cashSchemaAvailable, createCashBook, validateInvestmentCash } from "./cash";
 import { CashBalanceError } from "../domain/cash-ledger";
@@ -1614,7 +1615,7 @@ export async function withUndo(
       { maxWait: 10_000, timeout: 60_000 },
     );
   } catch (error) {
-    if (error instanceof MonthEditError || error instanceof CashBalanceError) {
+    if (error instanceof MonthEditError || error instanceof CashBalanceError || error instanceof CurrencyRequiredError) {
       throw error;
     }
 

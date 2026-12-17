@@ -9,7 +9,9 @@ import type { PositionTransactionView } from "../application/get-position-histor
 import type { MoneyCurrency } from "../domain/position-money";
 import { CollapsibleSection } from "./collapsible-section";
 import { PositionMoneyProvider, usePositionMoney } from "./position-money-context";
-import { PositionTransactions } from "./position-transactions";
+import { PortfolioTransactions } from "./portfolio-transactions";
+import type { CashPanelData } from "../application/get-cash-panel";
+import type { DividendAsset } from "../domain/dividends";
 import { TradeCorrectionDialog } from "./trade-correction-dialog";
 import { PositionTransactionDialog, transactionMonthOf } from "./position-transaction-dialog";
 import { EditToast, type EditToastState } from "./edit-toast";
@@ -17,10 +19,10 @@ import { monthLabel } from "../presentation/position-page";
 import { formatPercent } from "../presentation/portfolio-format";
 import { cn } from "@/lib/utils";
 
-export function PortfolioLedgerPanel(props:{ledger:PortfolioLedger;selectedMonth:string}){
+export function PortfolioLedgerPanel(props:{ledger:PortfolioLedger;selectedMonth:string;cash?:CashPanelData;dividendAssets?:DividendAsset[]}){
  return <PositionMoneyProvider currency="USD"><PortfolioLedgerContent {...props}/></PositionMoneyProvider>;
 }
-function PortfolioLedgerContent({ledger,selectedMonth}:{ledger:PortfolioLedger;selectedMonth:string}){
+function PortfolioLedgerContent({ledger,selectedMonth,cash:cashData,dividendAssets=[]}:{ledger:PortfolioLedger;selectedMonth:string;cash?:CashPanelData;dividendAssets?:DividendAsset[]}){
  const router=useRouter();const params=useSearchParams();
  const {formatBrl,formatSignedBrl}=usePositionMoney();
  const [selected,setSelected]=useState<PositionTransactionView|null>(null);
@@ -46,7 +48,7 @@ function PortfolioLedgerContent({ledger,selectedMonth}:{ledger:PortfolioLedger;s
  <td data-label="Contributions and Redemptions" className="px-5 py-3 text-right font-mono"><p>{cash(row.flow,true)}</p></td>
  </tr>;})}</tbody></table></div>
  </CollapsibleSection>
- <PositionTransactions transactions={ledger.transactions} quoted dollars={false} editableMonthId="all" editableAccountId={null} showAssets removing={removing} onEdit={entry=>{const edit=ledger.editEntries.find(t=>t.id===entry.id);if(edit?.moneyUnavailable){notify({ok:false,message:"The historical exchange rate for this transaction is unavailable."});return;}setSelected(entry);}} onRemove={entry=>startRemove(async()=>notify(await removeTransactionAction({monthId:entry.monthId,transactionId:entry.id})))}/>
+ <PortfolioTransactions transactions={ledger.transactions} cash={cashData} assets={dividendAssets} removing={removing} onEdit={entry=>{const edit=ledger.editEntries.find(t=>t.id===entry.id);if(edit?.moneyUnavailable){notify({ok:false,message:"The historical exchange rate for this transaction is unavailable."});return;}setSelected(entry);}} onRemove={entry=>startRemove(async()=>notify(await removeTransactionAction({monthId:entry.monthId,transactionId:entry.id})))}/>
  {selected&&original&&native&&target?(selected.bondPurchase?<BondPurchaseCorrectionDialog entry={selected} onClose={()=>setSelected(null)} onSaved={notify}/>:trade?<PositionMoneyProvider currency={currency}><TradeCorrectionDialog key={selected.id} entry={native} original={original} onClose={()=>setSelected(null)} onSaved={notify}/></PositionMoneyProvider>:<PositionTransactionDialog open onOpenChange={open=>{if(!open)setSelected(null);}} target={target} edit={original} formKey={0} month={transactionMonthOf(original.monthId,new Date(`${original.month}-01T00:00:00Z`))} onSaved={notify}/>):null}
  <EditToast toast={toast} onDismiss={dismiss} onUndo={token=>startUndo(async()=>notify(await undoChangeAction(token)))} undoing={undoing}/>
  </>;

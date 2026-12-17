@@ -21,7 +21,8 @@ export function datedFx(day: string, note: string | null, currency: MoneyCurrenc
 export function nativeHistory(input:{currency:MoneyCurrency; observations:PositionObservation[]; months:PortfolioMonthTotal[]; transactions:PositionTransactionView[]; monthly:Map<string,number>; daily:FxPoint[]; accountId:string; selectedMonth:string; quoted:boolean}) {
   let estimated=false;
   const transactions=input.transactions.map(t=>{
-    const fx=datedFx(t.occurredOn,t.note,input.currency,input.daily,input.monthly);
+    const captured=t.receiptFx?.[input.currency];
+    const fx=captured&&captured>0?{rate:captured,estimated:false}:datedFx(t.occurredOn,t.note,input.currency,input.daily,input.monthly);
     if(!fx)throw new Error(`Historical ${input.currency} exchange rate is missing for ${t.occurredOn}.`);
     estimated ||= fx.estimated;
     return {...t,amountBrl:t.amountBrl/fx.rate,unitPriceBrl:t.unitPriceBrl===null?null:t.unitPriceBrl/fx.rate};

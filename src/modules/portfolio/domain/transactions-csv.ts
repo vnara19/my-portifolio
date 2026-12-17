@@ -15,7 +15,7 @@ export function transactionsCsv(rows:TransactionExport[],rates:ExportFx[],cashRo
  const headers=includeAccount?[...TRANSACTIONS_CSV_HEADERS,'Account']:TRANSACTIONS_CSV_HEADERS;
  const records=events.map(row=>{
   const day=row.occurredOn.toISOString().slice(0,10),quantity=new Prisma.Decimal(row.quantity),amountBrl=new Prisma.Decimal(row.amountBrl);
-  const currency=row.asset.assetType==='crypto'?'USD':row.asset.baseCurrency;
+  const currency=/^(?:Dividend|Bond coupon|Cash redemption): (USD|EUR|BRL) /.exec(row.note??'')?.[1]??(row.asset.assetType==='crypto'?'USD':row.asset.baseCurrency);
   if(!['USD','EUR','BRL'].includes(currency))throw new Error('Unsupported transaction currency');
   const noteRate=new RegExp(`FX (\\d+(?:\\.\\d+)?) BRL/${currency}\\.`).exec(row.note??'')?.[1];
   const dated=sortedRates.findLast(p=>p.currency===currency&&p.day<=day&&Date.parse(day)-Date.parse(p.day)<=7*86400000);
@@ -25,7 +25,7 @@ export function transactionsCsv(rows:TransactionExport[],rates:ExportFx[],cashRo
   const input={kind:row.kind,quantity,unitPriceBrl,amountBrl,note:row.note};
   const trade=recordedTradeAmounts(input),bond=recordedBondAcquisition(input);
   const cash=['brl-cash','usd-balance','eur-balance'].includes(row.asset.assetType??'');
-  const type=row.note==='Maturity exit at recorded value; no cash balance or tax settlement'?'Automatic Maturity':row.note==='Savings automatic return'?'Accrued Interest':row.transferId?(row.kind==='WITHDRAWAL'?'Transfer Out':'Transfer In'):row.kind==='OPENING'?'Opening Balance':row.kind==='INCOME'?(quantity.gt(0)?'Capitalized Income':'Income'):cash?(row.kind==='WITHDRAWAL'?'Withdrawal':'Deposit'):row.kind==='WITHDRAWAL'?'Sell':'Buy';
+  const type=row.note?.startsWith('Dividend: ')?'Dividend':row.note==='Maturity exit at recorded value; no cash balance or tax settlement'?'Automatic Maturity':row.note==='Savings automatic return'?'Accrued Interest':row.transferId?(row.kind==='WITHDRAWAL'?'Transfer Out':'Transfer In'):row.kind==='OPENING'?'Opening Balance':row.kind==='INCOME'?(quantity.gt(0)?'Capitalized Income':'Income'):cash?(row.kind==='WITHDRAWAL'?'Withdrawal':'Deposit'):row.kind==='WITHDRAWAL'?'Sell':'Buy';
   const price=cash||row.kind==='INCOME'?null:trade?.price??bond?.price??unitPriceBrl?.div(fx)??null;
   const netWithdrawal=row.kind==='WITHDRAWAL'?/^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note??'')?.[1]:undefined;
   const amount=netWithdrawal?new Prisma.Decimal(netWithdrawal):trade?.amountBrl??bond?.amountBrl??recordedCashReceiptBrl(input)??amountBrl;

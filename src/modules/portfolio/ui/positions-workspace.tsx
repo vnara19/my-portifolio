@@ -1,5 +1,8 @@
 "use client";
-import { CashBalances, CashPanel } from "./cash-panel";
+import { useCurrencySettings } from "./currency-settings-context";
+import { CashBalances } from "./cash-panel";
+import { AddMenu } from "./add-menu";
+import type { DividendAsset } from "../domain/dividends";
 import type { CashPanelData } from "../application/get-cash-panel";
 import type { ReportingCurrency } from "../domain/reporting-preference";
 import { useReportingCurrency } from "./reporting-currency-context";
@@ -23,7 +26,6 @@ import {
   ArrowsDownUpIcon,
   CurrencyCircleDollarIcon,
   MagnifyingGlassIcon,
-  PlusIcon,
   TableIcon,
   XIcon,
 } from "@phosphor-icons/react/dist/ssr";
@@ -59,7 +61,6 @@ import {
 } from "@/modules/portfolio/presentation/portfolio-format";
 import { positionHref } from "@/modules/portfolio/presentation/position-page";
 import { toMonthParam } from "@/modules/portfolio/presentation/reference-month";
-import { headerPrimaryButtonClass } from "@/modules/portfolio/ui/edit-dialogs";
 import { EditToast, takeHandedOffToast, type EditToastState } from "@/modules/portfolio/ui/edit-toast";
 import { EmptyPortfolio } from "@/modules/portfolio/ui/empty-portfolio";
 import { MultiSelectFilter } from "@/modules/portfolio/ui/multi-select-filter";
@@ -91,7 +92,11 @@ export function PositionsWorkspace({
   initialColumns = DEFAULT_POSITION_COLUMNS,
   summary,
   cash,
+  dividendAssets = [],
+  cashHistory = cash,
 }: {
+  cashHistory?: CashPanelData;
+  dividendAssets?: DividendAsset[];
   cash?: CashPanelData;
   summary?: {currency: ReportingCurrency; value:number|null; daily:number|null; dailyPercent:number|null; totalGain:number|null}|null;
   initialColumns?: string[];
@@ -122,6 +127,7 @@ export function PositionsWorkspace({
   }, []);
   const [view,setView]=useState<HoldingView>("position");
   const reportingCurrency=useReportingCurrency();
+  const { enabled: enabledCurrencies } = useCurrencySettings();
   const [positionCurrency,setPositionCurrency]=useState<PositionCurrency>("USD");
   const currencyColumns=positionColumns(positionCurrency,reportingCurrency);
   const [displaySold,setDisplaySold]=useState(false);
@@ -217,9 +223,8 @@ export function PositionsWorkspace({
     return (
       <>
         {cash ? <div className="mx-auto w-full max-w-[1472px] px-5 sm:px-7 xl:px-12"><CashBalances data={cash} /></div> : null}
-        <EmptyPositions month={month} catalog={catalog} />
-        {cash ? <div className="mx-auto w-full max-w-[1472px] px-5 sm:px-7 xl:px-12"><CashPanel data={cash} /></div> : null}
-        {ledger && month ? <div className="mx-auto w-full max-w-[1472px] px-5 pb-24 sm:px-7 xl:px-12"><PortfolioLedgerPanel ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} /></div> : null}
+        <EmptyPositions month={month} catalog={catalog} dividendAssets={dividendAssets} />
+        {ledger && month ? <div className="mx-auto w-full max-w-[1472px] px-5 pb-24 sm:px-7 xl:px-12"><PortfolioLedgerPanel ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} cash={cashHistory} dividendAssets={dividendAssets} /></div> : null}
         <EditToast toast={toast} onDismiss={dismissToast} onUndo={undo} undoing={isUndoing} />
       </>
     );
@@ -329,9 +334,7 @@ export function PositionsWorkspace({
             </Link>
 
             {canEdit ? (
-              <button type="button" onClick={() => openForm({ mode: "add" })} className={headerPrimaryButtonClass}>
-                <PlusIcon aria-hidden="true" size={14} weight="bold" />Add position
-              </button>
+              <AddMenu onTrade={() => openForm({ mode: "add" })} assets={dividendAssets}/>
             ) : null}
 
           </div>
@@ -446,9 +449,7 @@ export function PositionsWorkspace({
                     <span className="text-muted-foreground">
                       {sortedPositions.length} of {positions.length} Positions
                     </span>
-                    <FooterValue label="Total USD" value={portfolioEquivalent(filteredTotal, "USD", month.usdRate, month.eurRate ?? null)} />
-                    <FooterValue label="Total BRL" value={portfolioEquivalent(filteredTotal, "BRL", month.usdRate, month.eurRate ?? null)} />
-                    <FooterValue label="Total EUR" value={portfolioEquivalent(filteredTotal, "EUR", month.usdRate, month.eurRate ?? null)} />
+                    {enabledCurrencies.map(code => <FooterValue key={code} label={`Total ${code}`} value={portfolioEquivalent(filteredTotal, code, month.usdRate, month.eurRate ?? null)} />)}
                     <FooterValue label="Allocation" value={formatSharePercent(month.totalBrl === 0 ? 0 : (filteredTotal / month.totalBrl) * 100)} />
                   </div>
                 </td>
@@ -458,8 +459,7 @@ export function PositionsWorkspace({
         </div>
       </section>
 
-      {ledger ? <PortfolioLedgerPanel ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} /> : null}
-      {cash ? <CashPanel data={cash} /> : null}
+      {ledger ? <PortfolioLedgerPanel ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} cash={cashHistory} dividendAssets={dividendAssets} /> : null}
 
       <PositionFormDialog
         open={form.open}
@@ -624,7 +624,7 @@ function parseDay(value: string) {
 }
 
 
-function EmptyPositions({ month, catalog }: { month: MonthPositions | null; catalog: EditingCatalog }) {
+function EmptyPositions({ month, catalog, dividendAssets }: { month: MonthPositions | null; catalog: EditingCatalog; dividendAssets: DividendAsset[] }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [form, setForm] = useState<FormState>({ open: false, target: null, key: 0 });
@@ -681,7 +681,7 @@ function EmptyPositions({ month, catalog }: { month: MonthPositions | null; cata
 
   return (
     <>
-      <EmptyPortfolio title="No positions yet" onAdd={add} adding={isStarting || (pendingAdd && !editable)} />
+      <EmptyPortfolio title="No positions yet" actions={<AddMenu onTrade={add} assets={dividendAssets} disabled={isStarting || (pendingAdd && !editable)}/>} />
       {month ? (
         <PositionFormDialog
           open={formOpen}

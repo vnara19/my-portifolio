@@ -1,3 +1,5 @@
+import { readCurrencySettings } from "@/modules/portfolio/application/currency-settings";
+import { currentUserId } from "@/lib/user-db";
 
 /** Versioned per-user backup. Validate every table, field and reference before a transactional replacement; shared quotes are inserted only when missing. */
 import { randomUUID } from "node:crypto";
@@ -159,6 +161,7 @@ function keepActiveTargetPlans(tables: RawTables): RawTables {
 
 
 const UPGRADES: Record<number, (tables: RawTables) => RawTables> = {
+  6: tables => tables,
   5: tables => ({ ...tables, cashBooks: [], cashMovements: [] }),
 
 
@@ -509,8 +512,8 @@ export async function restoreBackup(input: unknown, options: { trustedSharedQuot
 
   const counts = await prisma.$transaction(
     async (transaction) => {
-
-
+      const ownerId = await currentUserId();
+      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ownerId}), hashtext(${"portfolio-edits"}))`;
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${MONTH_ROLLOVER_LOCK_KEY})`;
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${QUOTE_REFRESH_LOCK_KEY})`;
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${DEFAULT_TARGETS_LOCK_KEY})`;
@@ -541,7 +544,7 @@ export async function restoreBackup(input: unknown, options: { trustedSharedQuot
       const prepared = await replaceTakenIds(transaction, rows);
       for (const row of prepared.cashMovements) if (row.assetId && row.accountId && row.scheduledOn) {
         const scheduled = row.scheduledOn instanceof Date ? row.scheduledOn.toISOString().slice(0, 10) : String(row.scheduledOn).slice(0, 10);
-        row.sourceKey = `${row.kind}:${row.assetId}:${row.accountId}:${scheduled}`;
+        if (row.kind !== "DIVIDEND") row.sourceKey = `${row.kind}:${row.assetId}:${row.accountId}:${scheduled}`;
       }
 
       for (const { key, shared } of BACKUP_TABLES) {
@@ -561,6 +564,10 @@ export async function restoreBackup(input: unknown, options: { trustedSharedQuot
 
       if (await cashEnabled(transaction)) replayCash((await readCashLedger(transaction)).legs);
       else if (hasCashSchema && await transaction.cashMovement.findFirst({ select: { id: true } })) throw new BackupValidationError("Cash transactions require an enabled cash ledger.");
+      if (hasCashSchema) {
+        const settings = await readCurrencySettings(transaction, ownerId);
+        await transaction.user.update({ where: { id: ownerId }, data: { enabledCurrencies: settings.enabled } });
+      }
       const counts = await currentCounts(transaction);
       const expected = countsOf(rows);
       const mismatch = BACKUP_TABLES.find(({ key, shared }) => !shared && counts[key] !== expected[key]);

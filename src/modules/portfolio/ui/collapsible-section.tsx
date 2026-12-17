@@ -12,7 +12,9 @@ export function CollapsibleSection({
   icon,
   testId,
   children,
+  embedded = false,
 }: {
+  embedded?: boolean;
   id: string;
   title: string;
 
@@ -21,6 +23,7 @@ export function CollapsibleSection({
   testId?: string;
   children: ReactNode;
 }) {
+  if (embedded) return <>{children}</>;
   return (
     <Collapsible.Root className="premium-panel mt-6 overflow-hidden rounded-[24px]" data-testid={testId}>
       <h2 id={`${id}-title`} className="m-0">

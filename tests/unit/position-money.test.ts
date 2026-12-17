@@ -32,3 +32,9 @@ test("Modified Dietz weights flows while isolating investment gain",()=>{
  const changed={...slot,valueBrl:220,step:{...slot.step,priceEffectBrl:10},recorded:recordedByMonth([{month:slot.month,kind:"CONTRIBUTION",amountBrl:100,quantity:1,transferId:null,occurredOn:"2026-02-15"}]).get(slot.month)!};
  const result=investmentMonthReturn(changed,100);assert.equal(result.amount,10);assert.ok(Math.abs(result.percent! - 10/(100+100*14/28)*100)<1e-8);
 });
+
+test("confirmed dividend history retains captured reporting FX after quote corrections",()=>{
+ const income:PositionTransactionView={...transactions[0],id:"dividend",kind:"INCOME",occurredOn:"2026-01-20",quantity:0,amountBrl:80,unitPriceBrl:null,note:"Dividend: EUR 10; Confirmed receipt for 2026-01-20; FX 8 BRL/EUR.",receiptFx:{USD:4,EUR:8,BRL:1}};
+ const result=nativeHistory({...fixture,transactions:[...transactions,income],daily:[{day:"2026-01-20",rate:9}]});
+ assert.equal(result.account.transactions.find(t=>t.id==="dividend")?.amountBrl,20);
+});

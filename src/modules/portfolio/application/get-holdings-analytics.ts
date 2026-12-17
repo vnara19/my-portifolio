@@ -174,7 +174,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
   ));
   const todayUnits=same.reduce((q,t)=>q+(t.kind==='WITHDRAWAL'?-t.quantity:t.quantity),0);
   const todayFlow=same.reduce((q,t)=>q+(t.kind==='WITHDRAWAL'?-t.amountBrl:t.kind==='INCOME'?0:t.amountBrl),0);
-  const daily=treasuryDailyAvailable&&valid&&gains?.unrealizedUsd!=null&&!p.liquidated&&previous&&p.nativeValue!==null?p.nativeValue-(p.quantity-todayUnits)*previous.value-todayFlow+(usBond?same.filter(t=>t.kind==='INCOME'&&t.quantity===0).reduce((s,t)=>s+t.amountBrl,0):0):null;
+  const daily=treasuryDailyAvailable&&valid&&gains?.unrealizedUsd!=null&&!p.liquidated&&previous&&p.nativeValue!==null?p.nativeValue-(p.quantity-todayUnits)*previous.value-todayFlow+same.filter(t=>t.kind==='INCOME'&&t.quantity===0).reduce((s,t)=>s+t.amountBrl,0):null;
   const dailyBase=previous?(p.quantity-todayUnits)*previous.value+same.filter(t=>t.kind==='CONTRIBUTION').reduce((s,t)=>s+t.amountBrl,0):0;
   const flows=entries.filter(t=>t.kind!=='INCOME'||t.quantity===0).map(t=>({day:t.occurredOn,amount:t.kind==='WITHDRAWAL'||t.kind==='INCOME'?t.amountBrl:-t.amountBrl}));
   const observations:TwrObservation[]=[];let quantity=0,index=0;

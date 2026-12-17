@@ -19,6 +19,11 @@ import { getPortfolioGains } from "../src/modules/portfolio/application/get-port
 import { getCashFx } from "../src/modules/portfolio/application/cash-valuation";
 import { changeCashMovement, editableCashMovement } from "../src/modules/portfolio/application/cash-editing";
 
+import { changeEnabledCurrencies, getCurrencySettings, requireEnabledCurrencies } from "../src/modules/portfolio/application/currency-settings";
+import { saveDividend, removeDividend, editableDividend, getDividendAssets } from "../src/modules/portfolio/application/dividends";
+import { dividendIncomeTotal, dividendNote, dividendUserNote } from "../src/modules/portfolio/domain/dividends";
+import { cashGains } from "../src/modules/portfolio/domain/cash-reporting";
+
 async function main() {
   assert.ok(process.env.DATABASE_URL, "Database unavailable.");
   const original = process.env.DATABASE_URL;
@@ -42,9 +47,9 @@ async function main() {
     } finally { await setup.end(); }
     console.log("Isolated cash schema ready.");
     isolated = getPrismaClient(); assert.ok(isolated);
-    const user = await isolated.user.create({ data: { name: "Cash test", email: `cash-${randomUUID()}@example.invalid` } });
-    const other = await isolated.user.create({ data: { name: "Other cash test", email: `cash-${randomUUID()}@example.invalid` } });
-    await runAsUser(user.id, async () => {
+    const user = await isolated.user.create({ data: { name: "Cash test", enabledCurrencies: ["USD","EUR","BRL"], email: `cash-${randomUUID()}@example.invalid` } });
+    const other = await isolated.user.create({ data: { name: "Other cash test", enabledCurrencies: ["USD","EUR","BRL"], email: `cash-${randomUUID()}@example.invalid` } });
+    if (!process.argv.includes("--dividends-only") && !process.argv.includes("--currency-only") && !process.argv.includes("--receipts-only")) await runAsUser(user.id, async () => {
       const db = (await getUserDb())!;
       const institution = await db.institution.create({ data: { userId: user.id, name: "Portfolio", normalizedName: "portfolio" } });
       const account = await db.account.create({ data: { userId: user.id, institutionId: institution.id, name: "Main" } });
@@ -119,7 +124,8 @@ async function main() {
       assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("EUR")?.toFixed(), "0", "An earlier same-day exchange funds the trade.");
       await undoChange(euroBuy.undoToken);
       await withCashLock(async tx => { await tx.cashMovement.delete({ where: { id: exchange.id } }); });
-      const backup = await exportBackup(); assert.ok(backup); assert.equal(backup.version, 6);
+      const backup = await exportBackup(); assert.ok(backup); assert.equal(backup.version, 7);
+      assert.equal(parseBackup({ ...backup, version: 6 }).file.version, 7, "Version-6 cash backups remain readable.");
       const legacy = { ...backup, version: 5, tables: Object.fromEntries(Object.entries(backup.tables).filter(([key]) => key !== "cashBooks" && key !== "cashMovements")) };
       assert.equal(parseBackup(legacy).file.tables.cashMovements.length, 0);
       await runAsUser(other.id, async () => {
@@ -131,10 +137,133 @@ async function main() {
       });
       assert.equal(await db.positionTransaction.count(), 1, "Restoring another user never replaces this user's holdings.");
     });
-    console.log("PASS: isolated funding, rollback, undo, concurrency and legacy backup checks.");
-    const receiver = await isolated.user.create({ data: { name: "Receipt test", email: `receipt-${randomUUID()}@example.invalid` } });
-    await runAsUser(receiver.id, async () => {
+    if (!process.argv.includes("--dividends-only") && !process.argv.includes("--currency-only") && !process.argv.includes("--receipts-only")) console.log("PASS: isolated funding, rollback, undo, concurrency and legacy backup checks.");
+    const dividendUser = await isolated.user.create({ data: { name: "Dividend test", enabledCurrencies: ["USD","EUR","BRL"], email: `dividend-${randomUUID()}@example.invalid` } });
+    if (!process.argv.includes("--currency-only") && !process.argv.includes("--receipts-only")) await runAsUser(dividendUser.id, async () => {
       const db = (await getUserDb())!;
+      const institution = await db.institution.create({ data: { userId: dividendUser.id, name: "Portfolio", normalizedName: "portfolio" } });
+      const account = await db.account.create({ data: { userId: dividendUser.id, institutionId: institution.id, name: "Main" } });
+      const month = await db.portfolioMonth.create({ data: { userId: dividendUser.id, referenceDate: new Date("2026-01-01") } });
+      const asset = await db.asset.create({ data: { userId: dividendUser.id, name: "Dividend stock", normalizedKey: "dividend-test", assetType: "us-stock", baseCurrency: "USD" } });
+      const position = await db.position.create({ data: { userId: dividendUser.id, accountId: account.id, assetId: asset.id, portfolioMonthId: month.id, quantity: 10, totalBrl: 500 } });
+      const originalBuy = await db.positionTransaction.create({ data: { userId: dividendUser.id, positionId: position.id, kind: "CONTRIBUTION", occurredOn: new Date("2026-01-01"), quantity: 10, amountBrl: 500, unitPriceBrl: 50, note: "Purchase: 10 × USD 10; commission USD 0; FX 5 BRL/USD." } });
+      await db.cashBook.create({ data: { userId: dividendUser.id } });
+      await db.cashMovement.create({ data: { userId: dividendUser.id, kind: "DEPOSIT", occurredOn: new Date("2026-01-01"), currency: "USD", amount: 100, fxBrl: 5, usdRateBrl: 5, eurRateBrl: 6 } });
+      for (const [day, eur] of [["2026-01-01",6],["2026-01-02",8],["2026-01-03",12]] as const) for (const symbol of ["USD","EUR"]) {
+        await db.dailyQuote.upsert({ where: { symbol_quoteDate: { symbol, quoteDate: new Date(day) } }, create: { symbol, quoteDate: new Date(day), instrumentType: "FIAT", baseCurrency: symbol, valueBrl: symbol === "USD" ? day === "2026-01-01" ? 5 : 4 : eur, provider: "isolated-test", fetchedAt: new Date() }, update: { valueBrl: symbol === "USD" ? day === "2026-01-01" ? 5 : 4 : eur } });
+      }
+      const input = { assetId: asset.id, date: "2026-01-02", currency: "EUR" as const, amount: "10", note: 'Actual net "received"', requestId: randomUUID() };
+      assert.equal((await getDividendAssets()).some(row => row.id === asset.id), true);
+      await saveDividend(month.id, input);
+      await saveDividend(month.id, input);
+      assert.equal(await db.cashMovement.count({ where: { kind: "DIVIDEND" } }), 1, "Retrying the same request cannot duplicate income or cash.");
+      await assert.rejects(() => saveDividend(month.id, { ...input, amount: "11" }), /already been saved/);
+      let receipt = await db.cashMovement.findFirstOrThrow({ where: { kind: "DIVIDEND" } });
+      let source = await db.positionTransaction.findUniqueOrThrow({ where: { id: receipt.sourceTransactionId! } });
+      await assert.rejects(() => changeEnabledCurrencies(["USD", "BRL"]), /EUR cannot be disabled/);
+      assert.deepEqual((await getCurrencySettings()).enabled, ["USD","EUR","BRL"]);
+      assert.equal(source.kind, "INCOME"); assert.equal(source.quantity.toFixed(), "0"); assert.equal(source.amountBrl.toFixed(), "80");
+      assert.equal(dividendUserNote(source.note), input.note);
+      assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("EUR")?.toFixed(), "10");
+      assert.equal((await getPortfolioGains(new Date("2026-01-01"), 4, "USD")).realizedUsd, 20);
+      assert.equal((await getPortfolioGains(new Date("2026-01-01"), 12, "EUR")).realizedUsd, 10);
+      assert.equal((await getPortfolioGains(new Date("2026-01-01"), 1, "BRL")).realizedUsd, 80);
+      const payment = () => ({ kind: receipt.kind, day: input.date, currency: "EUR" as const, amount: receipt.amount.toFixed(), fxBrl: receipt.fxBrl.toFixed(), usdRateBrl: receipt.usdRateBrl!.toFixed(), eurRateBrl: receipt.eurRateBrl!.toFixed() });
+      assert.equal(dividendIncomeTotal([payment()], "2026-01-03", "USD"), 20);
+      assert.equal(cashGains((await readCashLedger(db)).legs, "2026-01-03", "USD", await getCashFx())?.unrealized, 10, "Later FX on retained dividend cash is separate from original income.");
+      const stale = editableDividend(receipt, source.note)!;
+      await db.dailyQuote.update({ where: { symbol_quoteDate: { symbol: "EUR", quoteDate: new Date(input.date) } }, data: { valueBrl: 9 } });
+      await saveDividend(month.id, { ...input, amount: "12" }, stale);
+      receipt = await db.cashMovement.findUniqueOrThrow({ where: { id: receipt.id } });
+      assert.equal(receipt.fxBrl.toFixed(), "8", "Amount-only corrections preserve recorded payment FX.");
+      await assert.rejects(() => removeDividend(stale.id, stale.revision), /changed/);
+      source = await db.positionTransaction.findUniqueOrThrow({ where: { id: receipt.sourceTransactionId! } });
+      let edit = editableDividend(receipt, source.note)!;
+      await saveDividend(month.id, { ...input, date: "2026-01-03", amount: "10" }, edit);
+      receipt = await db.cashMovement.findUniqueOrThrow({ where: { id: receipt.id } });
+      assert.equal(receipt.fxBrl.toFixed(), "12", "Changing the date captures the new date's FX.");
+      for (const [currency, amount] of [["USD","2"],["BRL","4"]] as const) await saveDividend(month.id, { ...input, date: "2026-01-03", currency, amount, requestId: randomUUID() });
+      const native = replayCash((await readCashLedger(db)).legs).balances;
+      assert.equal(native.get("EUR")?.toFixed(), "10"); assert.equal(native.get("USD")?.toFixed(), "2"); assert.equal(native.get("BRL")?.toFixed(), "4");
+      const reinvest = await withUndo(month.id, async tx => {
+        const euro = await tx.asset.create({ data: { userId: dividendUser.id, name: "Dividend reinvestment", normalizedKey: "dividend-reinvest", assetType: "eu-market", baseCurrency: "EUR" } });
+        const held = await tx.position.create({ data: { userId: dividendUser.id, accountId: account.id, assetId: euro.id, portfolioMonthId: month.id, quantity: 10, totalBrl: 120 } });
+        await tx.positionTransaction.create({ data: { userId: dividendUser.id, positionId: held.id, kind: "CONTRIBUTION", occurredOn: new Date("2026-01-03"), quantity: 10, amountBrl: 120, unitPriceBrl: 12, note: "Purchase: 10 × EUR 1; commission EUR 0; FX 12 BRL/EUR." } });
+      });
+      source = await db.positionTransaction.findUniqueOrThrow({ where: { id: receipt.sourceTransactionId! } }); edit = editableDividend(receipt, source.note)!;
+      await assert.rejects(() => removeDividend(edit.id, edit.revision), /Insufficient EUR/);
+      await assert.rejects(() => saveDividend(month.id, { ...input, date: "2026-01-03", amount: "9" }, edit), /Insufficient EUR/);
+      assert.equal((await db.cashMovement.findUniqueOrThrow({ where: { id: receipt.id } })).amount.toFixed(), "10", "Failed corrections roll back both records.");
+      await runAsUser(other.id, async () => { await assert.rejects(() => removeDividend(edit.id, edit.revision), /no longer available/); });
+      await undoChange(reinvest.undoToken);
+      const backup = await exportBackup(); assert.ok(backup); assert.equal(backup.version, 7);
+      await runAsUser(other.id, async () => {
+        await restoreBackup(backup, { trustedSharedQuotes: true });
+        const clone = (await getUserDb())!;
+        assert.equal(await clone.cashMovement.count({ where: { kind: "DIVIDEND" } }), 3);
+        assert.equal(replayCash((await readCashLedger(clone)).legs).balances.get("EUR")?.toFixed(), "10", "Restore remaps linked sources without duplicating dividend cash.");
+      });
+      await removeDividend(edit.id, edit.revision);
+      assert.equal(await db.positionTransaction.count({ where: { id: source.id } }), 0);
+      assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("EUR")?.toFixed() ?? "0", "0");
+      assert.deepEqual(await db.positionTransaction.findUniqueOrThrow({ where: { id: originalBuy.id } }), originalBuy, "All existing purchase details remain unchanged.");
+      assert.equal(dividendUserNote(dividendNote("BRL", "1", input.date, "1", input.note)), input.note);
+    });
+    if (!process.argv.includes("--currency-only") && !process.argv.includes("--receipts-only")) console.log("PASS: manual dividends, USD/EUR/BRL cash, dated income FX, cash FX, idempotency, edit/delete, stale edits, ownership, reinvestment solvency, rollback and v7 restore.");
+    const preferencesUser = await isolated.user.create({ data: { name: "Currency preferences", email: `currency-${randomUUID()}@example.invalid` } });
+    if (!process.argv.includes("--receipts-only")) await runAsUser(preferencesUser.id, async () => {
+      const db = (await getUserDb())!;
+      assert.deepEqual((await getCurrencySettings()).enabled, ["USD"]);
+      await assert.rejects(() => requireEnabledCurrencies(db, ["EUR"]), /Enable EUR/);
+      await changeEnabledCurrencies(["EUR"], true);
+      await requireEnabledCurrencies(db, ["EUR"]);
+      await assert.rejects(() => changeEnabledCurrencies(["EUR"]), /USD cannot be disabled/);
+      await changeEnabledCurrencies(["USD"]);
+      assert.deepEqual((await getCurrencySettings()).enabled, ["USD"]);
+      await changeEnabledCurrencies(["EUR"], true);
+      await db.cashBook.create({ data: { userId: preferencesUser.id } });
+      await db.cashMovement.create({ data: { userId: preferencesUser.id, kind: "DEPOSIT", occurredOn: new Date("2026-01-03"), currency: "EUR", amount: 10, fxBrl: 12, usdRateBrl: 4, eurRateBrl: 12 } });
+      await assert.rejects(() => changeEnabledCurrencies(["USD"]), /EUR cannot be disabled/);
+      assert.deepEqual((await getCurrencySettings()).locked, ["USD","EUR"]);
+      const institution = await db.institution.create({ data: { userId: preferencesUser.id, name: "Portfolio", normalizedName: "portfolio" } });
+      const account = await db.account.create({ data: { userId: preferencesUser.id, institutionId: institution.id, name: "Main" } });
+      const month = await db.portfolioMonth.create({ data: { userId: preferencesUser.id, referenceDate: new Date("2026-01-01") } });
+      const asset = await db.asset.create({ data: { userId: preferencesUser.id, name: "Disabled-currency stock", normalizedKey: "currency-block-test", assetType: "br-stock", baseCurrency: "BRL" } });
+      await assert.rejects(() => withUndo(month.id, async tx => {
+        const held = await tx.position.create({ data: { userId: preferencesUser.id, accountId: account.id, assetId: asset.id, portfolioMonthId: month.id, quantity: 1, totalBrl: 10 } });
+        await tx.positionTransaction.create({ data: { userId: preferencesUser.id, positionId: held.id, kind: "CONTRIBUTION", occurredOn: new Date("2026-01-03"), quantity: 1, amountBrl: 10, unitPriceBrl: 10, note: "Purchase: 1 × BRL 10; commission BRL 0; FX 1 BRL/BRL." } });
+      }), /Enable BRL/);
+      assert.equal(await db.positionTransaction.count(), 0, "A disabled-currency purchase rolls back before funding is requested.");
+      const conversion = await withCashLock(async tx => {
+        await requireEnabledCurrencies(tx, ["EUR","USD"]);
+        const row = await tx.cashMovement.create({ data: { userId: preferencesUser.id, kind: "EXCHANGE", occurredOn: new Date("2026-01-03"), currency: "EUR", amount: 5, fxBrl: 12, usdRateBrl: 4, eurRateBrl: 12, toCurrency: "USD", toAmount: 15, toFxBrl: 4, feeCurrency: "EUR", fee: 1, note: "Actual cash exchange" } });
+        replayCash((await readCashLedger(tx)).legs); return row;
+      });
+      assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("EUR")?.toFixed(), "4");
+      assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(), "15");
+      let conversionEdit = editableCashMovement(conversion)!;
+      await changeCashMovement(conversionEdit.id, conversionEdit.revision, { date: "2026-01-03", amount: "5", toAmount: "14", fee: "1", feeCurrency: "EUR", note: "Corrected net exchange" });
+      const corrected = await db.cashMovement.findUniqueOrThrow({ where: { id: conversion.id } });
+      assert.equal(corrected.note, "Corrected net exchange");
+      const backup = await exportBackup(); assert.ok(backup);
+      assert.ok(backup.tables.cashMovements.some(row => row.note === "Corrected net exchange"));
+      await runAsUser(other.id, async () => {
+        await restoreBackup(backup, { trustedSharedQuotes: true });
+        const clone = (await getUserDb())!;
+        assert.equal((await clone.cashMovement.findFirstOrThrow({ where: { kind: "EXCHANGE" } })).note, "Corrected net exchange");
+        assert.equal(replayCash((await readCashLedger(clone)).legs).balances.get("USD")?.toFixed(), "14");
+      });
+      conversionEdit = editableCashMovement(corrected)!;
+      await changeCashMovement(conversionEdit.id, conversionEdit.revision, null);
+      assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("EUR")?.toFixed(), "10");
+    });
+    if (!process.argv.includes("--receipts-only")) console.log("PASS: new-account currency defaults, explicit activation, locked history and reporting currency, and disabled-currency validation.");
+    const receiver = await isolated.user.create({ data: { name: "Receipt test", enabledCurrencies: ["USD","EUR","BRL"], email: `receipt-${randomUUID()}@example.invalid` } });
+    if (!process.argv.includes("--dividends-only") && !process.argv.includes("--currency-only")) await runAsUser(receiver.id, async () => {
+      const db = (await getUserDb())!;
+      // Shared FX fixtures must retain the same Jan-1 acquisition reference.
+      for (const day of ["2026-01-01","2026-07-01","2026-07-02","2026-07-03"]) for (const currency of ["USD","EUR"]) await db.dailyQuote.upsert({ where: { symbol_quoteDate: { symbol: currency, quoteDate: new Date(day) } }, create: { symbol: currency, quoteDate: new Date(day), instrumentType: "FIAT", baseCurrency: currency, valueBrl: currency === "USD" ? 5 : 6, provider: "isolated-test", fetchedAt: new Date() }, update: { valueBrl: currency === "USD" ? 5 : 6 } });
+      for (const on of ["2026-01-01","2026-07-01","2026-08-01"]) for (const currency of ["USD","EUR"]) await db.marketQuote.upsert({ where: { referenceDate_symbol: { referenceDate: new Date(on), symbol: currency } }, create: { referenceDate: new Date(on), symbol: currency, instrumentType: "FIAT", baseCurrency: currency, quoteDate: new Date(on), valueBrl: currency === "USD" ? 5 : 6 }, update: { valueBrl: currency === "USD" ? 5 : 6 } });
       const institution = await db.institution.create({ data: { userId: receiver.id, name: "Portfolio", normalizedName: "portfolio" } });
       const account = await db.account.create({ data: { userId: receiver.id, institutionId: institution.id, name: "Main" } });
       const month = await db.portfolioMonth.create({ data: { userId: receiver.id, referenceDate: new Date("2026-07-01") } });
@@ -181,7 +310,7 @@ async function main() {
         assert.equal(replayCash((await readCashLedger(clone)).legs).balances.get("USD")?.toFixed(), "100.5");
       });
     });
-    console.log("PASS: isolated cash funding, atomic rollback, undo, concurrent spending, currency ownership, pending receipts, net received amounts, cost recovery, duplicate confirmation and v5/v6 backup restore.");
+    if (!process.argv.includes("--dividends-only") && !process.argv.includes("--currency-only")) console.log("PASS: pending receipts, net received amounts, cost recovery, duplicate confirmation and v5/v6/v7 backup restore.");
   } finally {
     await getPrismaClient()?.$disconnect();
     await control.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);

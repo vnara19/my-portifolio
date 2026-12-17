@@ -1,5 +1,6 @@
 "use server";
 import { cashFunding as cashFundingContext, prepareCashFundingRates } from "@/modules/portfolio/application/cash";
+import { CurrencyRequiredError } from "@/modules/portfolio/domain/currency-settings";
 import { CashBalanceError } from "@/modules/portfolio/domain/cash-ledger";
 
 import { LEGACY_DEBT_PRODUCTS } from "@/modules/portfolio/presentation/asset-classification";
@@ -36,7 +37,7 @@ import { toMonthParam } from "@/modules/portfolio/presentation/reference-month";
 
 export type EditActionResult =
   | { ok: true; message: string; undoToken?: string; month?: string }
-  | { ok: false; message: string; cashRequest?: { day: string; currency: "USD" | "EUR" | "BRL"; amount: string } };
+  | { ok: false; message: string; currencyRequest?: "USD" | "EUR" | "BRL"; cashRequest?: { day: string; currency: "USD" | "EUR" | "BRL"; amount: string } };
 
 const value = z.string().trim().min(1).max(40);
 // Legacy wire key remains null; strategy editing has been retired.
@@ -310,6 +311,7 @@ async function run(operation: () => Promise<EditActionResult>): Promise<EditActi
     return result;
   } catch (error) {
     unstable_rethrow(error);
+    if (error instanceof CurrencyRequiredError) return { ok: false, message: error.message, currencyRequest: error.currency };
     if (error instanceof CashBalanceError) return { ok: false, message: error.message, cashRequest: { day: error.day, currency: error.currency, amount: error.shortfall } };
     return {
       ok: false,

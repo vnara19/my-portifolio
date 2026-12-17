@@ -48,3 +48,10 @@ test('cash funding and currency exchanges retain native amounts without fictitio
  assert.ok(csv.includes('"BRL","Exchange In","","","","2026-12-11","BRL","500"'));
  assert.equal(csv.split('\r\n').filter(Boolean).length,4);
 });
+
+test('dividend export uses the actual receipt currency rather than the security listing currency',()=>{
+ const income={...row,kind:'INCOME',quantity:'0',unitPriceBrl:null,amountBrl:'80',note:'Dividend: EUR 10; Confirmed receipt for 2024-06-07; FX 8 BRL/EUR.',asset:{...row.asset,baseCurrency:'USD',assetType:'us-stock'}};
+ const csv=transactionsCsv([income],[{day:'2024-06-07',currency:'EUR',rate:'9'}]);
+ assert.ok(csv.includes('"Dividend","0"'));
+ assert.ok(csv.includes('"EUR","10"'));
+});

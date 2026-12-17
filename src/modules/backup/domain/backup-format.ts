@@ -5,7 +5,7 @@
 export const BACKUP_FORMAT = "meu-portfolio-backup";
 
 
-export const BACKUP_VERSION = 6;
+export const BACKUP_VERSION = 7;
 
 
 export const BACKUP_TABLES = [
