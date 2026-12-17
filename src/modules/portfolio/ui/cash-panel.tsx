@@ -16,6 +16,12 @@ import { backdropClass, centeredPopupClass, primaryButtonClass, secondaryButtonC
 
 const dateLabel = (day: string) => day.split("-").reverse().join("/");
 const actionClass = "grid size-8 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-40";
+export function CashBalances({ data }: { data: CashPanelData }) {
+  if (!data.available) return null;
+  return <section aria-label="Cash balances" className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-border px-5 py-4"><h2 className="text-sm font-semibold">Cash</h2>
+    {data.balances.length ? data.balances.map(balance => <div key={balance.currency} className="flex items-baseline gap-2"><span className="text-xs text-muted-foreground">{balance.currency}</span><span className="font-mono text-sm">{formatCurrency(Number(balance.amount), balance.currency)}</span></div>) : <span className="text-xs text-muted-foreground">No cash balance</span>}
+  </section>;
+}
 export function CashPanel({ data }: { data: CashPanelData }) {
   const router = useRouter(), [busy, start] = useTransition(), formId = useId();
   const [filter, setFilter] = useState("all"), [edit, setEdit] = useState<EditableCashMovement | null>(null), [remove, setRemove] = useState<EditableCashMovement | null>(null);
@@ -23,10 +29,7 @@ export function CashPanel({ data }: { data: CashPanelData }) {
   const rows = data.rows.filter(row => filter === "all" || row.currency === filter);
   const totals = data.balances.filter(row => filter === "all" || row.currency === filter).map(({ currency }) => cashHistoryTotals(rows, currency));
   if (!data.available) return null;
-  return <section aria-label="Cash" className="mt-6">
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-border px-5 py-4"><h2 className="text-sm font-semibold">Cash</h2>
-      {data.balances.length ? data.balances.map(balance => <div key={balance.currency} className="flex items-baseline gap-2"><span className="text-xs text-muted-foreground">{balance.currency}</span><span className="font-mono text-sm">{formatCurrency(Number(balance.amount), balance.currency)}</span></div>) : <span className="text-xs text-muted-foreground">No cash balance</span>}
-    </div>
+  return <section aria-label="Cash history" className="mt-6">
     <CollapsibleSection id="cash-transactions" title="Cash" summary={`${data.rows.length} movements`}>
       <div className="px-5 py-3"><Picker aria-label="Cash transaction currency" value={filter} onValueChange={setFilter} options={[{ value: "all", label: "All currencies" }, ...data.balances.map(row => ({ value: row.currency, label: row.currency }))]} />
         <div className="mt-4 grid gap-2 sm:grid-cols-3">{totals.map(total => <dl key={total.currency} className="rounded-xl border border-border/70 px-3 py-2"><dt className="text-[10px] font-semibold text-muted-foreground">{total.currency}</dt><div className="mt-2 flex flex-wrap justify-between gap-2 text-xs"><dt className="text-muted-foreground">Deposits</dt><dd className="font-mono">{formatCurrency(total.deposits.toNumber(), total.currency)}</dd></div><div className="mt-1 flex flex-wrap justify-between gap-2 text-xs"><dt className="text-muted-foreground">Withdrawals</dt><dd className="font-mono">{formatCurrency(total.withdrawals.toNumber(), total.currency)}</dd></div></dl>)}</div>

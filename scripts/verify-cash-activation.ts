@@ -10,6 +10,9 @@ import { replayCash } from "../src/modules/portfolio/domain/cash-ledger";
 import { getCashPanel } from "../src/modules/portfolio/application/get-cash-panel";
 import { getCashNotifications } from "../src/modules/portfolio/application/get-cash-notifications";
 import { getOverviewData } from "../src/modules/portfolio/application/get-overview-data";
+import { getMonthPositions } from "../src/modules/portfolio/application/get-month-positions";
+import { getCashFx } from "../src/modules/portfolio/application/cash-valuation";
+import { cashValue, cashValuationFx } from "../src/modules/portfolio/domain/cash-reporting";
 import { getPortfolioMonths } from "../src/modules/portfolio/application/get-portfolio-months";
 import { getPortfolioLedger } from "../src/modules/portfolio/application/get-portfolio-ledger";
 import { getOverviewPerformance } from "../src/modules/portfolio/application/get-overview-performance";
@@ -42,31 +45,43 @@ async function main() {
         console.log(JSON.stringify({ readOnly: true, explicitCashRows: panel.rows.length, storedCashMovements: state.movements.length, currencies: panel.balances.map(row => row.currency), investmentRowsExcluded: true, tradeInclusiveBalancesUnchanged: true, depositsEditable: true, pendingNotifications: notifications.length, confirmedReceiptsExcludedFromNotifications: true }));
         return;
       }
-      const after = await exportBackup(); assert.ok(after);
-      for (const key of ["assets", "accounts", "portfolioMonths", "positions", "positionAllocations", "positionTransactions"] as const) {
+      const valuationOnly = process.argv.includes("--valuation-only");
+      const after = valuationOnly ? null : await exportBackup();
+      if (!valuationOnly) assert.ok(after);
+      for (const key of after ? ["assets", "accounts", "portfolioMonths", "positions", "positionAllocations", "positionTransactions"] as const : []) {
         // Normal valuation reads can touch Position.updatedAt even when all
         // financial fields stay identical. Investment rows remain exact.
         const comparable = (rows: BackupRow[]) => key === "positions" ? rows.map(row => Object.fromEntries(Object.entries(row).filter(([field]) => field !== "updatedAt"))) : rows;
-        if (canonical(comparable(after.tables[key])) !== canonical(comparable(before.tables[key]))) {
+        if (canonical(comparable(after!.tables[key])) !== canonical(comparable(before.tables[key]))) {
           const previous = new Map<string, BackupRow>(before.tables[key].map((row: BackupRow) => [String(row.id), row]));
-          const fields = new Set(after.tables[key].flatMap(row => Object.keys(row).filter(field => JSON.stringify(row[field]) !== JSON.stringify(previous.get(String(row.id))?.[field]))));
+          const fields = new Set(after!.tables[key].flatMap(row => Object.keys(row).filter(field => JSON.stringify(row[field]) !== JSON.stringify(previous.get(String(row.id))?.[field]))));
           console.log(JSON.stringify({ table: key, changedFields: [...fields] }));
           throw new Error(`${key} changed during activation.`);
         }
       }
       assert.equal(panel.balances.length, 3);
       const months = await getPortfolioMonths();
+      const month = await getMonthPositions(months.at(-1)?.referenceDate); assert.ok(month);
+      const valuedCash = cashValue(state.legs, month.referenceDay, "BRL", cashValuationFx({ USD: month.usdRate, EUR: month.eurRate ?? null }, await getCashFx(), month.referenceDay));
+      assert.ok(valuedCash !== null);
+      assert.ok(Math.abs(month.totalBrl - month.positions.reduce((sum, row) => sum + row.totalBrl, 0) - valuedCash) < 0.02, "Portfolio Value must include all native cash exactly once.");
+      assert.ok(month.positions.every(row => !row.cashAccount && !["brl-cash", "usd-balance", "eur-balance"].includes(row.assetType ?? "")), "Cash must remain separate from this portfolio's holdings table.");
+      console.log(JSON.stringify({ readOnly: true, cashIncludedInPortfolioValue: true, cashSeparateFromHoldings: true }));
       const ledger = await getPortfolioLedger(months); assert.ok(ledger);
       for (const currency of ["USD", "EUR", "BRL"] as const) {
         const overview = await getOverviewData(undefined, currency); assert.ok(overview);
         assert.ok(Number.isFinite(overview.totalBrl));
         assert.ok(overview.gains.totalUsd !== null && Number.isFinite(overview.gains.totalUsd), `Gain unavailable in ${currency}.`);
+        const divisor = currency === "BRL" ? 1 : currency === "USD" ? overview.usdRate : overview.eurRate;
+        assert.ok(divisor !== null && divisor > 0);
+        assert.ok(Math.abs(overview.reporting.total[currency]! - overview.totalBrl / divisor) < 0.02, "Portfolio reporting FX must reconcile.");
+        if (valuationOnly) { console.log(JSON.stringify({ readOnly: true, currency, portfolioValueFxReconciled: true, gainsAvailable: true })); continue; }
         const observations = await getOverviewPerformance(overview, ledger, currency);
         assert.ok(observations.length > 1);
         assert.ok(observations.some(row => row.value !== null));
         console.log(JSON.stringify({ readOnly: true, currency, overviewAndPerformanceReadable: true, observations: observations.length }));
       }
-      console.log(JSON.stringify({ readOnly: true, originalInvestmentTransactionsUnchanged: true, positionFinancialFieldsUnchanged: true, investmentTransactions: after.tables.positionTransactions.length, cashMovements: state.movements.length, nonNegativeDatedBalances: true, cashPanelReadable: true, pendingReceipts: (await getCashNotifications()).length }));
+      console.log(JSON.stringify({ readOnly: true, ...(!valuationOnly ? { originalInvestmentTransactionsUnchanged: true, positionFinancialFieldsUnchanged: true } : {}), investmentTransactions: state.sources.length, cashMovements: state.movements.length, nonNegativeDatedBalances: true, cashPanelReadable: true, pendingReceipts: (await getCashNotifications()).length }));
     });
   } finally { await base.$disconnect(); }
 }

@@ -1,5 +1,5 @@
 "use client";
-import { CashPanel } from "./cash-panel";
+import { CashBalances, CashPanel } from "./cash-panel";
 import type { CashPanelData } from "../application/get-cash-panel";
 import type { ReportingCurrency } from "../domain/reporting-preference";
 import { useReportingCurrency } from "./reporting-currency-context";
@@ -216,6 +216,7 @@ export function PositionsWorkspace({
   if (!month || month.positions.length === 0) {
     return (
       <>
+        {cash ? <div className="mx-auto w-full max-w-[1472px] px-5 sm:px-7 xl:px-12"><CashBalances data={cash} /></div> : null}
         <EmptyPositions month={month} catalog={catalog} />
         {cash ? <div className="mx-auto w-full max-w-[1472px] px-5 sm:px-7 xl:px-12"><CashPanel data={cash} /></div> : null}
         {ledger && month ? <div className="mx-auto w-full max-w-[1472px] px-5 pb-24 sm:px-7 xl:px-12"><PortfolioLedgerPanel ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} /></div> : null}
@@ -336,11 +337,7 @@ export function PositionsWorkspace({
           </div>
         </div>
       </header>
-
-
-
-
-
+      {cash ? <CashBalances data={cash} /> : null}
       <section aria-label="Filters" className="mt-6 space-y-3">
         <div className="holdings-quick-filters flex flex-wrap items-center gap-2">
           {QUICK_CLASSES.filter((assetClass) => options.classes.includes(assetClass)).map((assetClass) => {

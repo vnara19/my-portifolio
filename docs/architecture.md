@@ -1633,6 +1633,13 @@ and currency exchanges; it creates CashMovement records rather than holdings.
 The cash summary has no separate add button. Receipt confirmation remains beside
 the corresponding pending payment.
 
+The native cash summary sits directly below the Holdings header and portfolio
+metrics, above the colored asset filters and holdings table. Cash history stays
+below the investment history. Cash balances are not investment rows, but are
+included once in Portfolio Value and portfolio allocation denominators. Changing
+the reporting currency converts the consolidated total without changing native
+cash balances or historical acquisition references.
+
 Cash history now provides native deposit/withdrawal totals per selected currency
 and editing/deletion of deposits, withdrawals and exchanges. An owned-record
 revision prevents stale corrections; all changes run under the shared investment

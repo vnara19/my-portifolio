@@ -54,3 +54,21 @@ test("monthly cash uses the portfolio's FX reference without changing native uni
   assert.equal(cashValue(legs, "2026-01-02", "BRL", fx), 600);
   assert.equal(fx("USD", "BRL", "2026-01-01", legs[0]), 5);
 });
+test("three native cash balances enter NAV once in every reporting currency while acquisition FX remains dated", () => {
+  const legs = [leg("usd", "2026-01-01", "100", true, "USD", -1), leg("eur", "2026-01-01", "50", true, "EUR", -1), leg("brl", "2026-01-01", "200", true, "BRL", -1), leg("buy", "2026-01-02", "-20", false, "USD")];
+  const original = JSON.stringify(legs);
+  const fx: CashFx = (from, to, day) => {
+    const rates = day === "2026-01-01" ? { USD: 5, EUR: 6, BRL: 1 } : { USD: 4, EUR: 8, BRL: 1 };
+    return rates[from] / rates[to];
+  };
+  // Remaining cash: USD 80, EUR 50, BRL 200 = BRL 920 at current FX.
+  for (const [currency, expected] of [["BRL", 920], ["USD", 230], ["EUR", 115]] as const) {
+    assert.equal(cashValue(legs, "2026-01-02", currency, fx), expected);
+    const result = portfolioWithCash([{ day: "2026-01-01", value: 0, flow: 0 }, { day: "2026-01-02", value: fx("USD", currency, "2026-01-02")! * 20, flow: 0 }], legs, currency, fx);
+    assert.equal(result[1].value, expected + fx("USD", currency, "2026-01-02")! * 20);
+    assert.equal(result[1].flow, 0, "The security purchase is internal to portfolio NAV.");
+  }
+  assert.deepEqual(cashGains(legs, "2026-01-02", "BRL", fx), { realized: -20, unrealized: 20, total: 0, remainingCost: 900 });
+  assert.equal(cashGains(legs, "2026-01-02", "USD", fx)?.total, 50);
+  assert.equal(JSON.stringify(legs), original, "Changing reporting currency never rewrites cash units or transactions.");
+});
