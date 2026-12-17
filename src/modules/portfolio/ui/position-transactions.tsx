@@ -17,6 +17,7 @@ import { formatDay } from "@/modules/portfolio/presentation/maturity";
 
 import { monthLabel } from "@/modules/portfolio/presentation/position-page";
 import { CollapsibleSection } from "@/modules/portfolio/ui/collapsible-section";
+import { MovementBadge } from "./movement-badge";
 
 const QUANTITY = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 8 });
 
@@ -146,18 +147,9 @@ export function PositionTransactions({
                     </td>
                     {showAssets ? <td data-record-heading className="py-2.5 pr-3 text-foreground">{entry.assetName}</td> : null}
                     <td data-label="Type" className="py-2.5 pr-3">
-                      <span
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap",
-                          entry.kind === "CONTRIBUTION" || (entry.kind === "INCOME" && entry.amountBrl >= 0)
-                            ? "bg-chart-up/12 text-chart-up"
-                            : entry.kind === "WITHDRAWAL"
-                              ? "bg-chart-down/12 text-chart-down"
-                              : "bg-white/[0.06] text-muted-foreground",
-                        )}
-                      >
+                      <MovementBadge direction={entry.kind === "CONTRIBUTION" || (entry.kind === "INCOME" && entry.amountBrl >= 0) ? "in" : entry.kind === "WITHDRAWAL" ? "out" : "neutral"}>
                         {TRANSACTION_LABELS[entry.kind]}
-                      </span>
+                      </MovementBadge>
                       {entry.transferId ? (
                         <span className="ml-1.5 text-[10px] text-muted-foreground">internal transfer</span>
                       ) : null}

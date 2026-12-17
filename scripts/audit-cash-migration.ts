@@ -6,9 +6,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { getPrismaClient } from "../src/lib/prisma";
 import { runAsUser, getUserDb } from "../src/lib/user-db";
 import { investmentCashLeg } from "../src/modules/portfolio/domain/investment-cash";
-import { planCashFunding, type CashLeg } from "../src/modules/portfolio/domain/cash-ledger";
+import { cashDecimal, planCashFunding, replayCash, type CashLeg } from "../src/modules/portfolio/domain/cash-ledger";
 import { getMonthPositions } from "../src/modules/portfolio/application/get-month-positions";
-import { cashEnabled, cashSchemaAvailable } from "../src/modules/portfolio/application/cash";
+import { cashEnabled, cashSchemaAvailable, readCashLedger } from "../src/modules/portfolio/application/cash";
 import { exportBackup, previewBackup } from "../src/modules/backup/application/backup";
 
 async function main() {
@@ -27,6 +27,20 @@ async function main() {
         catch (error) { issues.push({ transaction: source.id, message: error instanceof Error ? error.message : "Unknown cash amount." }); }
       });
       const plan = issues.length ? null : planCashFunding(legs);
+      if (process.argv.includes("--verify-funding")) {
+        assert.ok(plan);
+        assert.ok(await cashEnabled(db));
+        const state = await readCashLedger(db);
+        const migration = new Map(state.movements.filter(row => row.sourceKey?.startsWith("migration:")).map(row => [row.sourceKey!, row]));
+        assert.equal(migration.size, plan.deposits.length);
+        for (const deposit of plan.deposits) {
+          const stored = migration.get(`migration:${deposit.id}`); assert.ok(stored);
+          assert.ok(stored.kind === "DEPOSIT" && stored.currency === deposit.currency && stored.occurredOn.toISOString().slice(0, 10) === deposit.day && stored.amount.eq(deposit.amount) && stored.fxBrl.gt(0));
+        }
+        replayCash(state.legs);
+        const purchases = legs.filter(row => cashDecimal(row.amount).lt(0)).length;
+        console.log(JSON.stringify({ readOnly: true, exactFundingVerified: true, purchases, sales: legs.filter(row => cashDecimal(row.amount).gt(0)).length, registeredDeposits: migration.size, purchasesCoveredWithoutNewDeposit: purchases - plan.deposits.length, datedBalancesValid: true, pendingDeposits: 0 }));
+      }
       return { fingerprint, sourceCount: rows.length, investmentMovements: legs.length, issues, deposits: plan?.deposits ?? [], endingBalances: plan ? Object.fromEntries([...plan.balances].map(([key, value]) => [key, value.toFixed()])) : null };
     });
     const output = process.env.CASH_MIGRATION_AUDIT_OUTPUT;

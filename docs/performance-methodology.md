@@ -280,9 +280,19 @@ once, and later cost-valued snapshots reflect that recovery. No historical depos
 is fabricated on receipt or reinvestment. Confirmations are idempotent and backups
 preserve the same economic identity after IDs are remapped.
 
-The initial private migration proposal covers 96 investment transactions with 93
-native deposits, reusing both existing sales. It changes no investment ledger row.
-Activation remains blocked pending independent identification of the configured
-Neon branch; no production migration is authorized. Financial write tests use
-only disposable isolated schemas, including funding rollback, undo, same-day
-spending, concurrent edits, receipt confirmation and backup restore.
+The private migration covers 96 investment transactions (94 buys and two sales)
+with 93 native deposits, reusing existing sale proceeds. One buy needs no new
+deposit at all. It changes no investment ledger row. Cash was activated in the
+independently verified Neon development branch on 17 December 2026; no production
+migration was applied. All 93 deposits were subsequently compared against the
+exact fee-inclusive native shortfall proposal and all dated balances replayed.
+
+Correcting or deleting an external cash record changes the actual funding flows,
+NAV and return calculations consistently. A correction cannot leave a historical
+overdraft. Same-date amount edits retain the captured FX references; a date
+correction uses that date's reference rates. Stale concurrent edits are rejected.
+Cash-history deposit/withdrawal totals are summed independently in native currency;
+coupons, redemptions and FX legs are not personal deposits or withdrawals.
+Financial write tests use only disposable isolated schemas, including funding
+rollback, undo, same-day spending, concurrent edits, receipt confirmation and
+backup restore.

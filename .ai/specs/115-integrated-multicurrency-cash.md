@@ -117,3 +117,23 @@ saved before the schema migration and before funding. The additive migration and
 96 investment transactions fingerprinted unchanged. Cash schema, book, native
 balances, Positions reads and version-6 export/preview are active locally.
 No Preview/Production deployment or production migration was performed.
+
+## Cash history and notifications — 17 December 2026
+
+Cash history displays only explicit money movements, with exact native deposit
+and withdrawal totals respecting the currency filter. Deposits, withdrawals and
+exchanges have edit/delete controls; corrections are user-scoped, revision-checked,
+serialized with investment edits and validated against every dated cash balance.
+Linked investment receipts cannot be changed in isolation. No original investment
+transaction is edited or deleted by a cash correction. Error dates display
+DD/MM/YYYY without changing stored ISO dates.
+
+Pending receipts moved from the bottom of Positions into Notifications in the
+profile menu, available on all pages with a red dot while receipts remain pending.
+The confirmation form still asks only for actual net amount and date. Notifications
+are request-deduplicated and streamed without blocking the main page; no invented
+login notifications or additional background polling is introduced.
+
+The read-only funding audit verified all 93 stored deposits against their original
+dated, fee-inclusive shortfalls. Of 96 investment movements, 94 are buys and two
+are sales; retained sale proceeds fully fund one buy without a new deposit.

@@ -15,7 +15,7 @@ export type CashLeg = {
 };
 export class CashBalanceError extends Error {
   constructor(public readonly day: string, public readonly currency: CashCurrency, public readonly shortfall: string) {
-    super(`Insufficient ${currency} cash on ${day}. Add ${currency} ${shortfall} before completing this transaction.`);
+    super(`Insufficient ${currency} cash on ${day.split("-").reverse().join("/")}. Add ${currency} ${shortfall} before completing this transaction.`);
     this.name = "CashBalanceError";
   }
 }

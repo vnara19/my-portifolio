@@ -1,5 +1,6 @@
 import {getReportingCurrency} from "@/modules/portfolio/application/reporting-preference";
 import { CashFundingDialog } from "@/modules/portfolio/ui/cash-funding-dialog";
+import { getCashNotifications } from "@/modules/portfolio/application/get-cash-notifications";
 import {ReportingCurrencyProvider} from "@/modules/portfolio/ui/reporting-currency-context";
 
 /** Investment navigation, reporting-month selection and the most recent successful quote update. */
@@ -78,7 +79,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
                 </Suspense>
               </span>
 
-              {user ? <ProfileMenu name={user.name} email={user.email} /> : null}
+              {user ? <Suspense fallback={<ProfileMenu name={user.name} email={user.email} notificationLoading />}><AccountMenu name={user.name} email={user.email}/></Suspense> : null}
             </div>
           </div>
 
@@ -100,6 +101,14 @@ export async function AppShell({ active, months, selectedMonth, context, perform
 
 async function QuoteStatus() {
   return <QuoteRefreshIndicator summary={await getRequestQuoteRefreshSummary()} />;
+}
+
+async function AccountMenu({ name, email }: { name: string; email: string }) {
+  let notifications: Awaited<ReturnType<typeof getCashNotifications>> = [];
+  let notificationError = false;
+  try { notifications = await getCashNotifications(); }
+  catch { notificationError = true; }
+  return <ProfileMenu name={name} email={email} notifications={notifications} notificationError={notificationError} />;
 }
 
 async function ReturnTimeline({ months, selectedMonth, scoped, performance, returnCacheKey }: {

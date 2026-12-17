@@ -8,6 +8,7 @@ import { exportBackup } from "../src/modules/backup/application/backup";
 import { cashEnabled, cashMovementLegs, readCashLedger } from "../src/modules/portfolio/application/cash";
 import { replayCash } from "../src/modules/portfolio/domain/cash-ledger";
 import { getCashPanel } from "../src/modules/portfolio/application/get-cash-panel";
+import { getCashNotifications } from "../src/modules/portfolio/application/get-cash-notifications";
 import { getOverviewData } from "../src/modules/portfolio/application/get-overview-data";
 import { getPortfolioMonths } from "../src/modules/portfolio/application/get-portfolio-months";
 import { getPortfolioLedger } from "../src/modules/portfolio/application/get-portfolio-ledger";
@@ -34,7 +35,11 @@ async function main() {
       assert.equal(panel.rows.length, state.movements.flatMap(row => cashMovementLegs(row, 0)).length);
       for (const balance of panel.balances) assert.equal(balance.amount, replay.balances.get(balance.currency)?.toFixed(), "Cash balances must still include security purchases and sales.");
       if (process.argv.includes("--panel-only")) {
-        console.log(JSON.stringify({ readOnly: true, explicitCashRows: panel.rows.length, storedCashMovements: state.movements.length, currencies: panel.balances.map(row => row.currency), investmentRowsExcluded: true, tradeInclusiveBalancesUnchanged: true }));
+        const notifications = await getCashNotifications();
+        const confirmed = new Set(state.movements.flatMap(row => row.sourceKey ? [row.sourceKey] : []));
+        assert.ok(notifications.every(row => !confirmed.has(row.key) && row.scheduledOn <= new Date().toISOString().slice(0, 10)));
+        assert.ok(panel.rows.filter(row => row.kind === "DEPOSIT").every(row => row.edit?.kind === "DEPOSIT"));
+        console.log(JSON.stringify({ readOnly: true, explicitCashRows: panel.rows.length, storedCashMovements: state.movements.length, currencies: panel.balances.map(row => row.currency), investmentRowsExcluded: true, tradeInclusiveBalancesUnchanged: true, depositsEditable: true, pendingNotifications: notifications.length, confirmedReceiptsExcludedFromNotifications: true }));
         return;
       }
       const after = await exportBackup(); assert.ok(after);
@@ -61,7 +66,7 @@ async function main() {
         assert.ok(observations.some(row => row.value !== null));
         console.log(JSON.stringify({ readOnly: true, currency, overviewAndPerformanceReadable: true, observations: observations.length }));
       }
-      console.log(JSON.stringify({ readOnly: true, originalInvestmentTransactionsUnchanged: true, positionFinancialFieldsUnchanged: true, investmentTransactions: after.tables.positionTransactions.length, cashMovements: state.movements.length, nonNegativeDatedBalances: true, cashPanelReadable: true, pendingReceipts: panel.pending.length }));
+      console.log(JSON.stringify({ readOnly: true, originalInvestmentTransactionsUnchanged: true, positionFinancialFieldsUnchanged: true, investmentTransactions: after.tables.positionTransactions.length, cashMovements: state.movements.length, nonNegativeDatedBalances: true, cashPanelReadable: true, pendingReceipts: (await getCashNotifications()).length }));
     });
   } finally { await base.$disconnect(); }
 }

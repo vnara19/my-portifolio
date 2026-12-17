@@ -17,6 +17,7 @@ import { exportBackup, restoreBackup, parseBackup } from "../src/modules/backup/
 import { internationalBondSchema } from "../src/modules/portfolio/domain/international-bond";
 import { getPortfolioGains } from "../src/modules/portfolio/application/get-portfolio-gains";
 import { getCashFx } from "../src/modules/portfolio/application/cash-valuation";
+import { changeCashMovement, editableCashMovement } from "../src/modules/portfolio/application/cash-editing";
 
 async function main() {
   assert.ok(process.env.DATABASE_URL, "Database unavailable.");
@@ -60,6 +61,28 @@ async function main() {
         const current = await tx.position.findUniqueOrThrow({ where: { id: position.id } });
         await tx.position.update({ where: { id: position.id }, data: { quantity: current.quantity.plus(amount), totalBrl: current.totalBrl.plus(cost.amountBrl) } });
       });
+      const originalDeposit = await db.cashMovement.findFirstOrThrow({ where: { kind: "DEPOSIT" } });
+      const originalEdit = editableCashMovement(originalDeposit)!;
+      await changeCashMovement(originalEdit.id, originalEdit.revision, { date: "2026-01-01", amount: "110" });
+      await assert.rejects(() => changeCashMovement(originalEdit.id, originalEdit.revision, null), /changed/);
+      let revised = editableCashMovement(await db.cashMovement.findUniqueOrThrow({ where: { id: originalEdit.id } }))!;
+      await changeCashMovement(revised.id, revised.revision, { date: "2026-01-01", amount: "100" });
+      assert.equal((await db.cashMovement.findUniqueOrThrow({ where: { id: originalEdit.id } })).fxBrl.toFixed(), "5", "Amount corrections retain captured acquisition FX.");
+      const fundedForEdit = await buy("60");
+      revised = editableCashMovement(await db.cashMovement.findUniqueOrThrow({ where: { id: originalEdit.id } }))!;
+      await assert.rejects(() => changeCashMovement(revised.id, revised.revision, { date: "2026-01-01", amount: "20" }), /Insufficient USD/);
+      await assert.rejects(() => changeCashMovement(revised.id, revised.revision, { date: "2026-01-02", amount: "100" }), /Insufficient USD/);
+      await assert.rejects(() => changeCashMovement(revised.id, revised.revision, null), /Insufficient USD/);
+      assert.equal((await db.cashMovement.findUniqueOrThrow({ where: { id: originalEdit.id } })).amount.toFixed(), "100", "Blocked corrections roll back completely.");
+      const withdrawal = await db.cashMovement.create({ data: { userId: user.id, kind: "WITHDRAWAL", occurredOn: new Date("2026-01-02"), currency: "USD", amount: 5, fxBrl: 5 } });
+      let withdrawalEdit = editableCashMovement(withdrawal)!;
+      await changeCashMovement(withdrawalEdit.id, withdrawalEdit.revision, { date: "2026-01-02", amount: "10" });
+      withdrawalEdit = editableCashMovement(await db.cashMovement.findUniqueOrThrow({ where: { id: withdrawal.id } }))!;
+      await changeCashMovement(withdrawalEdit.id, withdrawalEdit.revision, null);
+      await runAsUser(other.id, async () => { await assert.rejects(() => changeCashMovement(revised.id, revised.revision, null)); });
+      await undoChange(fundedForEdit.undoToken);
+      assert.equal(await db.positionTransaction.count(), 0);
+      console.log("PASS: isolated cash correction rollback, dated solvency, stale edits, withdrawal deletion and ownership checks.");
       await assert.rejects(() => buy("150"), /Insufficient USD/);
       assert.equal(await db.positionTransaction.count(), 0, "A blocked purchase must roll back.");
       const funded = await cashFunding.run({ day: "2026-01-01", currency: "USD", amount: "50" }, () => buy("150"));
@@ -83,7 +106,7 @@ async function main() {
       assert.equal(attempts.filter(result => result.status === "fulfilled").length, 1, "Concurrent purchases cannot spend the same cash.");
       assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(), "40");
       const future = await buy("40", "2026-01-03");
-      await assert.rejects(() => buy("10", "2026-01-02"), /2026-01-02/, "A backdated purchase must also fund any resulting later deficit.");
+      await assert.rejects(() => buy("10", "2026-01-02"), /02\/01\/2026/, "A backdated purchase must also fund any resulting later deficit.");
       const backdated = await cashFunding.run({ day: "2026-01-02", currency: "USD", amount: "10" }, () => buy("10", "2026-01-02"));
       assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(), "0");
       await undoChange(backdated.undoToken); await undoChange(future.undoToken);

@@ -34,7 +34,7 @@ test("exchange principal is internal, keeps actual received amount and charges t
   assert.ok(exchange.every(row => !row.external));
 });
 test("historical deletion or edits cannot create an intermediate deficit even with a positive ending balance", () => {
-  assert.throws(() => replayCash([leg("in", "2026-01-01", "5", "USD", true), leg("buy", "2026-01-02", "-6"), leg("later", "2026-01-03", "100", "USD", true)]), /2026-01-02/);
+  assert.throws(() => replayCash([leg("in", "2026-01-01", "5", "USD", true), leg("buy", "2026-01-02", "-6"), leg("later", "2026-01-03", "100", "USD", true)]), /02\/01\/2026/);
 });
 test("reject impossible dates, duplicate IDs and invalid amounts instead of silently coercing them", () => {
   assert.throws(() => replayCash([leg("bad", "2026-02-30", "1")]), /date/);

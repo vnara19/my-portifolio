@@ -10,6 +10,7 @@ import { pendingCashReceipts, confirmCashReceipt } from "@/modules/portfolio/app
 import { ensureDatedMonth } from "@/modules/portfolio/application/month-rollover";
 import { fetchReferenceFxLatest } from "@/modules/quotes/infrastructure/frankfurter";
 import type { EditActionResult } from "./edit-month";
+import { changeCashMovement } from "@/modules/portfolio/application/cash-editing";
 
 const on = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value && value <= new Date().toISOString().slice(0, 10), "Enter a valid date no later than today.");
 const currency = z.enum(CASH_CURRENCIES);
@@ -67,4 +68,28 @@ export async function confirmCashReceiptAction(input: unknown): Promise<EditActi
     const result = await confirmCashReceipt(month.id, data);
     refreshCash(); return { ok: true, message: "Receipt confirmed. Cash is now available.", undoToken: result.undoToken };
   } catch (error) { unstable_rethrow(error); return { ok: false, message: error instanceof Error ? error.message : "The receipt could not be confirmed." }; }
+}
+
+export async function editCashMovementAction(input: unknown): Promise<EditActionResult> {
+  await requireMutationUser();
+  const checked = z.object({ id: z.string().uuid(), revision: z.string().regex(/^[a-f0-9]{64}$/), date: on, amount, toAmount: amount.optional(), fee: amount.optional(), feeCurrency: currency.optional() }).safeParse(input);
+  if (!checked.success) return { ok: false, message: "Review the cash amount and date." };
+  try {
+    const db = (await getUserDb())!;
+    const existing = await db.cashMovement.findFirst({ where: { id: checked.data.id } });
+    if (!existing) throw new Error("This cash movement is no longer available.");
+    if (existing.occurredOn.toISOString().slice(0, 10) !== checked.data.date) await prepareRates(checked.data.date, [existing.currency, existing.toCurrency ?? "", checked.data.feeCurrency ?? ""]);
+    await ensureDatedMonth(checked.data.date);
+    await changeCashMovement(checked.data.id, checked.data.revision, checked.data);
+    refreshCash(); return { ok: true, message: "Cash movement updated." };
+  } catch (error) { unstable_rethrow(error); return { ok: false, message: error instanceof Error ? error.message : "Cash could not be updated." }; }
+}
+export async function deleteCashMovementAction(input: unknown): Promise<EditActionResult> {
+  await requireMutationUser();
+  const checked = z.object({ id: z.string().uuid(), revision: z.string().regex(/^[a-f0-9]{64}$/) }).safeParse(input);
+  if (!checked.success) return { ok: false, message: "Choose a valid cash movement." };
+  try {
+    await changeCashMovement(checked.data.id, checked.data.revision, null);
+    refreshCash(); return { ok: true, message: "Cash movement deleted." };
+  } catch (error) { unstable_rethrow(error); return { ok: false, message: error instanceof Error ? error.message : "Cash could not be deleted." }; }
 }

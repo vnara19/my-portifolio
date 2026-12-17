@@ -28,7 +28,7 @@ function FundingPrompt({ request }: { request: Request }) {
   const [date, setDate] = useState(request.day), [amount, setAmount] = useState(request.amount), [error, setError] = useState<string | null>(null);
   const add = () => {
     const value = normalizeLocaleNumberInput(amount);
-    if (!date || date > request.day || value === null || cashDecimal(value).lt(request.amount)) { setError(`Add at least ${request.currency} ${request.amount}, dated on or before ${request.day}.`); return; }
+    if (!date || date > request.day || value === null || cashDecimal(value).lt(request.amount)) { setError(`Add at least ${request.currency} ${request.amount}, dated on or before ${request.day.split("-").reverse().join("/")}.`); return; }
     finish({ day: date, currency: request.currency, amount: value });
   };
   return <Dialog.Root open onOpenChange={open => { if (!open) finish(); }}><Dialog.Portal><Dialog.Backdrop className={backdropClass} /><Dialog.Popup className={centeredPopupClass}>

@@ -1633,6 +1633,23 @@ and currency exchanges; it creates CashMovement records rather than holdings.
 The cash summary has no separate add button. Receipt confirmation remains beside
 the corresponding pending payment.
 
+Cash history now provides native deposit/withdrawal totals per selected currency
+and editing/deletion of deposits, withdrawals and exchanges. An owned-record
+revision prevents stale corrections; all changes run under the shared investment
+lock and replay every dated native balance. Insufficient historical funding rolls
+back the complete correction. Amount-only edits retain captured FX; changing the
+date captures the corresponding historical FX. Linked confirmed receipts remain
+protected from isolated cash edits because their investment/cost records must
+remain consistent. Financial tests use disposable schemas.
+
+Pending receipts are shown in Notifications in the account menu on every page,
+with a red dot while payments remain unconfirmed. The menu query is deduplicated
+within a request and streamed separately from the page; no cross-user notification
+cache or polling scheduler is introduced. Confirmation still accepts only actual
+net received amount and date and credits cash only after success. No other
+notification types are fabricated. Cash errors display dates as DD/MM/YYYY while
+stored dates and action payloads remain ISO.
+
 Whole-portfolio NAV, allocation, monthly ledger, TWR, XIRR and Analysis include
 cash. Security trades and confirmed receipts are internal; only cash deposits and
 withdrawals are external. Individual-security return histories retain their own
