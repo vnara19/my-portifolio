@@ -297,6 +297,13 @@ navigation. Scheduled rate jobs still perform portfolio-wide refreshes.
 
 ## International bonds
 
+The general international-bond automatic market-pricing investigation was cancelled
+on 18 December 2026. Its standalone diagnostic script and research report were
+removed. Generic bonds retain purchase-cost valuation and the bilingual notice
+"Purchase-Cost Tracking · No Automatic Market Pricing". Existing official Treasury
+pricing, legacy valuation/backup compatibility and all recorded financial data
+remain unchanged.
+
 International Bonds combines direct sovereign, corporate, agency, municipal,
 supranational, negotiable CD, covered and securitized holdings. Issuer country and
 USD/EUR denomination are independent. ETFs remain in their market categories.
