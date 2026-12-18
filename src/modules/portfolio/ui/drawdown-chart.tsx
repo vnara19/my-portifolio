@@ -1,6 +1,10 @@
 "use client";
+import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 import { AnalysisChartControls, AnalysisSummaryTable, type AnalysisView } from "./analysis-chart-controls";
-import { formatChartDay } from "../presentation/chart-date";
+
 import {useMemo,useState} from 'react';
 import {Area,CartesianGrid,ComposedChart,Line,ReferenceLine,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 import {drawdownHistory,wealthDrawdownHistory,maximumDrawdown,maximumSeriesDrawdown,DRAWDOWN_PERIODS,type DrawdownPeriod} from '../domain/drawdown';
@@ -12,6 +16,12 @@ import {useReportingCurrency} from './reporting-currency-context';
 import {useTouchTooltip} from './use-touch-tooltip';
 import {AnalysisSeriesLegend,useAnalysisSeriesSelection,ANALYSIS_BASE_SERIES as baseSeries} from './analysis-series-legend';
 export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observations:TwrObservation[];benchmark:Sp500Benchmark;asOf:string;assets?:AssetDrawdownSeries[]}){
+ const { formatChartDay } = useFormatters();
+
+ const intl = useIntlLocale();
+
+ const tr = useT();
+
  const currency=useReportingCurrency(),touch=useTouchTooltip();
  const [period,setPeriod]=useState<DrawdownPeriod>('All');
  const [view,setView]=useState<AnalysisView>('Chart');
@@ -54,23 +64,23 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
   return {...entry,current:values.at(-1)??null,maximum:maximumSeriesDrawdown(values)};
  },[view,detailId,visible,assets,asOf,period,observations,benchmark.points]);
  const percentage=(value:number|null)=>value===null?'—':`${(Math.abs(value)<1e-8?0:value).toFixed(2)}%`;
- return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label="Drawdown">
-  <AnalysisChartControls title="Drawdown" help="Compares falls from previous highs using TWR in your reporting currency. Click a legend item to show or hide its line. Each period resets the peak at its starting point." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Drawdown period"/>
-  <p className="mt-2 text-xs text-muted-foreground">TWR · {currency}</p>
-  {view==='Chart'?<>
+ return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label={tr("Drawdown")}>
+  <AnalysisChartControls title={tr("Drawdown")} help="Compares falls from previous highs using TWR in your reporting currency. Click a legend item to show or hide its line. Each period resets the peak at its starting point." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Drawdown period"/>
+  <p className="mt-2 text-xs text-muted-foreground">{tr("TWR ·") + " "}{currency}</p>
+  {view==='Chart' ? <>
    <div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{hasData?<ResponsiveContainer width="100%" height="100%"><ComposedChart data={points} margin={{left:0,right:4,top:10,bottom:0}}>
     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/><ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1.5}/>
-    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={value=>new Intl.DateTimeFormat('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(value))}/>
+    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={value=>new Intl.DateTimeFormat(intl,{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(value))}/>
     <YAxis domain={['auto',0]} tickCount={8} width={48} tick={{fontSize:10}} tickFormatter={value=>`${value}%`}/>
     <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="max-w-[min(320px,80vw)] rounded-xl border border-border bg-popover p-3 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p>{payload.map(item=><p key={String(item.dataKey)} style={{color:item.color}}>{item.name}: {typeof item.value==='number'?`${item.value.toFixed(2)}%`:'—'}</p>)}</div>}/>
-    {active.map(entry=>entry.id==='portfolio'?<Area key={entry.id} dataKey={entry.id} name={entry.name} type="linear" stroke={entry.color} fill={entry.color} fillOpacity={0.12} strokeWidth={2} isAnimationActive={false} connectNulls={false}/>:<Line key={entry.id} dataKey={entry.id} name={entry.name} type="linear" stroke={entry.color} strokeWidth={entry.id==='benchmark'?1.5:2} dot={false} isAnimationActive={false} connectNulls={false}/>)}
-   </ComposedChart></ResponsiveContainer>:<div role="status" className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">{active.length?'Not enough data for this period.':'Choose an item in the legend to show its drawdown.'}</div>}</div>
-   {hasData&&active.some(entry=>!available.has(entry.id))?<p role="status" className="mt-2 text-center text-xs text-muted-foreground">Some selected series have no data for this period.</p>:null}
-   <AnalysisSeriesLegend entries={entries} available={available} selection={selection} label="Drawdown series" metric="Drawdown"/>
+    {active.map(entry=>entry.id==='portfolio'?<Area key={entry.id} dataKey={entry.id} name={entry.id === "portfolio" || entry.id === "benchmark" ? tr(entry.name) : entry.name} type="linear" stroke={entry.color} fill={entry.color} fillOpacity={0.12} strokeWidth={2} isAnimationActive={false} connectNulls={false}/>:<Line key={entry.id} dataKey={entry.id} name={entry.id === "portfolio" || entry.id === "benchmark" ? tr(entry.name) : entry.name} type="linear" stroke={entry.color} strokeWidth={entry.id==='benchmark'?1.5:2} dot={false} isAnimationActive={false} connectNulls={false}/>)}
+   </ComposedChart></ResponsiveContainer>:<div role="status" className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">{active.length?tr("Not enough data for this period."):tr("Choose an item in the legend to show its drawdown.")}</div>}</div>
+   {hasData&&active.some(entry=>!available.has(entry.id))?<p role="status" className="mt-2 text-center text-xs text-muted-foreground">{tr("Some selected series have no data for this period.")}</p>:null}
+   <AnalysisSeriesLegend entries={entries} available={available} selection={selection} label={tr("Drawdown series")} metric="Drawdown"/>
    {inspected?<div role="status" className="mt-3 text-center text-xs leading-5">
-    <p className="font-medium" style={{color:inspected.color}}>{inspected.name}</p>
-    {inspected.maximum===null?<p className="text-muted-foreground">Not enough data for this period.</p>:<div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-muted-foreground"><p>Drawdown at Period End: <span className="font-mono">{percentage(inspected.current)}</span></p><p>Maximum Drawdown: <span className="font-mono">{percentage(inspected.maximum)}</span></p></div>}
+    <p className="font-medium" style={{color:inspected.color}}>{inspected.id === "portfolio" || inspected.id === "benchmark" ? tr(inspected.name) : inspected.name}</p>
+    {inspected.maximum===null?<p className="text-muted-foreground">{tr("Not enough data for this period.")}</p>:<div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-muted-foreground"><p>{tr("Drawdown at Period End:") + " "}<span className="font-mono">{percentage(inspected.current)}</span></p><p>{tr("Maximum Drawdown:") + " "}<span className="font-mono">{percentage(inspected.maximum)}</span></p></div>}
    </div>:null}
-  </>:<AnalysisSummaryTable caption={`Maximum drawdown in ${currency} for each full chart period. Includes Portfolio, S&P 500 and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
+  </> : <AnalysisSummaryTable caption={`Maximum drawdown in ${currency} for each full chart period. Includes Portfolio, S&P 500 and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
  </section>;
 }

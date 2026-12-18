@@ -1,4 +1,6 @@
 "use client";
+import { useT, useAppLocale } from "@/lib/i18n/provider";
+
 
 /** Render browser-local dates after hydration because the server does not know the user's time zone. */
 
@@ -13,6 +15,9 @@ function subscribeNothing() {
 
 
 export function LocalDateTime({ iso, className }: { iso: string; className?: string }) {
+ const tr = useT();
+ const locale = useAppLocale();
+
   const hydrated = useSyncExternalStore(
     subscribeNothing,
     () => true,
@@ -21,7 +26,7 @@ export function LocalDateTime({ iso, className }: { iso: string; className?: str
 
   return (
     <time dateTime={iso} className={cn(!hydrated && "invisible", className)}>
-      {hydrated ? formatRefreshDateTime(iso) : "00/00/0000 at 00:00"}
+      {hydrated ? formatRefreshDateTime(iso, locale) : tr("00/00/0000 at 00:00")}
     </time>
   );
 }

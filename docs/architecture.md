@@ -1913,3 +1913,28 @@ Missing required conversion data produces gaps rather than zero or current-FX
 substitution. There is no benchmark, projection or negative scale. Tooltips show
 cumulative Total Dividends from the period start through the hovered day. With
 no receipts the recorded portfolio history remains a zero line.
+
+Account language is independent of reporting currency and enabled cash currencies.
+New registrations can select English or Brazilian Portuguese; existing accounts
+start in English. Settings exposes Main Language before Portfolio Currency. The
+additive `users.locale` column accepts only `en` and `pt-BR`. The authenticated
+session reads the stored preference on each request; cookie session caching stays
+disabled. The language action validates the value and scopes updates to the signed-in
+user. Anonymous pages retain English by default; a private preference cookie can
+retain a previously selected language.
+
+`src/lib/i18n` provides a request-scoped server translator, a React language context,
+a reviewed Brazilian investment vocabulary and locale-aware presentation formatters.
+The catalogue is bundled locally; translation needs no external API. UI labels,
+validation, notifications, metric explanations and calendar controls use this layer.
+Unknown provider diagnostics use a localized generic error in Portuguese. User asset
+names, notes, tickers, contractual product names and protocol identifiers remain
+unchanged. Routes, provider fields, stored taxonomy, raw date/number inputs, backup
+contracts, Decimal calculations and historical FX references are not localized.
+Financial formatting helpers retain English defaults for existing non-UI consumers.
+
+Run `scripts/check-i18n-coverage.mjs --strict` for declared display-copy coverage.
+The language integration check uses a disposable development schema, verifies
+registration/defaults/session updates and rejects invalid preferences without
+creating financial records. Production requires the reviewed additive language
+migration during a separately authorized release.

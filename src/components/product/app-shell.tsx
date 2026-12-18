@@ -1,3 +1,4 @@
+import { getServerT } from "@/lib/i18n/server";
 import { getCurrencySettings, getEnabledCurrencySettings } from "@/modules/portfolio/application/currency-settings";
 import { CurrencySettingsProvider } from "@/modules/portfolio/ui/currency-settings-context";
 import {getReportingCurrency} from "@/modules/portfolio/application/reporting-preference";
@@ -38,6 +39,8 @@ type AppShellProps = {
 };
 
 export async function AppShell({ active, months, selectedMonth, context, performance, children }: AppShellProps) {
+ const tr = await getServerT();
+
   const user = await getSessionUser();
   const [reportingCurrency, currencySettings] = await Promise.all([getReportingCurrency(), active === "settings" ? getCurrencySettings() : getEnabledCurrencySettings()]);
   const returnCacheKey = user ? `${user.id}:${reportingCurrency}` : undefined;
@@ -61,11 +64,9 @@ export async function AppShell({ active, months, selectedMonth, context, perform
                   <ChartDonutIcon aria-hidden="true" size={18} weight="bold" />
                 </span>
                 <span className="hidden leading-none sm:block">
-                  <span className="block text-[13px] font-semibold tracking-[-0.015em] text-foreground">My Portfolio
-                  </span>
+                  <span className="block text-[13px] font-semibold tracking-[-0.015em] text-foreground">{tr("My Portfolio")}</span>
                   <span className="mt-1 block text-[9px] font-semibold tracking-[0.18em] text-primary/80 uppercase">
-                    Private workspace
-                  </span>
+                    {tr("Private workspace")}</span>
                 </span>
               </Link>
             )}
@@ -77,7 +78,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
             <div className="flex shrink-0 items-center gap-2 col-start-3 row-start-1 justify-self-end">
 
               <span className="contents max-sm:hidden">
-                <Suspense fallback={<span role="status" className="flex h-9 items-center rounded-xl border border-border px-3 text-xs text-muted-foreground">Checking quotes…</span>}>
+                <Suspense fallback={<span role="status" className="flex h-9 items-center rounded-xl border border-border px-3 text-xs text-muted-foreground">{tr("Checking quotes…")}</span>}>
                   <QuoteStatus />
                 </Suspense>
               </span>

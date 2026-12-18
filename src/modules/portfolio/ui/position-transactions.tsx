@@ -1,4 +1,7 @@
 "use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+import { useT } from "@/lib/i18n/provider";
+
 import { Dialog } from "@base-ui/react/dialog";
 import { backdropClass, centeredPopupClass, secondaryButtonClass } from "./edit-dialogs";
 import { usePositionMoney } from "./position-money-context";
@@ -15,7 +18,7 @@ import type { PositionTransactionView } from "@/modules/portfolio/application/ge
 import { recordedByMonth, TRANSACTION_LABELS } from "@/modules/portfolio/domain/position-transactions";
 import { formatDay } from "@/modules/portfolio/presentation/maturity";
 
-import { monthLabel } from "@/modules/portfolio/presentation/position-page";
+
 import { CollapsibleSection } from "@/modules/portfolio/ui/collapsible-section";
 import { MovementBadge } from "./movement-badge";
 import { AssetIcon } from "./asset-icon";
@@ -72,6 +75,9 @@ export function PositionTransactions({
   onEdit: (entry: PositionTransactionView) => void;
   onRemove: (entry: PositionTransactionView) => void;
 }) {
+ const { monthLabel } = useFormatters();
+ const tr = useT();
+
  const { formatBrl, formatPriceBrl } = usePositionMoney();
 
   const [toRemove, setToRemove] = useState<PositionTransactionView | null>(null);
@@ -85,7 +91,7 @@ export function PositionTransactions({
     <CollapsibleSection
       id="position-transactions"
       embedded={embedded}
-      title="Transactions"
+      title={tr("Transactions")}
       summary={`${inPeriod.length} ${inPeriod.length === 1 ? "transaction" : "transactions"}`}
       icon={<ArrowsDownUpIcon aria-hidden="true" className="text-primary" size={16} weight="bold" />}
       testId="position-transactions-section"
@@ -94,7 +100,7 @@ export function PositionTransactions({
       {inPeriod.length > 0 ? <RecordedTotals transactions={inPeriod} /> : null}
 
       {inPeriod.length > 0 ? (
-        <div role="group" aria-label="Transaction type" className="mt-4 flex flex-wrap items-center gap-1.5">
+        <div role="group" aria-label={tr("Transaction type")} className="mt-4 flex flex-wrap items-center gap-1.5">
           {FILTERS.filter((option) => option.key === "all" || kinds.has(option.key)).map((option) => (
             <button
               key={option.key}
@@ -108,7 +114,7 @@ export function PositionTransactions({
                   : "border-border bg-card/60 text-muted-foreground hover:text-foreground",
               )}
             >
-              {englishLabel(option.label)}
+              {tr(englishLabel(option.label))}
               {option.key === "all" ? null : (
                 <span className="ml-1.5 font-mono text-[10px] opacity-70">
                   {inPeriod.filter((entry) => filterKey(entry) === option.key).length}
@@ -120,20 +126,19 @@ export function PositionTransactions({
       ) : null}
 
       {shown.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-[11px] text-muted-foreground">No transactions recorded.
-        </p>
+        <p className="mt-4 rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-[11px] text-muted-foreground">{tr("No transactions recorded.")}</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="mobile-record-table w-full min-w-[560px] border-collapse text-left text-xs" data-testid="position-transactions">
             <thead>
               <tr className="text-[9px] font-semibold tracking-[0.13em] text-muted-foreground uppercase">
-                <th className="py-2 pr-3">Day</th>
-                {showAssets ? <th className="py-2 pr-3">Asset</th> : null}
-                <th className="py-2 pr-3">Type</th>
-                {showTradeDetails ? <th className="py-2 pr-3 text-right">{dollars ? "US$" : "Quantity"}</th> : null}
-                {showTradeDetails ? <th className="py-2 pr-3 text-right">{showAssets ? "Price (USD)" : dollars ? "Exchange rate" : "Price"}</th> : null}
-                <th className="py-2 pr-3 text-right">{showAssets ? "Value (USD)" : "Value"}</th>
-                <th className="py-2" aria-label="Actions" />
+                <th className="py-2 pr-3">{tr("Day")}</th>
+                {showAssets ? <th className="py-2 pr-3">{tr("Asset")}</th> : null}
+                <th className="py-2 pr-3">{tr("Type")}</th>
+                {showTradeDetails ? <th className="py-2 pr-3 text-right">{dollars ? tr("US$") : tr("Quantity")}</th> : null}
+                {showTradeDetails ? <th className="py-2 pr-3 text-right">{showAssets ? tr("Price (USD)") : dollars ? tr("Exchange rate") : tr("Price")}</th> : null}
+                <th className="py-2 pr-3 text-right">{showAssets ? tr("Value (USD)") : tr("Value")}</th>
+                <th className="py-2" aria-label={tr("Actions")} />
               </tr>
             </thead>
             <tbody>
@@ -150,12 +155,12 @@ export function PositionTransactions({
                       <span className="ml-1.5 text-[10px] text-muted-foreground/70">{monthLabel(entry.month)}</span>
                     </td>
                     {showAssets ? <td data-record-heading className="py-2.5 pr-3 text-foreground"><span className="flex items-center gap-2"><AssetIcon compact symbol={entry.ticker ?? entry.assetName ?? ""} name={entry.assetName} assetType={entry.assetType} quoteSymbol={entry.quoteSymbol}/>{entry.assetName}</span></td> : null}
-                    <td data-label="Type" className="py-2.5 pr-3">
+                    <td data-label={tr("Type")} className="py-2.5 pr-3">
                       <MovementBadge direction={entry.kind === "CONTRIBUTION" || (entry.kind === "INCOME" && entry.amountBrl >= 0) ? "in" : entry.kind === "WITHDRAWAL" ? "out" : "neutral"}>
-                        {entry.note?.startsWith("Dividend: ") ? "Dividend" : entry.kind === "CONTRIBUTION" ? "Buy" : entry.kind === "WITHDRAWAL" ? "Sell" : TRANSACTION_LABELS[entry.kind]}
+                        {entry.note?.startsWith("Dividend: ") ? tr("Dividend") : entry.kind === "CONTRIBUTION" ? tr("Buy") : entry.kind === "WITHDRAWAL" ? tr("Sell") : TRANSACTION_LABELS[entry.kind]}
                       </MovementBadge>
                       {entry.transferId ? (
-                        <span className="ml-1.5 text-[10px] text-muted-foreground">internal transfer</span>
+                        <span className="ml-1.5 text-[10px] text-muted-foreground">{tr("internal transfer")}</span>
                       ) : null}
                       {showAccountLabels ? (
                         <p className="mt-1 text-[10px] text-muted-foreground">{entry.accountLabel}</p>
@@ -181,7 +186,7 @@ export function PositionTransactions({
                           {entry.transferId ? null : (
                             <button
                               type="button"
-                              aria-label={`Correct ${TRANSACTION_LABELS[entry.kind].toLocaleLowerCase("en-GB")} on ${dayLabel(entry.occurredOn)}`}
+                              aria-label={tr("Correct {0} on {1}", {"0": String(TRANSACTION_LABELS[entry.kind].toLocaleLowerCase("en-GB")), "1": String(dayLabel(entry.occurredOn))})}
                               disabled={removing}
                               onClick={() => onEdit(entry)}
                               className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-40"
@@ -191,7 +196,7 @@ export function PositionTransactions({
                           )}
                           {!entry.locked || entry.bondPurchase ? <button
                             type="button"
-                            aria-label={`Delete ${entry.transferId ? "liquidation" : TRANSACTION_LABELS[entry.kind].toLocaleLowerCase("en-GB")} on ${dayLabel(entry.occurredOn)}`}
+                            aria-label={tr("Delete {0} on {1}", {"0": String(entry.transferId ? "liquidation" : TRANSACTION_LABELS[entry.kind].toLocaleLowerCase("en-GB")), "1": String(dayLabel(entry.occurredOn))})}
                             disabled={removing}
                             onClick={() => setToRemove(entry)}
                             className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-40"
@@ -209,9 +214,9 @@ export function PositionTransactions({
         </div>
       )}
       <Dialog.Root open={toRemove !== null} onOpenChange={open=>{if(!open)setToRemove(null);}}><Dialog.Portal><Dialog.Backdrop className={backdropClass}/><Dialog.Popup className={centeredPopupClass}>
-        <Dialog.Title className="text-base font-semibold">Delete Transaction?</Dialog.Title>
-        <Dialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">{toRemove ? `${dayLabel(toRemove.occurredOn)} · ${toRemove.moneyUnavailable ? "Value unavailable" : formatBrl(toRemove.amountBrl)}. ${toRemove.bondPurchase ? "This removes this bond purchase and its holdings from every reporting month." : "This removes the recorded transaction and recalculates later holdings."} Use Edit to correct its values instead.` : ""}</Dialog.Description>
-        <div className="mt-5 flex justify-end gap-2"><Dialog.Close className={secondaryButtonClass}>Cancel</Dialog.Close><button type="button" disabled={removing} className={`${secondaryButtonClass} border-destructive/40 text-destructive`} onClick={()=>{if(toRemove){onRemove(toRemove);setToRemove(null);}}}>Delete Transaction</button></div>
+        <Dialog.Title className="text-base font-semibold">{tr("Delete Transaction?")}</Dialog.Title>
+        <Dialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">{toRemove ? tr("{0} · {1}. {2} Use Edit to correct its values instead.", {"0": String(dayLabel(toRemove.occurredOn)), "1": String(toRemove.moneyUnavailable ? "Value unavailable" : formatBrl(toRemove.amountBrl)), "2": String(toRemove.bondPurchase ? "This removes this bond purchase and its holdings from every reporting month." : "This removes the recorded transaction and recalculates later holdings.")}) : ""}</Dialog.Description>
+        <div className="mt-5 flex justify-end gap-2"><Dialog.Close className={secondaryButtonClass}>{tr("Cancel")}</Dialog.Close><button type="button" disabled={removing} className={`${secondaryButtonClass} border-destructive/40 text-destructive`} onClick={()=>{if(toRemove){onRemove(toRemove);setToRemove(null);}}}>{tr("Delete Transaction")}</button></div>
       </Dialog.Popup></Dialog.Portal></Dialog.Root>
       </div>
     </CollapsibleSection>
@@ -220,6 +225,8 @@ export function PositionTransactions({
 
 
 export function RecordedTotals({ transactions }: { transactions: PositionTransactionView[] }) {
+ const tr = useT();
+
  const { formatBrl } = usePositionMoney();
 
   const totals = [...recordedByMonth(transactions).values()].reduce(
@@ -241,7 +248,7 @@ export function RecordedTotals({ transactions }: { transactions: PositionTransac
     <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="recorded-totals">
       {items.map((item) => (
         <div key={item.label} className="rounded-xl border border-border/70 px-3 py-2">
-          <dt className="text-[10px] tracking-[0.08em] text-muted-foreground uppercase">{englishLabel(item.label)}</dt>
+          <dt className="text-[10px] tracking-[0.08em] text-muted-foreground uppercase">{tr(englishLabel(item.label))}</dt>
           <dd className="mt-0.5 font-mono text-xs text-foreground">{transactions.some(entry => entry.moneyUnavailable) ? "—" : formatBrl(item.value)}</dd>
         </div>
       ))}

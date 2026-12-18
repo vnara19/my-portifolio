@@ -1,3 +1,4 @@
+import { getServerT } from "@/lib/i18n/server";
 import type { OverviewMarketStrip } from "@/modules/quotes/application/overview-market-strip";
 import { Suspense } from "react";
 import type { PortfolioLedger } from "../application/get-portfolio-ledger";
@@ -14,7 +15,9 @@ import { OverviewKpis } from "@/modules/portfolio/ui/overview-kpis";
 import { PortfolioEvolutionChart } from "@/modules/portfolio/ui/portfolio-evolution-chart";
 import type { SelicMonthView } from "@/modules/quotes/application/selic-reference";
 
-export function OverviewDashboard({ overview, selic, performance, benchmark, ledger, marketStrip }: { overview: OverviewData | null;marketStrip:OverviewMarketStrip; selic: SelicMonthView | null; performance: TwrObservation[]; benchmark: Sp500Benchmark; ledger:PortfolioLedger|null; }) {
+export async function OverviewDashboard({ overview, selic, performance, benchmark, ledger, marketStrip }: { overview: OverviewData | null;marketStrip:OverviewMarketStrip; selic: SelicMonthView | null; performance: TwrObservation[]; benchmark: Sp500Benchmark; ledger:PortfolioLedger|null; }) {
+ const tr = await getServerT();
+
   if (!overview) {
     return <EmptyPortfolio />;
   }
@@ -29,10 +32,8 @@ export function OverviewDashboard({ overview, selic, performance, benchmark, led
 
       <header className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">Overview
-          </p>
-          <h1 className="mt-1 text-xl font-semibold tracking-[-0.04em] sm:text-2xl">Portfolio Overview
-          </h1>
+          <p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">{tr("Overview")}</p>
+          <h1 className="mt-1 text-xl font-semibold tracking-[-0.04em] sm:text-2xl">{tr("Portfolio Overview")}</h1>
         </div>
       </header>
 
@@ -48,8 +49,7 @@ export function OverviewDashboard({ overview, selic, performance, benchmark, led
         aria-labelledby="evolution-title"
       >
         <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="evolution-title" className="text-base font-semibold tracking-[-0.025em]">Portfolio Change
-          </h2>
+          <h2 id="evolution-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Portfolio Change")}</h2>
         </div>
 
         <div className="mt-5">
@@ -68,7 +68,7 @@ export function OverviewDashboard({ overview, selic, performance, benchmark, led
 
 
       <PortfolioDistributionPanel data={overview.distribution} asOf={asOf} />
-      <Suspense fallback={<p role="status" className="mt-6 text-sm text-muted-foreground">Loading daily performance…</p>}><DailyMoversSection referenceDate={overview.referenceDate} ledger={ledger} labels={Object.fromEntries(overview.distribution.assets.map(asset=>[asset.key,asset.label]))}/></Suspense>
+      <Suspense fallback={<p role="status" className="mt-6 text-sm text-muted-foreground">{tr("Loading daily performance…")}</p>}><DailyMoversSection referenceDate={overview.referenceDate} ledger={ledger} labels={Object.fromEntries(overview.distribution.assets.map(asset=>[asset.key,asset.label]))}/></Suspense>
     </div>
   );
 }

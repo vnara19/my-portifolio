@@ -1,21 +1,29 @@
 "use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 
 import { useReportingCurrency } from "./reporting-currency-context";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { KpiCard } from "@/components/product/kpi-card";
 import type { GainComposition } from "../domain/portfolio-gains";
-import { formatCurrency, formatPercent } from "../presentation/portfolio-format";
+
 
 const points = new Intl.NumberFormat("en-GB", {
   minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero",
 });
 
 export function GainCompositionCard({ composition }: { composition: Omit<GainComposition, "historicalReferences"> | null }) {
+ const { formatCurrency, formatPercent } = useFormatters();
+
+ const tr = useT();
+
   const currency = useReportingCurrency();
   if (!composition) return (
-    <section className="premium-panel mt-6 rounded-2xl p-4 sm:p-5" aria-label="Gain Breakdown">
-      <h2 className="text-base font-semibold">Gain Breakdown</h2>
-      <p className="mt-2 text-sm text-muted-foreground">Purchase, exchange rate or valuation details are incomplete.</p>
+    <section className="premium-panel mt-6 rounded-2xl p-4 sm:p-5" aria-label={tr("Gain Breakdown")}>
+      <h2 className="text-base font-semibold">{tr("Gain Breakdown")}</h2>
+      <p className="mt-2 text-sm text-muted-foreground">{tr("Purchase, exchange rate or valuation details are incomplete.")}</p>
     </section>
   );
 
@@ -33,17 +41,17 @@ export function GainCompositionCard({ composition }: { composition: Omit<GainCom
   const contribution = (value: number) => `${points.format(value / costUsd * 100)}%`;
 
   return (
-    <section className="mt-6" aria-label="Gain Breakdown" data-testid="gain-composition">
+    <section className="mt-6" aria-label={tr("Gain Breakdown")} data-testid="gain-composition">
       <KpiCard
-        label="Gain Breakdown"
+        label={tr("Gain Breakdown")}
         tone={totalUsd > 0 ? "up" : totalUsd < 0 ? "down" : "neutral"}
         value={<span className="flex flex-wrap items-baseline gap-x-3">{formatCurrency(totalUsd, currency, true)}{percent !== null && <span className="text-sm">{formatPercent(percent)}</span>}</span>}
         detail={<>
-          <p>Unrealized gain · Remaining cost {formatCurrency(costUsd, currency)}</p>
-          {percent === null && <p className="mt-1">Percentage unavailable without a positive cost basis.</p>}
+          <p>{tr("Unrealized gain · Remaining cost") + " "}{formatCurrency(costUsd, currency)}</p>
+          {percent === null && <p className="mt-1">{tr("Percentage unavailable without a positive cost basis.")}</p>}
           {scale > 0.005 && (
             <Tooltip.Provider delay={120}>
-              <div role="group" aria-label="Contributions to unrealized gain" className="mt-4">
+              <div role="group" aria-label={tr("Contributions to unrealized gain")} className="mt-4">
                 <div className="relative flex h-5 gap-px rounded-full">
                   {ordered.map((part, index) => (
                     <Tooltip.Root key={part.label}>
@@ -65,9 +73,9 @@ export function GainCompositionCard({ composition }: { composition: Omit<GainCom
                   ))}
                 </div>
                 <div className="mt-1 flex justify-between gap-2 text-[11px]">
-                  {negative > 0 && <span className="text-destructive">Losses</span>}
-                  {positive > 0 && <span className="ml-auto text-primary">Gains</span>}
-                  {divergent && <span className="sr-only">Losses are shown to the left of gains.</span>}
+                  {negative > 0 && <span className="text-destructive">{tr("Losses")}</span>}
+                  {positive > 0 && <span className="ml-auto text-primary">{tr("Gains")}</span>}
+                  {divergent && <span className="sr-only">{tr("Losses are shown to the left of gains.")}</span>}
                 </div>
               </div>
             </Tooltip.Provider>
@@ -78,7 +86,7 @@ export function GainCompositionCard({ composition }: { composition: Omit<GainCom
                 <dt className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-2 rounded-full ${part.color}`} />{part.label}</dt>
                 <dd className="mt-1 space-y-1">
                   <span className={`block font-mono text-base ${part.value >= 0.005 ? "text-primary" : part.value <= -0.005 ? "text-destructive" : "text-foreground"}`}>{formatCurrency(Math.abs(part.value) < 0.005 ? 0 : part.value, currency, true)}</span>
-                  {costUsd > 0 && <span className="block">{contribution(part.value)} of remaining cost</span>}
+                  {costUsd > 0 && <span className="block">{contribution(part.value)} {" " + tr("of remaining cost")}</span>}
                 </dd>
               </div>
             ))}

@@ -1,4 +1,8 @@
 "use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 import { usePositionMoney } from "./position-money-context";
 
 import { englishLabel } from "@/lib/english-labels";
@@ -10,11 +14,15 @@ import { useTransition } from "react";
 
 import { cn } from "@/lib/utils";
 import type { PositionSummary, StepHighlight } from "@/modules/portfolio/domain/position-history";
-import { formatPercent } from "@/modules/portfolio/presentation/portfolio-format";
+
 import { monthLabel } from "@/modules/portfolio/presentation/position-page";
 
 
 export function MonthHighlights({ summary, quoted }: { summary: PositionSummary; quoted: boolean }) {
+ const { formatPercent } = useFormatters();
+
+ const tr = useT();
+
  const { formatSignedBrl } = usePositionMoney();
 
   const [, startTransition] = useTransition();
@@ -34,8 +42,7 @@ export function MonthHighlights({ summary, quoted }: { summary: PositionSummary;
       <Popover.Trigger
         data-testid="position-highlights"
         className="group mt-3 -ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:text-foreground"
-      >Best and Worst Month
-        <CaretDownIcon
+      >{tr("Best and Worst Month")}<CaretDownIcon
           aria-hidden="true"
           size={10}
           weight="bold"
@@ -45,7 +52,7 @@ export function MonthHighlights({ summary, quoted }: { summary: PositionSummary;
       <Popover.Portal>
         <Popover.Positioner side="bottom" align="start" sideOffset={6} collisionPadding={12} className="z-[60] outline-none">
           <Popover.Popup
-            aria-label="Best and Worst Month"
+            aria-label={tr("Best and Worst Month")}
             className="w-[min(17rem,calc(100vw-1.5rem))] origin-[var(--transform-origin)] rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl outline-none transition-[scale,opacity] duration-100 ease-out data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0"
           >
             {rows.map((row) => {
@@ -62,7 +69,7 @@ export function MonthHighlights({ summary, quoted }: { summary: PositionSummary;
                 >
                   <span className="min-w-0">
                     <span className="block text-[10px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-                      {englishLabel(row.label)}
+                      {tr(englishLabel(row.label))}
                     </span>
                     <span className="mt-0.5 block text-xs text-foreground/90">{monthLabel(row.step.month)}</span>
                   </span>

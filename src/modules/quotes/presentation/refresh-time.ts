@@ -1,32 +1,34 @@
+import { createTranslator } from "@/lib/i18n/messages";
+import { intlLocale, type AppLocale } from "@/lib/i18n/locale";
 
 /** Show relative update age within an hour and absolute browser-local time for older updates. */
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
-const timeFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
-const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit" });
-const fullFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "short" });
-
 export type RefreshTimeLabel = { long: string; short: string; absolute: string };
 
 
-export function formatRefreshDateTime(iso: string) {
-  return fullFormat.format(new Date(iso)).replace(", ", " at ");
+export function formatRefreshDateTime(iso: string, locale: AppLocale = "en") {
+  const fullFormat = new Intl.DateTimeFormat(intlLocale(locale), {dateStyle: "short", timeStyle: "short"});
+  return fullFormat.format(new Date(iso)).replace(", ", locale === "pt-BR" ? " às " : " at ");
 }
 
 
-export function describeRefreshTime(iso: string, now: number): RefreshTimeLabel {
+export function describeRefreshTime(iso: string, now: number, locale: AppLocale = "en"): RefreshTimeLabel {
+  const tr = createTranslator(locale);
+  const timeFormat = new Intl.DateTimeFormat(intlLocale(locale), {hour: "2-digit", minute: "2-digit"});
+  const dayFormat = new Intl.DateTimeFormat(intlLocale(locale), {day: "2-digit", month: "2-digit"});
   const date = new Date(iso);
   const elapsed = now - date.getTime();
-  const absolute = formatRefreshDateTime(iso);
+  const absolute = formatRefreshDateTime(iso, locale);
 
   if (elapsed < MINUTE) {
-    return { long: "Updated just now", short: "just now", absolute };
+    return { long: tr("Updated just now"), short: tr("just now"), absolute };
   }
 
   if (elapsed < HOUR) {
     const minutes = Math.floor(elapsed / MINUTE);
-    return { long: `Updated ${minutes} min ago`, short: `${minutes} min`, absolute };
+    return { long: tr("Updated {0} min ago", {0: minutes}), short: `${minutes} min`, absolute };
   }
 
   const time = timeFormat.format(date);
@@ -35,13 +37,13 @@ export function describeRefreshTime(iso: string, now: number): RefreshTimeLabel 
   yesterday.setDate(yesterday.getDate() - 1);
 
   if (date.toDateString() === today.toDateString()) {
-    return { long: `Updated at ${time}`, short: time, absolute };
+    return { long: tr("Updated at {0}", {0: time}), short: time, absolute };
   }
 
   if (date.toDateString() === yesterday.toDateString()) {
-    return { long: `Updated yesterday at ${time}`, short: "yesterday", absolute };
+    return { long: tr("Updated yesterday at {0}", {0: time}), short: tr("yesterday"), absolute };
   }
 
   const day = dayFormat.format(date);
-  return { long: `Updated on ${day} at ${time}`, short: day, absolute };
+  return { long: tr("Updated on {0} at {1}", {0: day, 1: time}), short: day, absolute };
 }

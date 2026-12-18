@@ -7,13 +7,13 @@ import { cache } from "react";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { getAuth } from "@/modules/auth/auth";
 
-export type SessionUser = { id: string; name: string; email: string };
+export type SessionUser = { id: string; name: string; email: string; locale?: string };
 
 
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   try {
     const session = await getAuth().api.getSession({ headers: await headers() });
-    return session ? { id: session.user.id, name: session.user.name, email: session.user.email } : null;
+    return session ? { id: session.user.id, name: session.user.name, email: session.user.email, locale: session.user.locale ?? "en" } : null;
   } catch (error) {
     console.error("Could not read the session", { name: error instanceof Error ? error.name : "Unknown" });
     return null;

@@ -1,5 +1,9 @@
 "use client";
-import { formatChartDay } from "../presentation/chart-date";
+import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
+
 import { useReportingCurrency } from "./reporting-currency-context";
 
 import { useQueryState } from "nuqs";
@@ -11,7 +15,7 @@ import type { OverviewHistoryPoint } from "../application/get-overview-data";
 import { CHART_PERIODS, type ChartPeriod } from "../domain/chart-period";
 import { returnBaselineDay, timeWeightedReturns, type TwrObservation } from "../domain/time-weighted-return";
 import { chartPeriodChange, portfolioPeriodStart } from "../domain/period-performance";
-import { formatCurrency, formatMonthCompact } from "../presentation/portfolio-format";
+
 import { PORTFOLIO_BENCHMARK_LABEL } from "../domain/return-comparison";
 import type { Sp500Benchmark } from "@/modules/quotes/application/sp500-benchmark";
 import { useTouchTooltip } from "./use-touch-tooltip";
@@ -31,6 +35,12 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
   eurUsd?:number|null;history:OverviewHistoryPoint[];selectedMonth:string;classLabels:string[];currencyLabels:string[];
   observations?:TwrObservation[];returnObservations?:TwrObservation[];benchmark?:Sp500Benchmark;
 }) {
+ const { formatMonthCompact, formatCurrency, formatChartDay } = useFormatters();
+
+ const intl = useIntlLocale();
+
+ const tr = useT();
+
   const currency = useReportingCurrency();
   const [, startTransition] = useTransition();
   const [, setMonth] = useQueryState("mes", { shallow: false, startTransition });
@@ -58,7 +68,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
   });
   const dailyData=lineRows.map(p=>{
     const index=indexAt(p.day);
-    return {day:p.day,month:p.day.slice(0,7),label:new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(p.day)),total:p.value,portfolio:performance.get(p.day)??null,spx:initialIndex!==null&&index!==null?(index/initialIndex-1)*100:null};
+    return {day:p.day,month:p.day.slice(0,7),label:new Intl.DateTimeFormat(intl,{day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(p.day)),total:p.value,portfolio:performance.get(p.day)??null,spx:initialIndex!==null&&index!==null?(index/initialIndex-1)*100:null};
   });
   const hasDailyValues=dailyData.some(p=>p.total!==null);
   const benchmarkDays=new Set(benchmark.points.map(p=>p.day));
@@ -74,15 +84,15 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
   const format=(value:number)=>isPerformance?`${value.toLocaleString("en-GB",{maximumFractionDigits:2})}%`:formatCurrency(value,currency);
   return <div data-testid="portfolio-change-chart">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div role="group" aria-label="Portfolio chart view" className="portfolio-chart-modes flex max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card/60 p-1">
-        {MODES.map(m=><button key={m.key} type="button" aria-pressed={mode===m.key} onClick={()=>setMode(m.key)} className={cn("rounded-lg px-3 py-1.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",mode===m.key?"bg-primary text-primary-foreground":"text-muted-foreground hover:text-foreground")}>{m.label}</button>)}
+      <div role="group" aria-label={tr("Portfolio chart view")} className="portfolio-chart-modes flex max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card/60 p-1">
+        {MODES.map(m=><button key={m.key} type="button" aria-pressed={mode===m.key} onClick={()=>setMode(m.key)} className={cn("rounded-lg px-3 py-1.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",mode===m.key?"bg-primary text-primary-foreground":"text-muted-foreground hover:text-foreground")}>{tr(m.label)}</button>)}
       </div>
 
     </div>
-    {isPerformance?<div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-      <span title="Portfolio TWR is measured in the selected portfolio currency and includes exchange-rate changes. Monetary values use that currency."><span className="mr-2 inline-block size-2 rounded-full" style={{backgroundColor:TEAL}}/>Portfolio · TWR</span>
+    {isPerformance ? <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+      <span title={tr("Portfolio TWR is measured in the selected portfolio currency and includes exchange-rate changes. Monetary values use that currency.")}><span className="mr-2 inline-block size-2 rounded-full" style={{backgroundColor:TEAL}}/>{tr("Portfolio · TWR")}</span>
       <span title={benchmark.source}><span className="mr-2 inline-block size-2 rounded-full bg-neutral-400"/>{PORTFOLIO_BENCHMARK_LABEL}</span>
-    </div>:null}
+    </div> : null}
     <div className="h-[310px] w-full sm:h-[360px]" {...touch.containerProps}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{top:12,right:6,bottom:0,left:0}} onClick={state=>{
@@ -92,28 +102,28 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
         }}>
           <defs><linearGradient id="portfolio-performance-sign" x1="0" y1="0" x2="0" y2="1"><stop offset={zeroOffset} stopColor={TEAL}/><stop offset={zeroOffset} stopColor="var(--destructive)"/></linearGradient><linearGradient id="portfolio-value-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={isPerformance?TEAL:PURPLE} stopOpacity={0.25}/><stop offset="100%" stopColor={isPerformance?TEAL:PURPLE} stopOpacity={0.01}/></linearGradient></defs>
           <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4"/>
-          {isPerformance?<ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.85} strokeWidth={1.5}/>:null}
-          <XAxis dataKey="day" tickFormatter={day=>new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"2-digit",timeZone:"UTC"}).format(new Date(day))} axisLine={false} tickLine={false} minTickGap={28} tick={{fill:"var(--muted-foreground)",fontSize:10}}/>
-          <YAxis tickCount={10} minTickGap={16} orientation="right" width={70} axisLine={false} tickLine={false} tick={{fill:"var(--muted-foreground)",fontSize:10}} tickFormatter={v=>isPerformance?`${v}%`:new Intl.NumberFormat("en-GB",{style:"currency",currency,notation:"compact",maximumFractionDigits:0}).format(v)}/>
+          {isPerformance ? <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.85} strokeWidth={1.5}/> : null}
+          <XAxis dataKey="day" tickFormatter={day=>new Intl.DateTimeFormat(intl,{day:"numeric",month:"short",year:"2-digit",timeZone:"UTC"}).format(new Date(day))} axisLine={false} tickLine={false} minTickGap={28} tick={{fill:"var(--muted-foreground)",fontSize:10}}/>
+          <YAxis tickCount={10} minTickGap={16} orientation="right" width={70} axisLine={false} tickLine={false} tick={{fill:"var(--muted-foreground)",fontSize:10}} tickFormatter={v=>isPerformance?`${v}%`:new Intl.NumberFormat(intl,{style:"currency",currency,notation:"compact",maximumFractionDigits:0}).format(v)}/>
           <Tooltip cursor={{stroke:"var(--muted-foreground)",strokeDasharray:"3 3"}} content={({active,payload})=>{
             if(!active||!payload?.length)return null;
             const point=payload[0]?.payload as typeof data[number];
-            return <div className="rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur"><p className="mb-2 text-xs text-muted-foreground">{formatChartDay(point.day)}</p>{payload.filter(p=>typeof p.value==="number").map(p=><p key={String(p.dataKey)} className="flex gap-4 text-xs"><span style={{color:isPerformance&&p.dataKey==="portfolio"?(Number(p.value)<0?"var(--destructive)":TEAL):isLine?p.color:stackColor(String(p.dataKey))}}>{englishLabel(String(p.name))}</span><span className="ml-auto font-mono">{format(Number(p.value))}</span></p>)}</div>;
+            return <div className="rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur"><p className="mb-2 text-xs text-muted-foreground">{formatChartDay(point.day)}</p>{payload.filter(p=>typeof p.value==="number").map(p=><p key={String(p.dataKey)} className="flex gap-4 text-xs"><span style={{color:isPerformance&&p.dataKey==="portfolio"?(Number(p.value)<0?"var(--destructive)":TEAL):isLine?p.color:stackColor(String(p.dataKey))}}>{tr(englishLabel(String(p.name)))}</span><span className="ml-auto font-mono">{format(Number(p.value))}</span></p>)}</div>;
           }}/>
-          {isLine?<Area type="linear" dataKey={isPerformance?"portfolio":"total"} name="Portfolio" stroke={isPerformance?"url(#portfolio-performance-sign)":PURPLE} fill={isPerformance?"url(#portfolio-performance-sign)":"url(#portfolio-value-fill)"} fillOpacity={isPerformance?0.12:1} strokeWidth={2.2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>:series.map(key=><Bar key={key} dataKey={key} name={key==="total"?"Portfolio":englishLabel(key)} stackId="portfolio" fill={stackColor(key)} maxBarSize={65} isAnimationActive={false}>{data.map(row=><Cell key={row.month} fill={key==="total"?"var(--primary)":stackColor(key)} fillOpacity={row.month===selectedMonth?1:0.72}/>)}</Bar>)}
-          {isPerformance?<Line type="linear" dataKey="spx" name={PORTFOLIO_BENCHMARK_LABEL} stroke="#9ca3af" strokeDasharray="3 3" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/>:null}
+          {isLine ? <Area type="linear" dataKey={isPerformance?"portfolio":"total"} name={tr("Portfolio")} stroke={isPerformance?"url(#portfolio-performance-sign)":PURPLE} fill={isPerformance?"url(#portfolio-performance-sign)":"url(#portfolio-value-fill)"} fillOpacity={isPerformance?0.12:1} strokeWidth={2.2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/> : series.map(key=><Bar key={key} dataKey={key} name={key==="total"?"Portfolio":englishLabel(key)} stackId="portfolio" fill={stackColor(key)} maxBarSize={65} isAnimationActive={false}>{data.map(row=><Cell key={row.month} fill={key==="total"?"var(--primary)":stackColor(key)} fillOpacity={row.month===selectedMonth?1:0.72}/>)}</Bar>)}
+          {isPerformance ? <Line type="linear" dataKey="spx" name={PORTFOLIO_BENCHMARK_LABEL} stroke="#9ca3af" strokeDasharray="3 3" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/> : null}
         </ComposedChart>
       </ResponsiveContainer>
     </div>
-    <div role="group" aria-label="Chart period" className="portfolio-chart-periods mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
+    <div role="group" aria-label={tr("Chart period")} className="portfolio-chart-periods mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
       {CHART_PERIODS.map(p=>{
         const through=new Date(end).toISOString().slice(0,10);
         const change=chartPeriodChange(returnObservations,through,p.key,eurUsd);
         const result=isPerformance?change.percent:change.usd;
-        return <button key={p.key} type="button" aria-pressed={period===p.key} onClick={()=>setPeriod(p.key)} className={cn("rounded-xl px-2 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",period===p.key?"bg-white/10 text-foreground":"text-muted-foreground hover:bg-white/5 hover:text-foreground")}><span>{p.label}</span>{isLine?<span className={cn("mt-1 block font-mono",result===null?"text-muted-foreground":result<0?"text-destructive":"text-primary")}>{result===null?"—":isPerformance?`${result>0?"+":""}${result.toFixed(2)}%`:<><span className="hidden sm:inline">{formatCurrency(result,currency,true)}</span><span className="sm:hidden" title={formatCurrency(result,currency,true)}>{new Intl.NumberFormat("en-US",{style:"currency",currency,signDisplay:"exceptZero",minimumFractionDigits:2,maximumFractionDigits:2}).format(result)}</span></>}</span>:null}</button>;
+        return <button key={p.key} type="button" aria-pressed={period===p.key} onClick={()=>setPeriod(p.key)} className={cn("rounded-xl px-2 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",period===p.key?"bg-white/10 text-foreground":"text-muted-foreground hover:bg-white/5 hover:text-foreground")}><span>{tr(p.label)}</span>{isLine ? <span className={cn("mt-1 block font-mono",result===null?"text-muted-foreground":result<0?"text-destructive":"text-primary")}>{result===null?"—":isPerformance?`${result>0?"+":""}${result.toFixed(2)}%`:<><span className="hidden sm:inline">{formatCurrency(result,currency,true)}</span><span className="sm:hidden" title={formatCurrency(result,currency,true)}>{new Intl.NumberFormat(intl,{style:"currency",currency,signDisplay:"exceptZero",minimumFractionDigits:2,maximumFractionDigits:2}).format(result)}</span></>}</span> : null}</button>;
       })}
     </div>
-    {unavailable?<p role="status" className="mt-2 text-xs text-muted-foreground">Portfolio TWR requires complete valuations on transaction dates. Missing periods are not estimated.</p>:null}
-    {isPerformance&&!benchmark.available?<p role="status" className="mt-2 text-xs text-muted-foreground">S&amp;P 500 history is temporarily unavailable.</p>:null}
+    {unavailable ? <p role="status" className="mt-2 text-xs text-muted-foreground">{tr("Portfolio TWR requires complete valuations on transaction dates. Missing periods are not estimated.")}</p> : null}
+    {isPerformance&&!benchmark.available ? <p role="status" className="mt-2 text-xs text-muted-foreground">{tr("S&P 500 history is temporarily unavailable.")}</p> : null}
   </div>;
 }

@@ -1,7 +1,7 @@
 
 /** English formatting for dates, prices and percentages. Accept English numeric input and legacy Brazilian decimal input. */
-export function formatBrl(value: number, options?: { compact?: boolean }) {
-  return new Intl.NumberFormat("en-GB", {
+export function formatBrl(value: number, options?: { compact?: boolean }, locale = "en-GB") {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: "BRL",
     notation: options?.compact ? "compact" : "standard",
@@ -10,8 +10,8 @@ export function formatBrl(value: number, options?: { compact?: boolean }) {
 }
 
 
-export function formatPriceBrl(value: number) {
-  return new Intl.NumberFormat("en-GB", {
+export function formatPriceBrl(value: number, locale = "en-GB") {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: "BRL",
     minimumFractionDigits: 2,
@@ -41,16 +41,16 @@ export function parseLocaleNumber(value: string) {
   return normalized === null ? null : Number(normalized);
 }
 
-export function formatSharePercent(value: number) {
-  return new Intl.NumberFormat("en-GB", {
+export function formatSharePercent(value: number, locale = "en-GB") {
+  return new Intl.NumberFormat(locale, {
     style: "percent",
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   }).format(value / 100);
 }
 
-export function formatPercent(value: number) {
-  return new Intl.NumberFormat("en-GB", {
+export function formatPercent(value: number, locale = "en-GB") {
+  return new Intl.NumberFormat(locale, {
     style: "percent",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -58,8 +58,8 @@ export function formatPercent(value: number) {
   }).format(value / 100);
 }
 
-export function formatMonthCompact(date: Date) {
-  const month = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" })
+export function formatMonthCompact(date: Date, locale = "en-GB") {
+  const month = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" })
     .format(date)
     .replace(".", "");
 
@@ -68,8 +68,8 @@ export function formatMonthCompact(date: Date) {
   ).slice(2)}`;
 }
 
-export function formatMonth(date: Date, short = false) {
-  const formatted = new Intl.DateTimeFormat("en-GB", {
+export function formatMonth(date: Date, short = false, locale = "en-GB") {
+  const formatted = new Intl.DateTimeFormat(locale, {
     month: short ? "short" : "long",
     year: "numeric",
     timeZone: "UTC",
@@ -79,8 +79,8 @@ export function formatMonth(date: Date, short = false) {
 }
 
 /** Explicit ISO currency labels make the reporting order unambiguous. */
-export function formatCurrency(value: number, currency: "USD" | "EUR" | "BRL", signed = false, decimals = 2) {
-  return new Intl.NumberFormat("en-GB", {
+export function formatCurrency(value: number, currency: "USD" | "EUR" | "BRL", signed = false, decimals = 2, locale = "en-GB") {
+  return new Intl.NumberFormat(locale, {
     style: "currency", currency, currencyDisplay: "code",
     minimumFractionDigits: decimals, maximumFractionDigits: decimals,
     signDisplay: signed ? "exceptZero" : "auto",
@@ -88,6 +88,6 @@ export function formatCurrency(value: number, currency: "USD" | "EUR" | "BRL", s
 }
 
 /** Unit valuation prices retain useful fractional precision in the position currency. */
-export function formatUnitPrice(value: number, currency: "BRL" | "USD" | "EUR") {
-  return new Intl.NumberFormat("en-GB", { style: "currency", currency, currencyDisplay: "code", minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(value);
+export function formatUnitPrice(value: number, currency: "BRL" | "USD" | "EUR", locale = "en-GB") {
+  return new Intl.NumberFormat(locale, { style: "currency", currency, currencyDisplay: "code", minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(value);
 }

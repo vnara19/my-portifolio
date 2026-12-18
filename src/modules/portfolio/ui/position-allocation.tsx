@@ -1,8 +1,13 @@
+"use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 
 import { englishLabel } from "@/lib/english-labels";
 import type { PresentSlot } from "@/modules/portfolio/domain/position-history";
 import { categoryColor } from "@/modules/portfolio/presentation/category-colors";
-import { formatBrl, formatSharePercent } from "@/modules/portfolio/presentation/portfolio-format";
+
 
 
 export function PositionAllocation({
@@ -14,16 +19,18 @@ export function PositionAllocation({
   selectedMonth: string;
   classTotals: Record<string, number>;
 }) {
+ const { formatSharePercent, formatBrl } = useFormatters();
+
+ const tr = useT();
+
   const sameMonth = slot?.month === selectedMonth;
 
   return (
     <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-6" aria-labelledby="allocation-title">
-      <h2 id="allocation-title" className="text-base font-semibold tracking-[-0.025em]">Allocation
-      </h2>
+      <h2 id="allocation-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Allocation")}</h2>
 
       {!slot || slot.allocations.length === 0 ? (
-        <div className="mt-5 grid h-[120px] place-items-center rounded-xl border border-dashed border-border/70 text-[11px] text-muted-foreground">Position without an allocation
-        </div>
+        <div className="mt-5 grid h-[120px] place-items-center rounded-xl border border-dashed border-border/70 text-[11px] text-muted-foreground">{tr("Position without an allocation")}</div>
       ) : (
         <>
           <div aria-hidden="true" className="mt-5 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full">
@@ -48,9 +55,9 @@ export function PositionAllocation({
                     style={{ backgroundColor: categoryColor(slice.assetClass) }}
                   />
                   <div className="min-w-0">
-                    <p className="text-xs text-foreground/90">{englishLabel(slice.assetClass)}</p>
+                    <p className="text-xs text-foreground/90">{tr(englishLabel(slice.assetClass))}</p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {[slice.subclass, slice.duration].filter((part) => part && part !== "-").join(" · ") || "No subclass"}
+                      {[slice.subclass, slice.duration].filter((part) => part && part !== "-").join(" · ") || tr("No subclass")}
                     </p>
                   </div>
                   <div className="ml-auto shrink-0 text-right">
@@ -58,7 +65,7 @@ export function PositionAllocation({
                     <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">{formatBrl(slice.valueBrl)}</p>
                     {classShare !== null ? (
                       <p className="mt-0.5 text-[10px] text-muted-foreground">
-                        {formatSharePercent(classShare)} of {englishLabel(slice.assetClass)}
+                        {formatSharePercent(classShare)} {" " + tr("of") + " "}{tr(englishLabel(slice.assetClass))}
                       </p>
                     ) : null}
                   </div>

@@ -65,7 +65,7 @@ function createAuth() {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === "/update-user" && ctx.body && ["reportingCurrency", "enabledCurrencies", "riskFreeRate"].some(field => field in ctx.body)) throw new APIError("FORBIDDEN", { message: "Change portfolio preferences in Settings." });
+        if (ctx.path === "/update-user" && ctx.body && ["locale", "reportingCurrency", "enabledCurrencies", "riskFreeRate"].some(field => field in ctx.body)) throw new APIError("FORBIDDEN", { message: "Change portfolio preferences in Settings." });
         if (["/account-email", "/change-email"].includes(ctx.path) || ctx.path === "/update-user" && ctx.body && "email" in ctx.body) {
           throw new APIError("FORBIDDEN", { message: "The account email cannot be changed." });
         }
@@ -107,6 +107,7 @@ function createAuth() {
       }),
     },
     user: { modelName: "user", additionalFields: {
+      locale: { type: "string", required: false, input: true },
       reportingCurrency: { type: "string", required: false, input: true },
       enabledCurrencies: { type: "string[]", required: false, input: true },
       riskFreeRate: { type: "number", required: false, input: true, transform: { output: value => Number(value) } },

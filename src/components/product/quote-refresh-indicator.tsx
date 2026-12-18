@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import Link from "next/link";
 
@@ -14,6 +16,8 @@ import type { QuoteRefreshSummary } from "@/modules/quotes/domain/quote-refresh"
 
 
 export function QuoteRefreshIndicator({ summary: serverSummary }: { summary: QuoteRefreshSummary | null }) {
+ const tr = useT();
+
   const { client, summary, time, hasIssues, issueText, onDataChanged } = useQuoteRefresh(serverSummary);
 
   const pathname = usePathname();
@@ -45,9 +49,9 @@ export function QuoteRefreshIndicator({ summary: serverSummary }: { summary: Quo
     };
   }, [onDataChanged, serverSummary]);
 
-  const longLabel = client.running ? "Checking quotes…" : time?.long ?? (summary?.lastUpdatedAt ? null : "Quotes not updated yet");
-  const shortLabel = client.running ? "Checking…" : time?.short ?? (summary?.lastUpdatedAt ? null : "—");
-  const title = [time ? `Quotes last updated on ${time.absolute}` : null, issueText]
+  const longLabel = client.running ? tr("Checking quotes…") : time?.long ?? (summary?.lastUpdatedAt ? null : tr("Quotes not updated yet"));
+  const shortLabel = client.running ? tr("Checking…") : time?.short ?? (summary?.lastUpdatedAt ? null : "—");
+  const title = [time ? tr("Quotes last updated on {0}", {0:time.absolute}) : null, issueText]
     .filter(Boolean)
     .join(". ");
 
@@ -57,7 +61,7 @@ export function QuoteRefreshIndicator({ summary: serverSummary }: { summary: Quo
       href="/posicoes/cotacoes"
       data-testid="quote-refresh"
       title={title || undefined}
-      aria-label={[longLabel ?? "Quotes", issueText].filter(Boolean).join(". ")}
+      aria-label={[longLabel ?? tr("Quotes"), issueText].filter(Boolean).join(". ")}
       className="relative flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-card/70 px-1 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary md:px-3"
     >
       <span
@@ -66,7 +70,7 @@ export function QuoteRefreshIndicator({ summary: serverSummary }: { summary: Quo
           longLabel === null && "invisible",
         )}
       >
-        {longLabel ?? "Updated 10 min ago"}
+        {longLabel ?? tr("Updated 10 min ago")}
       </span>
       <span
         aria-hidden="true"
@@ -75,7 +79,7 @@ export function QuoteRefreshIndicator({ summary: serverSummary }: { summary: Quo
           shortLabel === null && "invisible",
         )}
       >
-        {shortLabel ?? "10 min"}
+        {shortLabel ?? tr("10 min")}
       </span>
       {unreadIssue ? (
         <span

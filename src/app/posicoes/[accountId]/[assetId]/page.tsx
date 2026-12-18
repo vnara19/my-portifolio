@@ -1,3 +1,4 @@
+import { getServerT } from "@/lib/i18n/server";
 import { getReportingCurrency } from "@/modules/portfolio/application/reporting-preference";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -21,12 +22,13 @@ type PositionPageProps = {
 };
 
 export async function generateMetadata({ params }: PositionPageProps): Promise<Metadata> {
+  const tr=await getServerT();
   const { assetId } = await params;
   const asset = await (await getUserDb())
     ?.asset.findUnique({ where: { id: assetId }, select: { name: true, ticker: true } })
     .catch(() => null);
 
-  return { title: asset ? positionTitle(asset.name, asset.ticker) : "Position" };
+  return { title: asset ? positionTitle(asset.name, asset.ticker) : tr("Position") };
 }
 
 

@@ -1,3 +1,6 @@
+"use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { englishLabel } from "@/lib/english-labels";
 import type { Icon } from "@phosphor-icons/react/dist/lib/types";
@@ -46,12 +49,14 @@ export function RateBar({
   label?: string;
   className?: string;
 }) {
+ const tr = useT();
+
   const width = Math.min(Math.max(rate, 0), 100);
 
   return (
     <span
       role="meter"
-      aria-label={englishLabel(label)}
+      aria-label={tr(englishLabel(label))}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={width}
@@ -89,12 +94,14 @@ export function SummaryCard({
   testId: string;
   children?: ReactNode;
 }) {
+ const tr = useT();
+
   return (
     <KpiCard
       dense
       tone={tone === "spent" ? "spent" : "neutral"}
       icon={<IconComponent aria-hidden="true" size={18} weight="duotone" />}
-      label={englishLabel(label)}
+      label={tr(englishLabel(label))}
       value={formatCents(cents, { signed })}
       valueClassName={valueClassName ?? "text-foreground"}
       valueData={{ "data-cents": cents }}

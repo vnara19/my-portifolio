@@ -1,4 +1,8 @@
 "use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 import type { PriceHistory } from '@/modules/quotes/domain/price-history';
 import type { PositionTransactionView } from '../application/get-position-history';
 import { positionTrailingHistory } from '../domain/position-trailing-history';
@@ -13,7 +17,7 @@ import { Area, AreaChart, Line, ReferenceArea, ReferenceLine, ResponsiveContaine
 
 import { cn } from "@/lib/utils";
 import type { HistorySlot } from "@/modules/portfolio/domain/position-history";
-import { formatSharePercent } from "@/modules/portfolio/presentation/portfolio-format";
+
 import { monthLabel } from "@/modules/portfolio/presentation/position-page";
 import { useTouchTooltip } from "@/modules/portfolio/ui/use-touch-tooltip";
 
@@ -44,6 +48,8 @@ export function PositionEvolutionChart({
 
   scopeLabel: "account" | "all";
 }) {
+ const tr = useT();
+
  const { formatBrl } = usePositionMoney();
 
   const touch = useTouchTooltip();
@@ -96,22 +102,20 @@ export function PositionEvolutionChart({
 
   return (
     <div>
-      <p className="mb-3 text-xs text-muted-foreground">TWR</p>
+      <p className="mb-3 text-xs text-muted-foreground">{tr("TWR")}</p>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <ul aria-label="Legend" className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <ul aria-label={tr("Legend")} className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <span className="h-0.5 w-3.5 rounded-full bg-primary" />Position value
-          </li>
+            <span className="h-0.5 w-3.5 rounded-full bg-primary" />{tr("Position value")}</li>
           {hasApplied ? (
             <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground" data-testid="applied-legend">
               <span className="w-3.5 border-t border-dashed border-muted-foreground" />
-              {appliedEstimated ? "Invested amount (estimated)" : "Invested amount"}
+              {appliedEstimated ? tr("Invested amount (estimated)") : tr("Invested amount")}
             </li>
           ) : null}
           {missingRuns.length > 0 ? (
             <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <span className="size-2.5 rounded-[3px] border border-border" style={{ backgroundColor: GAP_FILL }} />No reporting month in history
-            </li>
+              <span className="size-2.5 rounded-[3px] border border-border" style={{ backgroundColor: GAP_FILL }} />{tr("No reporting month in history")}</li>
           ) : null}
         </ul>
 
@@ -119,7 +123,7 @@ export function PositionEvolutionChart({
       </div>
 
 
-      {returns[selectedPeriod].points.length||selectedPeriod==='1m'?<PositionTrailingChart points={returns[selectedPeriod].points}/>:<div className="h-[300px] w-full" data-testid="position-evolution-chart" {...touch.containerProps}>
+      {returns[selectedPeriod].points.length||selectedPeriod==='1m' ? <PositionTrailingChart points={returns[selectedPeriod].points}/> : <div className="h-[300px] w-full" data-testid="position-evolution-chart" {...touch.containerProps}>
         <ResponsiveContainer height="100%" width="100%">
           <AreaChart
             data={rows.slice(range[0], range[1] + 1)}
@@ -186,7 +190,7 @@ export function PositionEvolutionChart({
             />
             <Area
               dataKey="value"
-              name="Position value"
+              name={tr("Position value")}
               type="monotone"
               stroke="var(--primary)"
               strokeWidth={2}
@@ -198,7 +202,7 @@ export function PositionEvolutionChart({
             {hasApplied ? (
               <Line
                 dataKey="applied"
-                name="Invested amount"
+                name={tr("Invested amount")}
                 type="stepAfter"
                 stroke="var(--muted-foreground)"
                 strokeOpacity={0.8}
@@ -227,7 +231,7 @@ export function PositionEvolutionChart({
           </AreaChart>
         </ResponsiveContainer>
       </div>}
-        {returns[selectedPeriod].percent===null?<p role="status" className="mt-3 text-center text-xs text-muted-foreground">Not enough daily history to calculate this return.</p>:null}
+        {returns[selectedPeriod].percent===null ? <p role="status" className="mt-3 text-center text-xs text-muted-foreground">{tr("Not enough daily history to calculate this return.")}</p> : null}
         <div className="mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
           {PRESETS.map((preset) => (
             <button
@@ -237,7 +241,7 @@ export function PositionEvolutionChart({
               onClick={() => { setSelectedPeriod(preset.key); applyPreset(preset.months); }}
               className={`rounded-md px-2.5 py-1 text-[11px] font-medium outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 ${selectedPeriod === preset.key ? "bg-white/[0.06] text-foreground" : "text-muted-foreground"}`}
             >
-              {englishLabel(preset.label)}
+              {tr(englishLabel(preset.label))}
               <span className={cn("mt-1 block font-mono text-[10px]", gainLabel(preset.key).startsWith("-") ? "text-destructive" : "text-primary")}>{gainLabel(preset.key)}</span>
             </button>
           ))}
@@ -357,22 +361,26 @@ function EvolutionTooltip({
   row: EvolutionRow;
   scopeLabel: "account" | "all";
 }) {
+ const { formatSharePercent } = useFormatters();
+
+ const tr = useT();
+
  const { formatBrl } = usePositionMoney();
 
   const slot = row.slot;
 
   return (
     <div className="max-w-[260px] rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
-      <p className="text-[11px] font-medium text-foreground">{englishLabel(row.label)}</p>
+      <p className="text-[11px] font-medium text-foreground">{tr(englishLabel(row.label))}</p>
       {slot.kind === "missing" ? (
-        <p className="mt-1 text-[11px] text-muted-foreground">No reporting month in history</p>
+        <p className="mt-1 text-[11px] text-muted-foreground">{tr("No reporting month in history")}</p>
       ) : slot.kind === "absent" ? (
         <>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {scopeLabel === "account" ? "Outside this account" : "Outside the portfolio"}
+            {scopeLabel === "account" ? tr("Outside this account") : tr("Outside the portfolio")}
           </p>
           {slot.elsewhere.length > 0 ? (
-            <p className="mt-0.5 text-[10px] text-muted-foreground">In {slot.elsewhere.join(", ")}</p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">{tr("In") + " "}{slot.elsewhere.join(", ")}</p>
           ) : null}
         </>
       ) : (
@@ -381,14 +389,14 @@ function EvolutionTooltip({
           <div className={cn("mt-2 space-y-1")}>
             {slot.appliedBrl !== null ? (
               <>
-                <TooltipRow label="Invested amount" value={formatBrl(slot.appliedBrl)} />
-                <TooltipRow label="Total Gain" value={formatBrl(slot.gainBrl ?? slot.valueBrl - slot.appliedBrl)} />
+                <TooltipRow label={tr("Invested amount")} value={formatBrl(slot.appliedBrl)} />
+                <TooltipRow label={tr("Total Gain")} value={formatBrl(slot.gainBrl ?? slot.valueBrl - slot.appliedBrl)} />
               </>
             ) : null}
-            <TooltipRow label="Allocation" value={formatSharePercent(slot.share)} />
+            <TooltipRow label={tr("Allocation")} value={formatSharePercent(slot.share)} />
           </div>
           {scopeLabel === "all" ? (
-            <p className="mt-1.5 text-[10px] text-muted-foreground">In {slot.accounts.join(", ")}</p>
+            <p className="mt-1.5 text-[10px] text-muted-foreground">{tr("In") + " "}{slot.accounts.join(", ")}</p>
           ) : null}
         </>
       )}
@@ -397,9 +405,11 @@ function EvolutionTooltip({
 }
 
 function TooltipRow({ label, value }: { label: string; value: string }) {
+ const tr = useT();
+
   return (
     <div className="flex items-center gap-3">
-      <span className="text-[10px] text-muted-foreground">{englishLabel(label)}</span>
+      <span className="text-[10px] text-muted-foreground">{tr(englishLabel(label))}</span>
       <span className="ml-auto font-mono text-[10px] text-muted-foreground">{value}</span>
     </div>
   );

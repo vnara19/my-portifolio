@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { englishLabel } from "@/lib/english-labels";
 
@@ -34,6 +36,8 @@ export function MultiSelectFilter({
 
   multiple?: boolean;
 }) {
+ const tr = useT();
+
   const [open, setOpen] = useState(false);
 
   return (
@@ -54,9 +58,7 @@ export function MultiSelectFilter({
     >
       <ComboboxTrigger
         aria-label={
-          selected.length > 0
-            ? `${englishLabel(label)} ${selected.length} ${selected.length === 1 ? "selected" : "selected"}`
-            : label
+          selected.length > 0 ? `${englishLabel(label)} ${selected.length} ${selected.length === 1 ? "selected" : "selected"}` : tr(label)
         }
         className={cn(
           "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/50",
@@ -65,7 +67,7 @@ export function MultiSelectFilter({
             : "border-border bg-card/60 text-muted-foreground hover:text-foreground data-popup-open:text-foreground",
         )}
       >
-        {englishLabel(label)}
+        {tr(englishLabel(label))}
         {selected.length > 0 ? (
           <span className="rounded-full bg-primary px-1.5 font-mono text-[10px] text-primary-foreground">
             {selected.length}
@@ -78,10 +80,10 @@ export function MultiSelectFilter({
           weight="bold"
         />
       </ComboboxTrigger>
-      <ComboboxContent aria-label={`Filter by ${englishLabel(label)}`} className="w-[max(var(--anchor-width),14rem)]">
+      <ComboboxContent aria-label={tr("Filter by {0}", {"0": String(englishLabel(label))})} className="w-[max(var(--anchor-width),14rem)]">
 
-        <ComboboxSearch aria-label={`Search in ${englishLabel(label)}`} placeholder="Search" />
-        <ComboboxEmpty>No options found</ComboboxEmpty>
+        <ComboboxSearch aria-label={tr("Search in {0}", {"0": String(englishLabel(label))})} placeholder={tr("Search")} />
+        <ComboboxEmpty>{tr("No options found")}</ComboboxEmpty>
         <ComboboxList>
           {(option: string) => (
             <ComboboxItem key={option} value={option} indicator={multiple ? "checkbox" : "check"}>
@@ -100,8 +102,7 @@ export function MultiSelectFilter({
                 onChange([]);
               }}
               className="flex w-full items-center rounded-lg px-2.5 py-2 text-[11px] text-muted-foreground outline-none transition-colors select-none hover:bg-white/[0.06] hover:text-foreground focus-visible:bg-white/[0.06] focus-visible:text-foreground"
-            >Clear selection
-            </button>
+            >{tr("Clear selection")}</button>
           </ComboboxFooter>
         ) : null}
       </ComboboxContent>

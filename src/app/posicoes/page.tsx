@@ -1,3 +1,4 @@
+import { getServerT } from "@/lib/i18n/server";
 import { getOverviewData } from "@/modules/portfolio/application/get-overview-data";
 import { getCashPanel } from "@/modules/portfolio/application/get-cash-panel";
 import { getDividendAssets } from "@/modules/portfolio/application/dividends";
@@ -17,9 +18,9 @@ import { PositionsWorkspace } from "@/modules/portfolio/ui/positions-workspace";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Positions",
-};
+export async function generateMetadata(): Promise<Metadata> { const tr=await getServerT(); return {
+  title: tr("Positions"),
+}; }
 
 export default async function PositionsPage({
   searchParams,

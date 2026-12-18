@@ -1,4 +1,8 @@
 "use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 import { usePositionMoney } from "./position-money-context";
 
 import { englishLabel } from "@/lib/english-labels";
@@ -9,8 +13,8 @@ import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis
 
 import { cn } from "@/lib/utils";
 import type { HistorySlot } from "@/modules/portfolio/domain/position-history";
-import { formatPercent } from "@/modules/portfolio/presentation/portfolio-format";
-import { monthLabel } from "@/modules/portfolio/presentation/position-page";
+
+
 import { useTouchTooltip } from "@/modules/portfolio/ui/use-touch-tooltip";
 
 type ChangeRow = {
@@ -38,6 +42,11 @@ export function BalanceChangeChart({
   selectedMonth: string;
   scope: "account" | "all";
 }) {
+ const { monthLabel } = useFormatters();
+ const { formatPercent } = useFormatters();
+
+ const tr = useT();
+
  const { formatBrl, formatSignedBrl } = usePositionMoney();
 
   const touch = useTouchTooltip();
@@ -69,31 +78,26 @@ export function BalanceChangeChart({
 
   if (!allRows.some((row) => row.change !== null)) {
     return (
-      <div className="grid h-[220px] place-items-center rounded-xl border border-dashed border-border/70 px-6 text-center text-[11px] leading-5 text-muted-foreground">No consecutive reporting months to compare.
-      </div>
+      <div className="grid h-[220px] place-items-center rounded-xl border border-dashed border-border/70 px-6 text-center text-[11px] leading-5 text-muted-foreground">{tr("No consecutive reporting months to compare.")}</div>
     );
   }
 
   return (
     <div data-testid="balance-change-chart">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <ul aria-label="Legend" className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <ul aria-label={tr("Legend")} className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span className="size-2.5 rounded-[3px] bg-chart-up" />Return
-        </li>
+          <span className="size-2.5 rounded-[3px] bg-chart-up" />{tr("Return")}</li>
         <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span className="size-2.5 rounded-[3px] bg-chart-down" />Negative return
-        </li>
+          <span className="size-2.5 rounded-[3px] bg-chart-down" />{tr("Negative return")}</li>
         <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span className="size-2.5 rounded-[3px] bg-foreground/30" />Contributions and withdrawals
-        </li>
+          <span className="size-2.5 rounded-[3px] bg-foreground/30" />{tr("Contributions and withdrawals")}</li>
         {hasMixed ? (
           <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <span className="size-2.5 rounded-[3px] bg-foreground/60" />Change without recorded transactions
-          </li>
+            <span className="size-2.5 rounded-[3px] bg-foreground/60" />{tr("Change without recorded transactions")}</li>
         ) : null}
       </ul>
-      <div role="group" aria-label="Monthly change period" className="flex items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
+      <div role="group" aria-label={tr("Monthly change period")} className="flex items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
         {PERIODS.map((option) => (
           <button
             key={option.key}
@@ -105,7 +109,7 @@ export function BalanceChangeChart({
               period === option.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {englishLabel(option.label)}
+            {tr(englishLabel(option.label))}
           </button>
         ))}
       </div>
@@ -148,44 +152,44 @@ export function BalanceChangeChart({
 
               return (
                 <div className="max-w-[240px] rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
-                  <p className="text-[11px] font-medium text-foreground">{englishLabel(row.label)}</p>
+                  <p className="text-[11px] font-medium text-foreground">{tr(englishLabel(row.label))}</p>
                   {slot.kind === "missing" ? (
-                    <p className="mt-1 text-[11px] text-muted-foreground">No reporting month in history</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{tr("No reporting month in history")}</p>
                   ) : slot.kind === "absent" ? (
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      {scope === "account" ? "Outside this account" : "Outside the portfolio"}
+                      {scope === "account" ? tr("Outside this account") : tr("Outside the portfolio")}
                     </p>
                   ) : slot.step ? (
                     <>
                       <p className="mt-1 font-mono text-xs text-foreground">{formatSignedBrl(slot.step.changeBrl)}</p>
                       <p className="mt-1 text-[10px] text-muted-foreground">
                         {slot.step.changePercent !== null ? `${formatPercent(slot.step.changePercent)} ` : ""}
-                        since {monthLabel(slot.step.fromMonth)}· balance {formatBrl(slot.valueBrl)}
+                        {tr("since") + " "}{monthLabel(slot.step.fromMonth)}{tr("· balance") + " "}{formatBrl(slot.valueBrl)}
                       </p>
                       {row.flow !== null ? (
                         <div className="mt-2 space-y-0.5 text-[10px]">
-                          <p className="flex justify-between gap-4 text-muted-foreground">Contributions and withdrawals <span className="font-mono text-foreground">{formatSignedBrl(row.flow)}</span>
+                          <p className="flex justify-between gap-4 text-muted-foreground">{tr("Contributions and withdrawals") + " "}<span className="font-mono text-foreground">{formatSignedBrl(row.flow)}</span>
                           </p>
-                          <p className="flex justify-between gap-4 text-muted-foreground">Return <span className="font-mono text-foreground">{formatSignedBrl(row.income ?? 0)}</span>
+                          <p className="flex justify-between gap-4 text-muted-foreground">{tr("Return") + " "}<span className="font-mono text-foreground">{formatSignedBrl(row.income ?? 0)}</span>
                           </p>
                         </div>
                       ) : null}
                     </>
                   ) : (
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      {slot.entryBrl !== null ? "Back" : "Opening"} com {formatBrl(slot.valueBrl)}
+                      {slot.entryBrl !== null ? tr("Back") : tr("Opening")} {" " + tr("with") + " "}{formatBrl(slot.valueBrl)}
                     </p>
                   )}
                 </div>
               );
             }}
           />
-          <Bar dataKey="flow" name="Contributions and withdrawals" stackId="change" maxBarSize={28}>
+          <Bar dataKey="flow" name={tr("Contributions and withdrawals")} stackId="change" maxBarSize={28}>
             {rows.map((row) => (
               <Cell key={row.month} fill="var(--foreground)" fillOpacity={row.month === selectedMonth ? 0.42 : 0.2} />
             ))}
           </Bar>
-          <Bar dataKey="income" name="Return" stackId="change" maxBarSize={28}>
+          <Bar dataKey="income" name={tr("Return")} stackId="change" maxBarSize={28}>
             {rows.map((row) => (
               <Cell
                 key={row.month}
@@ -194,7 +198,7 @@ export function BalanceChangeChart({
               />
             ))}
           </Bar>
-          <Bar dataKey="mixed" name="Balance change" stackId="change" maxBarSize={28}>
+          <Bar dataKey="mixed" name={tr("Balance change")} stackId="change" maxBarSize={28}>
             {rows.map((row) => (
               <Cell key={row.month} fill="var(--foreground)" fillOpacity={row.month === selectedMonth ? 0.75 : 0.45} />
             ))}

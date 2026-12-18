@@ -1,4 +1,8 @@
 "use client";
+import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 import {useMemo,useState} from 'react';
 import {CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 import {pairedDailyReturns,dailyRollingVolatility,dailyVolatilityForPeriod} from '../domain/volatility';
@@ -7,13 +11,19 @@ import {DRAWDOWN_PERIODS,type DrawdownPeriod} from '../domain/drawdown';
 import type {AssetDrawdownSeries} from '../domain/asset-drawdown';
 import type {TwrObservation} from '../domain/time-weighted-return';
 import type {Sp500Benchmark} from '@/modules/quotes/application/sp500-benchmark';
-import {formatChartDay} from '../presentation/chart-date';
+
 import {useReportingCurrency} from './reporting-currency-context';
 import {useTouchTooltip} from './use-touch-tooltip';
 import {AnalysisChartControls,AnalysisSummaryTable,type AnalysisView} from './analysis-chart-controls';
 import {AnalysisSeriesLegend,useAnalysisSeriesSelection,ANALYSIS_BASE_SERIES} from './analysis-series-legend';
 const pct=(value:number|null)=>value===null?'—':`${(Math.abs(value)<1e-8?0:value).toFixed(2)}%`;
 export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observations:TwrObservation[];benchmark:Sp500Benchmark;asOf:string;assets?:AssetDrawdownSeries[]}){
+ const { formatChartDay } = useFormatters();
+
+ const intl = useIntlLocale();
+
+ const tr = useT();
+
  const currency=useReportingCurrency(),touch=useTouchTooltip(),selection=useAnalysisSeriesSelection();
  const {visible,detailId}=selection;
  const [period,setPeriod]=useState<DrawdownPeriod>('All');
@@ -55,23 +65,23 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
   const history=dailyRollingVolatility(returns,asOf,period);
   return {...entry,current:history.at(-1)?.[key]??null,periodValue:dailyVolatilityForPeriod(returns,asOf,period)[key]};
  },[view,detailId,assets,visible,assetDaily,daily,asOf,period]);
- return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label="Volatility">
-  <AnalysisChartControls title="Volatility" help="Annualized volatility in your reporting currency. Lines use 21 market-session TWR returns; the table uses all sessions in each full period. Click a legend item to show or hide its line." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Volatility period"/>
-  <p className="mt-2 text-xs text-muted-foreground">TWR · {currency}</p>
-  {view==='Chart'?<>
+ return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label={tr("Volatility")}>
+  <AnalysisChartControls title={tr("Volatility")} help="Annualized volatility in your reporting currency. Lines use 21 market-session TWR returns; the table uses all sessions in each full period. Click a legend item to show or hide its line." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Volatility period"/>
+  <p className="mt-2 text-xs text-muted-foreground">{tr("TWR ·") + " "}{currency}</p>
+  {view==='Chart' ? <>
    <div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{hasData?<ResponsiveContainer width="100%" height="100%"><LineChart data={points} margin={{left:0,right:8,top:10,bottom:0}}>
     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/>
-    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={day=>new Intl.DateTimeFormat('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(day))}/>
+    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={day=>new Intl.DateTimeFormat(intl,{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(day))}/>
     <YAxis domain={[0,'auto']} tickCount={10} interval={0} minTickGap={20} width={48} tick={{fontSize:10}} tickFormatter={value=>`${value}%`}/>
     <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="max-w-[min(320px,80vw)] rounded-xl border border-border bg-popover p-3 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p>{payload.map(item=><p key={String(item.dataKey)} style={{color:item.color}}>{item.name}: {pct(typeof item.value==='number'?item.value:null)}</p>)}</div>}/>
-    {active.map(entry=><Line key={entry.id} dataKey={entry.id} name={entry.name} stroke={entry.color} dot={false} strokeWidth={entry.id==='benchmark'?1.5:2} isAnimationActive={false} connectNulls={false}/>)}
-   </LineChart></ResponsiveContainer>:<div role="status" className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">{active.length?'Not enough data for this period.':'Choose an item in the legend to show its volatility.'}</div>}</div>
-   {hasData&&active.some(entry=>!available.has(entry.id))?<p role="status" className="mt-2 text-center text-xs text-muted-foreground">Some selected series have no data for this period.</p>:null}
-   <AnalysisSeriesLegend entries={entries} available={available} selection={selection} label="Volatility series" metric="Volatility"/>
+    {active.map(entry=><Line key={entry.id} dataKey={entry.id} name={entry.id === "portfolio" || entry.id === "benchmark" ? tr(entry.name) : entry.name} stroke={entry.color} dot={false} strokeWidth={entry.id==='benchmark'?1.5:2} isAnimationActive={false} connectNulls={false}/>)}
+   </LineChart></ResponsiveContainer>:<div role="status" className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">{active.length?tr("Not enough data for this period."):tr("Choose an item in the legend to show its volatility.")}</div>}</div>
+   {hasData&&active.some(entry=>!available.has(entry.id))?<p role="status" className="mt-2 text-center text-xs text-muted-foreground">{tr("Some selected series have no data for this period.")}</p>:null}
+   <AnalysisSeriesLegend entries={entries} available={available} selection={selection} label={tr("Volatility series")} metric="Volatility"/>
    {inspected?<div role="status" className="mt-3 text-center text-xs leading-5">
-    <p className="font-medium" style={{color:inspected.color}}>{inspected.name}</p>
-    {inspected.current===null&&inspected.periodValue===null?<p className="text-muted-foreground">Not enough data for this period.</p>:<div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-muted-foreground"><p>Volatility at Period End: <span className="font-mono">{pct(inspected.current)}</span></p><p>Period Volatility: <span className="font-mono">{pct(inspected.periodValue)}</span></p></div>}
+    <p className="font-medium" style={{color:inspected.color}}>{inspected.id === "portfolio" || inspected.id === "benchmark" ? tr(inspected.name) : inspected.name}</p>
+    {inspected.current===null&&inspected.periodValue===null?<p className="text-muted-foreground">{tr("Not enough data for this period.")}</p>:<div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-muted-foreground"><p>{tr("Volatility at Period End:") + " "}<span className="font-mono">{pct(inspected.current)}</span></p><p>{tr("Period Volatility:") + " "}<span className="font-mono">{pct(inspected.periodValue)}</span></p></div>}
    </div>:null}
-  </>:<AnalysisSummaryTable caption={`Annualized daily volatility in ${currency} for each full calendar period. Includes Portfolio, S&P 500 and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
+  </> : <AnalysisSummaryTable caption={`Annualized daily volatility in ${currency} for each full calendar period. Includes Portfolio, S&P 500 and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
  </section>;
 }

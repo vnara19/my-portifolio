@@ -25,13 +25,13 @@ function queryOf(search: string | URLSearchParams) {
 }
 
 
-export function monthLabel(month: string) {
-  return formatMonthCompact(monthFromKey(month));
+export function monthLabel(month: string, locale = "en-GB") {
+  return formatMonthCompact(monthFromKey(month), locale);
 }
 
 
-export function monthRangeLabel(first: string, last: string) {
-  return first === last ? monthLabel(first) : `${monthLabel(first)} a ${monthLabel(last)}`;
+export function monthRangeLabel(first: string, last: string, locale = "en-GB") {
+  return first === last ? monthLabel(first, locale) : `${monthLabel(first, locale)}${locale === "pt-BR" ? " a " : " to "}${monthLabel(last, locale)}`;
 }
 
 
@@ -41,16 +41,16 @@ export function quantityUnit(quoteSymbol: string | null, ticker: string | null) 
 }
 
 
-export function formatQuantity(quantity: number, quoteSymbol: string | null, ticker: string | null) {
+export function formatQuantity(quantity: number, quoteSymbol: string | null, ticker: string | null, locale = "en-GB") {
   if (quoteSymbol === "USD") {
-    return `US$ ${formatUsd(quantity)}`;
+    return `US$ ${formatUsd(quantity, locale)}`;
   }
 
-  return `${quantity.toLocaleString("en-GB", { maximumFractionDigits: 8 })} ${quantityUnit(quoteSymbol, ticker)}`;
+  return `${quantity.toLocaleString(locale, { maximumFractionDigits: 8 })} ${locale === "pt-BR" && quantityUnit(quoteSymbol, ticker) === "titles" ? "títulos" : quantityUnit(quoteSymbol, ticker)}`;
 }
 
-export function formatUsd(value: number) {
-  return value.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export function formatUsd(value: number, locale = "en-GB") {
+  return value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 

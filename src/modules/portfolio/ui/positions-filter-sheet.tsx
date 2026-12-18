@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { englishLabel } from "@/lib/english-labels";
 
@@ -39,31 +41,31 @@ export function PositionsFilterSheet({
   className?: string;
   testId?: string;
 }) {
+ const tr = useT();
+
   const active = groups.reduce((total, group) => total + group.selected.length, additionalActiveCount);
 
   return (
     <BottomSheet
-      title="Filters"
+      title={tr("Filters")}
       testId={testId}
       trigger={
         <BottomSheetTrigger
-          aria-label={active > 0 ? `Filters, ${active} active` : "Filters"}
+          aria-label={active > 0 ? tr("Filters, {0} active", {"0": String(active)}) : tr("Filters")}
           className={cn(
             "inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50",
             active > 0 ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-card/60 text-foreground",
             className,
           )}
         >
-          <FunnelSimpleIcon aria-hidden="true" size={15} weight="bold" />Filters
-          {active > 0 ? (
+          <FunnelSimpleIcon aria-hidden="true" size={15} weight="bold" />{tr("Filters")}{active > 0 ? (
             <span className="rounded-full bg-primary px-1.5 font-mono text-[10px] text-primary-foreground">{active}</span>
           ) : null}
         </BottomSheetTrigger>
       }
       footer={
         <>
-          <button type="button" onClick={onClear} disabled={active === 0} className={sheetButton({ variant: "secondary" })}>Clear
-          </button>
+          <button type="button" onClick={onClear} disabled={active === 0} className={sheetButton({ variant: "secondary" })}>{tr("Clear")}</button>
           <BottomSheetClose className={sheetButton({ variant: "primary" })}>{resultLabel(resultCount)}</BottomSheetClose>
         </>
       }
@@ -73,7 +75,7 @@ export function PositionsFilterSheet({
         .map((group) => (
           <ChipGroup
             key={group.key}
-            label={englishLabel(group.label)}
+            label={tr(englishLabel(group.label))}
             count={group.selected.length}
             subtle={group.subtle}
             options={group.options.map((option) => ({ key: option, label: group.formatOption?.(option) ?? option }))}
@@ -108,10 +110,12 @@ function ChipGroup({
   onToggle: (key: string) => void;
   subtle?: boolean;
 }) {
+ const tr = useT();
+
   return (
     <fieldset>
       <legend className="mb-2 flex items-center gap-2 text-[10px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-        {englishLabel(label)}
+        {tr(englishLabel(label))}
         {count > 0 ? <span className="rounded-full bg-primary/15 px-1.5 font-mono text-[10px] text-primary">{count}</span> : null}
       </legend>
       <div className="flex flex-wrap gap-1.5">
@@ -133,7 +137,7 @@ function ChipGroup({
                   : "border-border bg-background/40 text-muted-foreground hover:text-foreground",
               )}
             >
-              {englishLabel(option.label)}
+              {tr(englishLabel(option.label))}
             </button>
           );
         })}

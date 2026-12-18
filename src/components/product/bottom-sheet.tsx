@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 /** Shared mobile sheet with safe-area padding and optional confirm/clear footer controls. */
 
@@ -72,6 +74,8 @@ export function BottomSheet({
   onOpenChange?: (open: boolean) => void;
   testId?: string;
 }) {
+ const tr = useT();
+
   const slots = sheet({ footed: footer !== undefined });
 
   return (
@@ -83,8 +87,8 @@ export function BottomSheet({
           <Drawer.Popup data-testid={testId} className={slots.popup()}>
             <div aria-hidden="true" className={slots.handle()} />
             <div className={slots.header()}>
-              <Drawer.Title className={slots.title()}>{title}</Drawer.Title>
-              <Drawer.Close aria-label="Close" className={slots.close()}>
+              <Drawer.Title className={slots.title()}>{tr(title)}</Drawer.Title>
+              <Drawer.Close aria-label={tr("Close")} className={slots.close()}>
                 <XIcon aria-hidden="true" size={15} weight="bold" />
               </Drawer.Close>
             </div>

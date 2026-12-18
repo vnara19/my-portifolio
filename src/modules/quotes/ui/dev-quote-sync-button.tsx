@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/ssr";
 import { useRouter } from "next/navigation";
@@ -14,6 +16,8 @@ type DevSyncResponse = { ok: boolean; state: string; lines?: string[]; message?:
 
 
 export function DevQuoteSyncButton({ className }: { className?: string }) {
+ const tr = useT();
+
   const router = useRouter();
   const [running, setRunning] = useState(false);
 
@@ -50,7 +54,7 @@ export function DevQuoteSyncButton({ className }: { className?: string }) {
   return (
     <Button variant="outline" onClick={() => void sync()} disabled={running} className={className}>
       <ArrowClockwiseIcon aria-hidden="true" className={running ? "animate-spin motion-reduce:animate-none" : undefined} />
-      {running ? "Updating…" : "Update quotes (dev)"}
+      {running ? tr("Updating…") : tr("Update quotes (dev)")}
     </Button>
   );
 }

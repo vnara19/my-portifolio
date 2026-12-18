@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 import { usePositionMoney } from "./position-money-context";
 
 import { englishLabel } from "@/lib/english-labels";
@@ -34,11 +36,13 @@ export function ChangeKpiCard({
   testId?: string;
   footer?: ReactNode;
 }) {
+ const tr = useT();
+
  const { formatBrl } = usePositionMoney();
 
   return (
     <KpiCard
-      label={englishLabel(label)}
+      label={tr(englishLabel(label))}
       testId={testId}
       footer={footer}
       icon={

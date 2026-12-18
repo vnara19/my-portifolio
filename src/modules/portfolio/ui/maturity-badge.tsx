@@ -1,3 +1,6 @@
+"use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { englishLabel } from "@/lib/english-labels";
 import { cn } from "@/lib/utils";
@@ -15,6 +18,8 @@ export function MaturityBadge({
   className?: string;
   testId?: string;
 }) {
+ const tr = useT();
+
   const status = maturityStatus(maturityDate, referenceDay);
 
   return (
@@ -31,7 +36,7 @@ export function MaturityBadge({
         className,
       )}
     >
-      {englishLabel(status.label)}
+      {tr(englishLabel(status.label))}
       <span className="sr-only">, {status.title.toLocaleLowerCase("en-GB")}</span>
     </span>
   );

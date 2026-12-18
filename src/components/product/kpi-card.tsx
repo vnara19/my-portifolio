@@ -1,3 +1,6 @@
+"use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 /** Shared metric card: label on the left, optional icon on the right, value and detail below. Tone conveys meaning; neutral values use foreground. */
 
@@ -81,12 +84,14 @@ export function KpiCard({
 
   footer?: ReactNode;
 }) {
+ const tr = useT();
+
   const slots = kpiCard({ tone, dense, emphasis, compact });
 
   return (
     <article className={slots.root()}>
       <div className="flex items-start justify-between gap-4">
-        <p className={slots.label()}>{englishLabel(label)}</p>
+        <p className={slots.label()}>{tr(englishLabel(label))}</p>
         {icon ? <span className={slots.chip()}>{icon}</span> : null}
       </div>
       <p data-testid={testId} data-value={valueText} {...valueData} className={slots.value({ class: valueClassName })}>

@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 /** Global toast provider keeps notices visible across tab changes. Low-priority announcements preserve accessible controls. */
 
@@ -77,6 +79,8 @@ export function AppToaster() {
 }
 
 function ToastList() {
+ const tr = useT();
+
   const { toasts } = Toast.useToastManager<AppToastData>();
 
   return toasts.map((toast) => {
@@ -120,7 +124,7 @@ function ToastList() {
               >
                 {items.map((item) => (
                   <li key={item.label} className="text-xs leading-snug">
-                    <span className="font-mono font-semibold text-foreground">{englishLabel(item.label)}</span>
+                    <span className="font-mono font-semibold text-foreground">{tr(englishLabel(item.label))}</span>
                     {item.detail ? <span className="text-muted-foreground"> · {item.detail}</span> : null}
                     {item.reason ? <span className="block text-[11px] text-muted-foreground/80">{item.reason}</span> : null}
                   </li>
@@ -132,7 +136,7 @@ function ToastList() {
             ) : null}
           </div>
           <Toast.Close
-            aria-label="Dismiss notice"
+            aria-label={tr("Dismiss notice")}
             className="-mr-1 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <XIcon aria-hidden="true" size={12} weight="bold" />

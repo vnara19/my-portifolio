@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CaretUpDownIcon, CheckIcon, MagnifyingGlassIcon } from "@phosphor-icons/react/dist/ssr";
@@ -29,6 +31,8 @@ function ComboboxField({
   groupClassName,
   ...props
 }: ComboboxFieldProps) {
+ const tr = useT();
+
   return (
     <ComboboxPrimitive.InputGroup
       data-slot="combobox-field"
@@ -54,7 +58,7 @@ function ComboboxField({
       />
       <ComboboxPrimitive.Trigger
         data-slot="combobox-trigger"
-        aria-label="Show options"
+        aria-label={tr("Show options")}
         className="absolute inset-y-0 right-0 grid w-7 place-items-center text-muted-foreground outline-none transition-colors hover:text-foreground data-popup-open:text-primary"
       >
         <CaretUpDownIcon aria-hidden="true" size={12} weight="bold" />
@@ -138,6 +142,8 @@ type ComboboxItemProps = ComboboxPrimitive.Item.Props & {
 };
 
 function ComboboxItem({ className, indicator = "check", children, ...props }: ComboboxItemProps) {
+
+
   return (
     <ComboboxPrimitive.Item
       data-slot="combobox-item"
@@ -166,6 +172,8 @@ function ComboboxItem({ className, indicator = "check", children, ...props }: Co
 }
 
 function ComboboxEmpty({ className, children, ...props }: ComboboxPrimitive.Empty.Props) {
+
+
   return (
     <ComboboxPrimitive.Empty data-slot="combobox-empty" {...props}>
       {children ? <div className={cn("px-3 py-3 text-xs text-muted-foreground", className)}>{children}</div> : null}

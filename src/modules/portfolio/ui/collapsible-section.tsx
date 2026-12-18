@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { Collapsible } from "@base-ui/react/collapsible";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr";
@@ -23,6 +25,8 @@ export function CollapsibleSection({
   testId?: string;
   children: ReactNode;
 }) {
+ const tr = useT();
+
   if (embedded) return <>{children}</>;
   return (
     <Collapsible.Root className="premium-panel mt-6 overflow-hidden rounded-[24px]" data-testid={testId}>
@@ -38,7 +42,7 @@ export function CollapsibleSection({
             />
           </span>
           {icon}
-          <span className="text-sm font-semibold text-foreground">{title}</span>
+          <span className="text-sm font-semibold text-foreground">{tr(title)}</span>
           {summary ? <span className="text-[11px] font-normal text-muted-foreground">{summary}</span> : null}
         </Collapsible.Trigger>
       </h2>

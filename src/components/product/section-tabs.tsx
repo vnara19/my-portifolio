@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { englishLabel } from "@/lib/english-labels";
 
@@ -31,6 +33,8 @@ export function TabLink({
   indicatorId?: string;
   children: ReactNode;
 }) {
+
+
   return (
     <Link
       href={href}
@@ -71,6 +75,8 @@ export function SectionTabs({
   keep?: readonly string[];
   indicatorId: string;
 }) {
+ const tr = useT();
+
   const searchParams = useSearchParams();
   const hrefOf = (href: string) => {
     const params = new URLSearchParams();
@@ -83,11 +89,11 @@ export function SectionTabs({
   };
 
   return (
-    <nav aria-label={englishLabel(label)} className="flex items-center gap-0.5 rounded-xl border border-border bg-card/70 p-1">
+    <nav aria-label={tr(englishLabel(label))} className="flex items-center gap-0.5 rounded-xl border border-border bg-card/70 p-1">
       {tabs.map((tab) => (
         <TabLink key={tab.key} href={hrefOf(tab.href)} active={tab.key === active} indicatorId={indicatorId} testId={`tab-${tab.key}`}>
           <tab.icon aria-hidden="true" size={14} weight="duotone" className="shrink-0 max-[419px]:hidden" />
-          {englishLabel(tab.label)}
+          {tr(englishLabel(tab.label))}
         </TabLink>
       ))}
     </nav>

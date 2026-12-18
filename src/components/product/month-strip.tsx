@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 /** Responsive month timeline with keyboard navigation, safe touch targets and reduced-motion support. */
 
@@ -134,6 +136,8 @@ type MonthStripProps = {
 };
 
 export function MonthStrip({ items, selected, onSelect, pending = false, scoped = false, trailing }: MonthStripProps) {
+ const tr = useT();
+
   const reduceMotion = useReducedMotion() ?? false;
   const stripRef = useRef<HTMLElement>(null);
   const [browsing, setBrowsing] = useState<{ year: number; from: string } | null>(null);
@@ -287,14 +291,14 @@ export function MonthStrip({ items, selected, onSelect, pending = false, scoped 
         <span className="month-progress block h-full w-1/3 bg-primary" />
       </span>
       <span aria-live="polite" className="sr-only">
-        {pending ? "Loading reporting month" : ""}
+        {pending ? tr("Loading reporting month") : ""}
       </span>
 
 
       {}
       <nav
         ref={stripRef}
-        aria-label="Reporting months"
+        aria-label={tr("Reporting months")}
         data-hydrated={hydrated || undefined}
         data-scoped={scoped || undefined}
         onScroll={updateEdges}
@@ -345,6 +349,8 @@ function YearCapsule({
   onSelect: (month: string) => void;
   onOpened: () => void;
 }) {
+ const tr = useT();
+
   const chosen = group.months.find((month) => month.month === selected);
   const holdsSelected = chosen !== undefined;
   const panelId = `competencias-${group.year}`;
@@ -379,7 +385,7 @@ function YearCapsule({
             key="months"
             id={panelId}
             role="group"
-            aria-label={`Months in ${group.year}`}
+            aria-label={tr("Months in {0}", {"0": String(group.year)})}
             initial={{ width: 0, opacity: 0 }}
             animate={{ width: "auto", opacity: 1, transition: panelMotion.enter }}
             exit={{ width: 0, opacity: 0, transition: panelMotion.exit }}
@@ -422,6 +428,8 @@ function MonthButton({
 
   intro: number | null;
 }) {
+
+
   return (
     <motion.button
       initial={intro === null ? false : { opacity: 0, scale: 0.8 }}

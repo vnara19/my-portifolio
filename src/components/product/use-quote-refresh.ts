@@ -11,12 +11,15 @@ import {
   subscribeQuoteDataChanged,
 } from "@/components/product/quote-refresh-client";
 import type { QuoteRefreshSummary } from "@/modules/quotes/domain/quote-refresh";
+import { useAppLocale, useT } from "@/lib/i18n/provider";
 import { describeRefreshTime } from "@/modules/quotes/presentation/refresh-time";
 
 const CLOCK_STEP_MS = 15_000;
 
 
 export function useQuoteRefresh(serverSummary: QuoteRefreshSummary | null) {
+  const locale = useAppLocale();
+  const tr = useT();
   const router = useRouter();
   const client = useSyncExternalStore(subscribeQuoteRefresh, getQuoteRefreshState, getQuoteRefreshServerState);
   const now = useClock();
@@ -27,14 +30,14 @@ export function useQuoteRefresh(serverSummary: QuoteRefreshSummary | null) {
   const onDataChanged = useCallback(() => refreshUnlessEditing(() => { if (mounted.current) router.refresh(); }), [router]);
   useEffect(() => subscribeQuoteDataChanged(onDataChanged), [onDataChanged]);
 
-  const time = summary?.lastUpdatedAt && now !== null ? describeRefreshTime(summary.lastUpdatedAt, now) : null;
+  const time = summary?.lastUpdatedAt && now !== null ? describeRefreshTime(summary.lastUpdatedAt, now, locale) : null;
   const lastRun = summary?.lastRun ?? null;
   const failedSymbols = lastRun?.failures.map((failure) => failure.symbol) ?? [];
   const hasIssues = failedSymbols.length > 0 || lastRun?.status === "FAILED";
   const issueText = hasIssues
     ? failedSymbols.length > 0
-      ? `Last attempt failed: ${failedSymbols.join(", ")}`
-      : "The last attempt failed"
+      ? tr("Last attempt failed: {0}", {0: failedSymbols.join(", ")})
+      : tr("The last attempt failed")
     : null;
 
   return { client, now, summary, time, lastRun, hasIssues, issueText, onDataChanged };

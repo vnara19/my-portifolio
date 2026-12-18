@@ -1,11 +1,15 @@
 "use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 
 import { englishLabel } from "@/lib/english-labels";
 
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis, type LabelProps } from "recharts";
 
 import { categoryColor } from "@/modules/portfolio/presentation/category-colors";
-import { formatSharePercent } from "@/modules/portfolio/presentation/portfolio-format";
+
 import { useTouchTooltip } from "@/modules/portfolio/ui/use-touch-tooltip";
 
 export type AllocationBarRow = {
@@ -18,45 +22,48 @@ type Mode = "current" | "target";
 
 
 export function AllocationBars({ title, rows }: { title: string; rows: AllocationBarRow[] }) {
+ const { formatSharePercent } = useFormatters();
+
+ const tr = useT();
+
   const hasCurrent = rows.some((row) => row.currentShare > 0);
   const scale = shareScale(Math.max(0, ...rows.map((row) => row.currentShare)));
 
   return (
     <section className="premium-panel rounded-[24px] p-5 sm:p-6" aria-labelledby="allocation-chart-title" data-testid="composition-chart">
       <h2 id="allocation-chart-title" className="text-base font-semibold tracking-[-0.025em]">
-        {title}
+        {tr(title)}
       </h2>
 
       {rows.length === 0 ? (
-        <p className="mt-5 grid h-[160px] place-items-center rounded-xl border border-dashed border-border/70 text-[11px] text-muted-foreground">No positions in this allocation view
-        </p>
+        <p className="mt-5 grid h-[160px] place-items-center rounded-xl border border-dashed border-border/70 text-[11px] text-muted-foreground">{tr("No positions in this allocation view")}</p>
       ) : (
         <>
-          <ul aria-label="Items" className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5">
+          <ul aria-label={tr("Items")} className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5">
             {rows.map((row) => (
               <li key={row.label} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span className="size-2 rounded-full" style={{ backgroundColor: categoryColor(row.label) }} />
-                {englishLabel(row.label)}
+                {tr(englishLabel(row.label))}
               </li>
             ))}
           </ul>
 
           <div className="mt-5">
-            <ShareBars mode="current" title="Current" empty={!hasCurrent} emptyText="No positions in this allocation view" rows={rows} scale={scale} />
+            <ShareBars mode="current" title={tr("Current")} empty={!hasCurrent} emptyText={tr("No positions in this allocation view")} rows={rows} scale={scale} />
           </div>
 
           <table className="sr-only">
-            <caption>{title}, current</caption>
+            <caption>{tr(title)}{tr(", current")}</caption>
             <thead>
               <tr>
-                <th scope="col">Item</th>
-                <th scope="col">Current</th>
+                <th scope="col">{tr("Item")}</th>
+                <th scope="col">{tr("Current")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.label}>
-                  <th scope="row">{englishLabel(row.label)}</th>
+                  <th scope="row">{tr(englishLabel(row.label))}</th>
                   <td>{formatSharePercent(row.currentShare)}</td>
                 </tr>
               ))}
@@ -83,12 +90,16 @@ function ShareBars({
   rows: AllocationBarRow[];
   scale: { top: number; ticks: number[] };
 }) {
+ const { formatSharePercent } = useFormatters();
+
+ const tr = useT();
+
   const touch = useTouchTooltip();
   const data = rows.map((row) => ({ ...row, value: mode === "current" ? row.currentShare : (row.targetShare ?? 0) }));
 
   return (
-    <figure aria-label={title} data-testid={`allocation-${mode}`}>
-      <figcaption className="text-[10px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">{title}</figcaption>
+    <figure aria-label={tr(title)} data-testid={`allocation-${mode}`}>
+      <figcaption className="text-[10px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">{tr(title)}</figcaption>
 
       <div className="mt-2 h-[200px] w-full" {...touch.containerProps}>
         {empty ? (
@@ -128,11 +139,11 @@ function ShareBars({
                     <div className="rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
                       <div className="flex items-center gap-2">
                         <span className="size-1.5 rounded-full" style={{ backgroundColor: categoryColor(row.label) }} />
-                        <p className="text-[11px] font-medium text-foreground">{englishLabel(row.label)}</p>
+                        <p className="text-[11px] font-medium text-foreground">{tr(englishLabel(row.label))}</p>
                       </div>
                       <p className="mt-1.5 font-mono text-[10px]">
                         <span className="text-foreground">{formatSharePercent(row.currentShare)}</span>
-                        <span className="ml-2 text-[9px] tracking-[0.1em] text-muted-foreground uppercase">current</span>
+                        <span className="ml-2 text-[9px] tracking-[0.1em] text-muted-foreground uppercase">{tr("current")}</span>
                       </p>
                     </div>
                   );
@@ -153,6 +164,8 @@ function ShareBars({
 }
 
 function ValueLabel({ viewBox, value }: { viewBox: LabelProps["viewBox"]; value: unknown }) {
+ const { formatSharePercent } = useFormatters();
+
   const share = typeof value === "number" ? value : Number(value);
 
   if (!viewBox || !("width" in viewBox) || !Number.isFinite(share) || share <= 0) {

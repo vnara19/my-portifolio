@@ -1,4 +1,8 @@
 "use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 import {useReportingCurrency} from "./reporting-currency-context";
 import type { GainComposition } from "../domain/portfolio-gains";
 import { positionTitle } from "../presentation/position-display";
@@ -31,7 +35,7 @@ import type { HistorySlot, PositionSummary, PresentSlot } from "@/modules/portfo
 import { categoryColor } from "@/modules/portfolio/presentation/category-colors";
 
 import { allocationLabel } from "@/modules/portfolio/presentation/position-filters";
-import { formatQuantity, monthLabel, monthRangeLabel, positionHref, positionsTableHref } from "@/modules/portfolio/presentation/position-page";
+import { monthLabel, positionHref, positionsTableHref } from "@/modules/portfolio/presentation/position-page";
 import { AssetPriceChart } from "@/modules/portfolio/ui/asset-price-chart";
 import { TreasuryRedemptionTable } from "./treasury-redemption-table";
 import { BalanceChangeChart } from "@/modules/portfolio/ui/balance-change-chart";
@@ -83,6 +87,9 @@ function PositionDetailContent({
   editing: PositionEditing | null;
   composition?: Omit<GainComposition, "historicalReferences"> | null;
 }) {
+ const { monthLabel, monthRangeLabel } = useFormatters();
+ const tr = useT();
+
 
   const reportingCurrency=useReportingCurrency();
   const {currency:nativeCurrency}=usePositionMoney();
@@ -131,9 +138,8 @@ function PositionDetailContent({
         <span className="grid size-12 place-items-center rounded-2xl border border-border bg-card text-primary">
           <MagnifyingGlassIcon aria-hidden="true" size={22} weight="duotone" />
         </span>
-        <h1 className="mt-6 text-2xl font-semibold tracking-[-0.04em]">Position not found</h1>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">No reporting month contains this account and asset combination.
-        </p>
+        <h1 className="mt-6 text-2xl font-semibold tracking-[-0.04em]">{tr("Position not found")}</h1>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">{tr("No reporting month contains this account and asset combination.")}</p>
         <BackLink href={backHref} className="mt-6" />
       </div>
     );
@@ -189,7 +195,7 @@ function PositionDetailContent({
     <div className="relative mx-auto w-full max-w-[1472px] px-5 py-8 pb-24 sm:px-7 sm:py-10 xl:px-12 xl:py-12">
       <div className="ambient-glow pointer-events-none absolute top-0 right-0 -z-10 h-[460px] w-[460px]" />
 
-      <p className="mb-3 text-xs text-muted-foreground">Asset values and prices in {nativeCurrency} · Gain Breakdown in {reportingCurrency}</p>
+      <p className="mb-3 text-xs text-muted-foreground">{tr("Asset values and prices in") + " "}{nativeCurrency} {" " + tr("· Gain Breakdown in") + " "}{reportingCurrency}</p>
       <header className="flex flex-col gap-6 border-b border-border/70 pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <BackLink href={backHref} />
@@ -198,30 +204,28 @@ function PositionDetailContent({
           </h1>
           {!history.quoteSymbol?.startsWith("TD:") ? <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
             <span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-foreground/85">
-              {history.ticker ?? "BALANCE"}
+              {history.ticker ?? tr("BALANCE")}
             </span>
 
           </p> : null}
           <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid="position-chips">
-            {exit ? (
-              exit.month === history.selectedMonth ? (
+            {exit ? (exit.month === history.selectedMonth ? (
                 <span
                   data-testid="position-liquidated"
                   className="inline-flex items-center rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-foreground/85"
-                >Liquidated on {formatDayKey(exit.liquidatedOn)}
+                >{tr("Liquidated on") + " "}{formatDayKey(exit.liquidatedOn)}
                 </span>
               ) : (
                 <Link prefetch={false}
                   href={`${pathname}?${exitParams.toString()}`}
                   data-testid="position-liquidated"
                   className="inline-flex items-center rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-foreground/85 outline-none transition-colors hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-                >Liquidated on {formatDayKey(exit.liquidatedOn)}
+                >{tr("Liquidated on") + " "}{formatDayKey(exit.liquidatedOn)}
                 </Link>
-              )
-            ) : null}
+              )) : null}
             {singleAllocation ? (
               <span
-                title="Asset classification"
+                title={tr("Asset classification")}
                 data-testid="position-single-allocation"
                 className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-2.5 py-1 text-[11px] text-muted-foreground"
               >
@@ -235,7 +239,7 @@ function PositionDetailContent({
                 className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-2.5 py-1 text-[11px] text-muted-foreground"
               >
                 <span className="size-1.5 rounded-full" style={{ backgroundColor: categoryColor(assetClass) }} />
-                {englishLabel(assetClass)}
+                {tr(englishLabel(assetClass))}
               </span>
             ))}
             {history.maturityDate && !history.bond ? (
@@ -248,8 +252,8 @@ function PositionDetailContent({
                 data-testid="position-rate"
                 className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground"
               >
-                <span className="text-foreground/85">{ratesLabel(history.rate.parts)}</span>
-                {history.rate.automatic ? <span className="text-primary">· Automatic</span> : null}
+                <span className="text-foreground/85">{tr(ratesLabel(history.rate.parts))}</span>
+                {history.rate.automatic ? <span className="text-primary">{tr("· Automatic")}</span> : null}
               </span>
             ) : null}
           </div>
@@ -260,11 +264,10 @@ function PositionDetailContent({
               <button
                 type="button"
                 onClick={() => setRemoval(true)}
-                title={`Remove the record for ${selectedLabel}`}
+                title={tr("Remove the record for {0}", {"0": String(selectedLabel)})}
                 className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card/70 px-3.5 text-xs font-semibold text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/50"
               >
-                <TrashIcon aria-hidden="true" size={14} />Remove
-              </button>
+                <TrashIcon aria-hidden="true" size={14} />{tr("Remove")}</button>
             ) : null}
           </div>
         </div>
@@ -272,10 +275,10 @@ function PositionDetailContent({
 
       {history.all ? (
         <section
-          aria-label="Asset accounts"
+          aria-label={tr("Asset accounts")}
           className="mt-6 flex flex-col gap-3 rounded-2xl border border-border bg-card/60 px-4 py-3 sm:flex-row sm:items-center"
         >
-          <div role="group" aria-label="Included accounts" className="flex w-fit items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
+          <div role="group" aria-label={tr("Included accounts")} className="flex w-fit items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
             {(
               [
                 { key: "account", label: "In this account" },
@@ -292,19 +295,19 @@ function PositionDetailContent({
                   scope === option.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {englishLabel(option.label)}
+                {tr(englishLabel(option.label))}
               </button>
             ))}
           </div>
-          <p className="text-xs leading-5 text-muted-foreground">Also in{" "}
+          <p className="text-xs leading-5 text-muted-foreground">{tr("Also in")}{" "}
             {history.otherAccounts.map((other, index) => (
               <span key={other.accountId}>
-                {index > 0 ? (index === history.otherAccounts.length - 1 ? " and " : ", ") : null}
+                {index > 0 ? (index === history.otherAccounts.length - 1 ? " " + tr("and") + " " : ", ") : null}
                 <Link prefetch={false}
                   href={positionHref(other.accountId, history.assetId, searchParams)}
                   className="rounded-sm text-foreground/85 underline decoration-border underline-offset-4 outline-none transition-colors hover:text-foreground hover:decoration-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  Position {index + 1}
+                  {tr("Position") + " "}{index + 1}
                 </Link>{" "}
                 ({monthRangeLabel(other.firstMonth, other.lastMonth)})
               </span>
@@ -318,10 +321,10 @@ function PositionDetailContent({
           <InfoIcon aria-hidden="true" className="shrink-0 text-muted-foreground" size={16} weight="duotone" />
           <p className="text-xs text-muted-foreground">
             {summary.state === "before" && firstEver
-              ? `The position first appears in ${monthLabel(firstEver)}; in ${selectedLabel} did not exist yet.`
+              ? tr("The position first appears in {0}; in {1} did not exist yet.", {"0": String(monthLabel(firstEver)), "1": String(selectedLabel)})
               : summary.lastPresentMonth
-                ? `No position in ${selectedLabel}${scope === "account" ? " in this account" : ""}. Last reporting month containing it: ${monthLabel(summary.lastPresentMonth)}.`
-                : `No position in ${selectedLabel}.`}
+                ? tr("No position in {0}{1}. Last reporting month containing it: {2}.", {"0": String(selectedLabel), "1": String(scope === "account" ? " in this account" : ""), "2": String(monthLabel(summary.lastPresentMonth))})
+                : tr("No position in {0}.", {"0": String(selectedLabel)})}
           </p>
         </div>
       ) : null}
@@ -350,7 +353,7 @@ function PositionDetailContent({
 
 
       <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-7" aria-labelledby="position-evolution-title">
-        <h2 id="position-evolution-title" className="text-base font-semibold tracking-[-0.025em]">{atCost ? "Carrying Value Over Time" : "Position Value Over Time"}
+        <h2 id="position-evolution-title" className="text-base font-semibold tracking-[-0.025em]">{atCost ? tr("Carrying Value Over Time") : tr("Position Value Over Time")}
         </h2>
         <div className="mt-5">
           <PositionEvolutionChart
@@ -371,7 +374,7 @@ function PositionDetailContent({
       {history.prices && chartSymbol ? (
         <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-7" aria-labelledby="asset-price-title">
           <h2 id="asset-price-title" className="text-base font-semibold tracking-[-0.025em]">
-            {history.quoteSymbol === "USD" ? "USD exchange rate" : `Quote for ${chartSymbol.startsWith("TD:") ? history.assetName : history.ticker ?? chartSymbol}`}
+            {history.quoteSymbol === "USD" ? tr("USD exchange rate") : tr("Quote for {0}", {"0": String(chartSymbol.startsWith("TD:") ? history.assetName : history.ticker ?? chartSymbol)})}
           </h2>
           <PriceHistoryNotice state={history.history} />
           <div className="mt-5">
@@ -392,7 +395,7 @@ function PositionDetailContent({
         </section>
       ) : quoted ? (
         <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-7" aria-labelledby="asset-price-title">
-          <h2 id="asset-price-title" className="text-base font-semibold tracking-[-0.025em]">Quote for {history.quoteSymbol?.startsWith("TD:") ? history.assetName : history.ticker ?? history.quoteSymbol}
+          <h2 id="asset-price-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Quote for") + " "}{history.quoteSymbol?.startsWith("TD:") ? history.assetName : history.ticker ?? history.quoteSymbol}
           </h2>
           <PriceHistoryNotice state={history.history} />
         </section>
@@ -400,8 +403,7 @@ function PositionDetailContent({
 
       <div className="mt-6 grid grid-cols-1 gap-6 [&>*]:min-w-0">
         <section className="premium-panel rounded-[24px] p-5 sm:p-7" aria-labelledby="balance-change-title">
-          <h2 id="balance-change-title" className="text-base font-semibold tracking-[-0.025em]">Monthly Balance Change
-          </h2>
+          <h2 id="balance-change-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Monthly Balance Change")}</h2>
           <div className="mt-5">
             <BalanceChangeChart slots={slots} selectedMonth={history.selectedMonth} scope={scope} />
           </div>
@@ -486,13 +488,12 @@ function PositionDetailContent({
           <Dialog.Portal>
             <Dialog.Backdrop className={backdropClass} />
             <Dialog.Popup className={centeredPopupClass}>
-              <Dialog.Title className="text-base font-semibold tracking-[-0.02em]">Remove {editPosition.assetName}?
+              <Dialog.Title className="text-base font-semibold tracking-[-0.02em]">{tr("Remove") + " "}{editPosition.assetName}?
               </Dialog.Title>
 
-              <Dialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">{editPosition.assetType === "savings" ? "Removes this Savings registration from all reporting months. Use Withdraw Money for an actual withdrawal. Undo is available." : `Deletes this position in ${selectedLabel}. Record an actual sale from Positions to preserve its history.`}</Dialog.Description>
+              <Dialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">{editPosition.assetType === "savings" ? tr("Removes this Savings registration from all reporting months. Use Withdraw Money for an actual withdrawal. Undo is available.") : tr("Deletes this position in {0}. Record an actual sale from Positions to preserve its history.", {"0": String(selectedLabel)})}</Dialog.Description>
               <div className="mt-6 flex flex-wrap justify-end gap-2">
-                <Dialog.Close className={secondaryButtonClass} disabled={isDeleting}>Cancel
-                </Dialog.Close>
+                <Dialog.Close className={secondaryButtonClass} disabled={isDeleting}>{tr("Cancel")}</Dialog.Close>
                 <button
                   type="button"
                   disabled={isDeleting}
@@ -513,7 +514,7 @@ function PositionDetailContent({
                   className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-destructive px-3.5 text-xs font-semibold text-white outline-none transition-[background-color,transform] duration-150 hover:bg-destructive/90 focus-visible:ring-3 focus-visible:ring-destructive/40 active:scale-[0.98] disabled:opacity-50"
                 >
                   <TrashIcon aria-hidden="true" size={14} />
-                  {isDeleting ? "Removing…" : "Remove"}
+                  {isDeleting ? tr("Removing…") : tr("Remove")}
                 </button>
               </div>
             </Dialog.Popup>
@@ -554,6 +555,11 @@ function PositionKpis({
   firstEver: string | null;
   dollarBalance: boolean;
 }) {
+ const { monthLabel } = useFormatters();
+ const { formatQuantity } = useFormatters();
+
+ const tr = useT();
+
  const { formatBrl, formatSignedBrl, formatEstimatedPrice, currency } = usePositionMoney();
 
   const current = summary.current;
@@ -571,9 +577,9 @@ function PositionKpis({
   const liquidatedOn = current?.liquidated ? `Liquidated on ${formatDayKey(current.liquidatedOn)}` : null;
 
   return (
-    <section aria-label="Position metrics" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+    <section aria-label={tr("Position metrics")} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       <KpiCard
-        label={atCost ? "Carrying Value at Cost" : grossBalance ? "Gross Value" : "Value"}
+        label={atCost ? tr("Carrying Value at Cost") : grossBalance ? tr("Gross Value") : tr("Value")}
         testId="position-value"
         valueText={current ? formatBrl(current.valueBrl) : "—"}
         icon={<CoinsIcon aria-hidden="true" size={18} weight="duotone" />}
@@ -597,7 +603,7 @@ function PositionKpis({
 
 
       <KpiCard
-        label="Invested Amount"
+        label={tr("Invested Amount")}
         testId="position-applied"
         valueText={current && applied !== null ? formatBrl(applied) : "—"}
         icon={<HandCoinsIcon aria-hidden="true" size={18} weight="duotone" />}
@@ -611,8 +617,8 @@ function PositionKpis({
         detail={
           absent ??
           (quoted && average !== null ? (
-            <span data-testid="position-average-price" title={approximateCost ? "Converted using monthly exchange rates where dated execution FX is unavailable." : averagePriceLabel(summary.costSource, dollarBalance)}>
-              {dollarBalance ? "Average Exchange Rate" : "Average Price"} {formatEstimatedPrice(average)}
+            <span data-testid="position-average-price" title={approximateCost ? tr("Converted using monthly exchange rates where dated execution FX is unavailable.") : averagePriceLabel(summary.costSource, dollarBalance)}>
+              {dollarBalance ? tr("Average Exchange Rate") : tr("Average Price")} {formatEstimatedPrice(average)}
             </span>
           ) : firstEver ? (
             `Since ${monthLabel(firstEver)}`
@@ -623,11 +629,11 @@ function PositionKpis({
       />
 
       <KpiCard
-        label={grossBalance ? "Gross Gain" : "Total Gain"}
+        label={grossBalance ? tr("Gross Gain") : tr("Total Gain")}
         testId="position-gain"
         footer={current && gain !== null && lifetime?.netBrl != null ? (
           <p className="mt-1.5 text-xs text-muted-foreground">
-            Estimated Net Interest {formatSignedBrl(lifetime.netBrl - lifetime.investedBrl)}
+            {tr("Estimated Net Interest") + " "}{formatSignedBrl(lifetime.netBrl - lifetime.investedBrl)}
           </p>
         ) : null}
         valueText={current && gain !== null ? formatSignedBrl(gain) : "—"}
@@ -651,7 +657,7 @@ function PositionKpis({
       />
 
       <ChangeKpiCard
-        label="Monthly Change"
+        label={tr("Monthly Change")}
         testId="position-month-change"
         changeBrl={step?.changeBrl ?? null}
         changePercent={step?.changePercent ?? null}
@@ -661,7 +667,7 @@ function PositionKpis({
       />
 
       <KpiCard
-        label="Allocation"
+        label={tr("Allocation")}
         testId="position-share"
         valueText={current ? sharePercent.format(current.share / 100) : "—"}
         icon={<ChartPieSliceIcon aria-hidden="true" size={18} weight="duotone" />}
@@ -695,17 +701,17 @@ function averagePriceLabel(costSource: PositionSummary["costSource"], dollarBala
 }
 
 function PriceHistoryNotice({ state }: { state: PositionHistoryView["history"] }) {
+ const tr = useT();
+
   if (state?.state === "pending") {
     return (
-      <p data-testid="price-history-pending" className="mt-2 text-[11px] text-primary">Quote history is pending. Automatic updates will request the available history.
-      </p>
+      <p data-testid="price-history-pending" className="mt-2 text-[11px] text-primary">{tr("Quote history is pending. Automatic updates will request the available history.")}</p>
     );
   }
 
   if (state?.state === "failed") {
     return (
-      <p data-testid="price-history-pending" className="mt-2 text-[11px] text-destructive">Quote history has not loaded yet ({state.error}). Automatic updates retry once per day.
-      </p>
+      <p data-testid="price-history-pending" className="mt-2 text-[11px] text-destructive">{tr("Quote history has not loaded yet (")}{state.error}{tr("). Automatic updates retry once per day.")}</p>
     );
   }
 
@@ -713,10 +719,12 @@ function PriceHistoryNotice({ state }: { state: PositionHistoryView["history"] }
 }
 
 function BackLink({ href, className }: { href: string; className?: string }) {
+ const tr = useT();
+
   return (
     <Link prefetch={false}
       href={href}
-      aria-label="Back to Positions"
+      aria-label={tr("Back to Positions")}
       className={cn(
         "group inline-flex items-center gap-1.5 rounded-md text-[11px] font-semibold tracking-[0.16em] text-primary uppercase outline-none transition-colors hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring/50",
         className,
@@ -727,8 +735,7 @@ function BackLink({ href, className }: { href: string; className?: string }) {
         size={12}
         weight="bold"
         className="transition-transform duration-150 group-hover:-translate-x-0.5"
-      />Positions
-    </Link>
+      />{tr("Positions")}</Link>
   );
 }
 

@@ -1,8 +1,12 @@
 "use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 
 import { treasuryAccrued, type TreasuryMarket } from "../domain/us-treasury-market";
 import { normalizeLocaleNumberInput } from "../presentation/portfolio-format";
-import { formatChartDay } from "../presentation/chart-date";
+
 import type { UsTreasuryPrice } from "@/modules/quotes/domain/us-treasury-prices";
 import { useEffect, useState, useTransition } from "react";
 import { addPositionAction, type EditActionResult } from "./cash-aware-actions";
@@ -15,12 +19,16 @@ import { governmentBondFields, isUsTreasuryIdentifier, bondIssuerCountryDefault 
 import { validateBondEntry, bondEntryLabels } from "../domain/bond-entry";
 import { FieldFeedbackProvider } from "./field-feedback";
 import { Field, inputClass } from "./edit-dialogs";
-import { formatCurrency } from "../presentation/portfolio-format";
+
 import type { PositionFormMonth } from "./position-form-dialog";
 import type { NewAccountInput } from "../application/month-editing";
 
 const structures = { Fixed: "Fixed Coupon", Zero: "Zero Coupon / Treasury Bills / STRIPS", Floating: "Floating Rate / FRNs", Inflation: "Inflation Linked / TIPS", Callable: "Callable / Putable / Convertible", Amortizing: "Amortizing / Securitized", Other: "Other / Structured" };
 export function InternationalBondForm({ defaultIssuerCountry, governmentCountry, month, account, onSaved, formId, onPendingChange, onValidationChange }: { defaultIssuerCountry?: string; governmentCountry?: string; month: PositionFormMonth; account: { accountId?: string; newAccount?: NewAccountInput } | null; onSaved: (result: EditActionResult) => void; formId: string; onPendingChange: (pending: boolean) => void; onValidationChange: (issues: string[]) => void }) {
+ const { formatChartDay, formatCurrency } = useFormatters();
+
+ const tr = useT();
+
   const isTreasury=governmentCountry==='United States';
   const entryLabels=isTreasury?{...bondEntryLabels,totalPaid:'Total Paid, Including Interest and Fees'}:bondEntryLabels;
   const initialFields = () => ({...governmentBondFields(governmentCountry), ...(!governmentCountry && bondIssuerCountryDefault(defaultIssuerCountry)?{issuerCountry:bondIssuerCountryDefault(defaultIssuerCountry)}:{})});
@@ -118,66 +126,66 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
     } catch (e) { setError(e instanceof Error ? e.message : "Review the bond details."); }
   }
   const fieldError = (key: keyof typeof fields) => !(isTreasury && key === "identifier") && fields[key].trim() && validation.errors[key] ? <p role="alert" className="mt-1 text-xs text-destructive">{validation.errors[key]}</p> : null;
-  const text = (key: keyof typeof fields, label: string, placeholder: string, numeric = false) => <div className={["purchaseAccruedPerBond", "totalPaid"].includes(key) ? "sm:col-span-2" : undefined}><Field label={label}><input aria-label={label} readOnly={locked(key)} className={inputClass} value={fields[key]} inputMode={numeric ? "decimal" : "text"} placeholder={placeholder} onChange={(e) => { if (key === "identifier") {  setAutomatic([]); setLookupResult(null); setLookupState("idle"); setModel({ fields: { ...initialFields(), identifier: e.target.value }, touched: new Set() }); } else updateField(key, e.target.value); }} maxLength={key === "identifier" ? 12 : 80} /></Field>{fieldError(key)}</div>;
+  const text = (key: keyof typeof fields, label: string, placeholder: string, numeric = false) => <div className={["purchaseAccruedPerBond", "totalPaid"].includes(key) ? "sm:col-span-2" : undefined}><Field label={tr(label)}><input aria-label={tr(label)} readOnly={locked(key)} className={inputClass} value={fields[key]} inputMode={numeric ? "decimal" : "text"} placeholder={placeholder} onChange={(e) => { if (key === "identifier") {  setAutomatic([]); setLookupResult(null); setLookupState("idle"); setModel({ fields: { ...initialFields(), identifier: e.target.value }, touched: new Set() }); } else updateField(key, e.target.value); }} maxLength={key === "identifier" ? 12 : 80} /></Field>{fieldError(key)}</div>;
   return <FieldFeedbackProvider fields={feedback}><form noValidate id={formId} className="space-y-5" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-    <h2 className="text-base font-semibold">{governmentCountry==='United States'?'U.S. Treasury Details':governmentCountry?'Government Bond Details':'Bond Details'}</h2>
-    {governmentCountry==='United States'?<div className="space-y-3">
-      <Field label="U.S. Treasury Security"><Picker aria-label="U.S. Treasury Security" value={selectedPrice?.cusip??null} options={treasuryPrices.map(row=>({value:row.cusip,label:`${row.type==='Bill'?'T-Bill':row.type==='Note'?'T-Note':row.type==='Bond'?'T-Bond':row.type}${row.type==='Bill'?'':` ${row.couponRate}%`} · ${formatChartDay(row.maturityDate)}`,hint:row.cusip}))} placeholder={priceStatus==='loading'?'Loading Official Securities…':'Search CUSIP or Maturity'} onValueChange={cusip=>{setAutomatic([]);setLookupResult(null);setLookupState('idle');const row=treasuryPrices.find(price=>price.cusip===cusip);if(!row)return;setAutomatic(['identifier','family','issuer','issuerCountry','currency','structure','maturityDate']);setModel({fields:{...initialFields(),identifier:cusip,maturityDate:row.maturityDate,structure:row.type==='Bill'?'Zero':row.type==='TIPS'?'Inflation':row.type==='FRN'?'Floating':'Fixed'},touched:new Set()});}} /></Field>
+    <h2 className="text-base font-semibold">{governmentCountry==='United States' ? tr("U.S. Treasury Details") : governmentCountry ? tr("Government Bond Details") : tr("Bond Details")}</h2>
+    {governmentCountry==='United States' ? <div className="space-y-3">
+      <Field label={tr("U.S. Treasury Security")}><Picker aria-label={tr("U.S. Treasury Security")} value={selectedPrice?.cusip??null} options={treasuryPrices.map(row=>({value:row.cusip,label:`${row.type==='Bill'?'T-Bill':row.type==='Note'?'T-Note':row.type==='Bond'?'T-Bond':row.type}${row.type==='Bill'?'':` ${row.couponRate}%`} · ${formatChartDay(row.maturityDate)}`,hint:row.cusip}))} placeholder={priceStatus==='loading'?'Loading Official Securities…':'Search CUSIP or Maturity'} onValueChange={cusip=>{setAutomatic([]);setLookupResult(null);setLookupState('idle');const row=treasuryPrices.find(price=>price.cusip===cusip);if(!row)return;setAutomatic(['identifier','family','issuer','issuerCountry','currency','structure','maturityDate']);setModel({fields:{...initialFields(),identifier:cusip,maturityDate:row.maturityDate,structure:row.type==='Bill'?'Zero':row.type==='TIPS'?'Inflation':row.type==='FRN'?'Floating':'Fixed'},touched:new Set()});}} /></Field>
       {selectedPrice?<div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3 text-sm">
-        <p className="text-xs text-muted-foreground">Daily Reference per USD 100 Face Value</p>
+        <p className="text-xs text-muted-foreground">{tr("Daily Reference per USD 100 Face Value")}</p>
         <p className="font-mono font-medium text-primary">USD {Number(selectedPrice.referenceBidPer100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6})}</p>
-        <p className="text-xs text-muted-foreground">{formatChartDay(selectedPrice.quoteDate)} · <a href="https://www.treasurydirect.gov/GA-FI/FedInvest/todaySecurityPriceDetail" target="_blank" rel="noreferrer" className="underline">U.S. Treasury</a></p>
-      </div>:<p className="text-xs text-muted-foreground">{priceStatus==='loading'?'Checking Official Price…':priceStatus==='error'||identifier||treasuryPrices.length===0?'':'Choose a Security From the List'}</p>}
+        <p className="text-xs text-muted-foreground">{formatChartDay(selectedPrice.quoteDate)} · <a href="https://www.treasurydirect.gov/GA-FI/FedInvest/todaySecurityPriceDetail" target="_blank" rel="noreferrer" className="underline">{tr("U.S. Treasury")}</a></p>
+      </div>:<p className="text-xs text-muted-foreground">{priceStatus==='loading'?tr("Checking Official Price…"):priceStatus==='error'||identifier||treasuryPrices.length===0?'':tr("Choose a Security From the List")}</p>}
       {!marketLoading&&!marketAvailable&&(priceStatus==='error'||Boolean(identifier)||treasuryPrices.length===0)?<p role="alert" className="text-sm text-destructive">{marketError}</p>:null}
-    </div>:null}
+    </div> : null}
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div className="space-y-1.5">{text("identifier", "ISIN / CUSIP", governmentCountry==='United States'?'U.S. Treasury CUSIP or ISIN':'US172967KU42')}
       <div className="text-[10px] leading-snug text-muted-foreground" role="status" aria-live="polite">
-        {lookupState === "loading" ? "Looking up bond details…" : lookupState === "error" ? <>{isTreasury ? "Official Details Unavailable. Try Again." : "Lookup unavailable · enter the details manually."} <button type="button" className="text-primary underline" onClick={() => setAttempt((p) => p + 1)}>Try again</button></> : lookupState === "done" ? <>
-          {lookupResult?.sources.length ? <>{displayName || "Details found"}{referenceSource ? <> · <a className="text-primary underline underline-offset-2" href={referenceSource.url} target="_blank" rel="noreferrer">Issuer reference</a></> : null}</> : isTreasury ? "Official Details Not Verified." : "No confirmed details found · enter manually."}
-          {lookupResult?.conflicts.length ? (isTreasury ? " · Conflicting Official Details." : " · Conflicting details left manual.") : ""}
-          {lookupResult?.unavailable.length ? " · Some sources unavailable." : ""}
+        {lookupState === "loading" ? tr("Looking up bond details…") : lookupState === "error" ? <>{isTreasury ? tr("Official Details Unavailable. Try Again.") : tr("Lookup unavailable · enter the details manually.")} <button type="button" className="text-primary underline" onClick={() => setAttempt((p) => p + 1)}>{tr("Try again")}</button></> : lookupState === "done" ? <>
+          {lookupResult?.sources.length ? <>{displayName || tr("Details found")}{referenceSource ? <> · <a className="text-primary underline underline-offset-2" href={referenceSource.url} target="_blank" rel="noreferrer">{tr("Issuer reference")}</a></> : null}</> : isTreasury ? tr("Official Details Not Verified.") : tr("No confirmed details found · enter manually.")}
+          {lookupResult?.conflicts.length ? (isTreasury ? " " + tr("· Conflicting Official Details.") : " " + tr("· Conflicting details left manual.")) : ""}
+          {lookupResult?.unavailable.length ? " " + tr("· Some sources unavailable.") : ""}
         </> : null}
       </div></div>
-      <Field label="Bond Type">{isTreasury?<input className={inputClass} value="Government Bonds" readOnly />:<Picker aria-label="Bond type" searchable={false} options={Object.entries(BOND_FAMILIES).filter(([value])=>!governmentCountry||value==='Sovereign').map(([value, label]) => ({ value, label }))} value={fields.family || null} onValueChange={(v) => updateField("family", v)} />}</Field>
+      <Field label={tr("Bond Type")}>{isTreasury ? <input className={inputClass} value="Government Bonds" readOnly /> : <Picker aria-label={tr("Bond type")} searchable={false} options={Object.entries(BOND_FAMILIES).filter(([value])=>!governmentCountry||value==='Sovereign').map(([value, label]) => ({ value, label }))} value={fields.family || null} onValueChange={(v) => updateField("family", v)} />}</Field>
       {text("issuer", "Issuer", "Citigroup Inc.")}{text("issuerCountry", "Issuer Country", "United States")}
-      <Field label="Bond Currency">{isTreasury?<input className={inputClass} value="USD · US Dollar" readOnly />:<Picker aria-label="Bond currency" searchable={false} value={fields.currency || null} onValueChange={(v) => updateField("currency", v)} options={[{ value: "USD", label: "USD · US Dollar" }, { value: "EUR", label: "EUR · Euro" }]} />}</Field>
-      <Field label="Structure">{isTreasury?<input className={inputClass} value={fields.structure ? (fields.structure==="Zero"?"Treasury Bill":structures[fields.structure as keyof typeof structures]) : ""} readOnly />:<Picker aria-label="Bond structure" searchable={false} value={fields.structure || null} onValueChange={(v) => { updateField("structure", v); }} options={Object.entries(structures).map(([value, label]) => ({ value, label }))} />}</Field>
-      <Field label="Maturity Date">{isTreasury?<input className={inputClass} value={fields.maturityDate?formatChartDay(fields.maturityDate):""} readOnly />:<DatePicker aria-label="Bond maturity date" min={new Date(Date.parse(latestPurchaseDay) + 86_400_000).toISOString().slice(0, 10)} value={fields.maturityDate} onChange={(v) => updateField("maturityDate", v)} />}</Field>
+      <Field label={tr("Bond Currency")}>{isTreasury ? <input className={inputClass} value="USD · US Dollar" readOnly /> : <Picker aria-label={tr("Bond currency")} searchable={false} value={fields.currency || null} onValueChange={(v) => updateField("currency", v)} options={[{ value: "USD", label: "USD · US Dollar" }, { value: "EUR", label: "EUR · Euro" }]} />}</Field>
+      <Field label={tr("Structure")}>{isTreasury ? <input className={inputClass} value={fields.structure ? (fields.structure==="Zero"?"Treasury Bill":structures[fields.structure as keyof typeof structures]) : ""} readOnly /> : <Picker aria-label={tr("Bond structure")} searchable={false} value={fields.structure || null} onValueChange={(v) => { updateField("structure", v); }} options={Object.entries(structures).map(([value, label]) => ({ value, label }))} />}</Field>
+      <Field label={tr("Maturity Date")}>{isTreasury ? <input className={inputClass} value={fields.maturityDate?formatChartDay(fields.maturityDate):""} readOnly /> : <DatePicker aria-label={tr("Bond maturity date")} min={new Date(Date.parse(latestPurchaseDay) + 86_400_000).toISOString().slice(0, 10)} value={fields.maturityDate} onChange={(v) => updateField("maturityDate", v)} />}</Field>
       {text("faceValuePerBond", `Face Value per Bond (${fields.currency || "USD / EUR"})`, "1000", true)}
     </div>
     {fields.structure === "Fixed" ? <div className="space-y-3 border-t border-border pt-4">
-      <h3 className="text-sm font-semibold">Regular Fixed Coupons</h3>
+      <h3 className="text-sm font-semibold">{tr("Regular Fixed Coupons")}</h3>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {text("annualRate", "Annual Coupon Rate (%)", "4.125", true)}
-        <Field label="Coupon Frequency"><Picker disabled={locked("frequency")} aria-label="Coupon frequency" value={fields.frequency} onValueChange={(v) => updateField("frequency", v)} searchable={false} options={[{ value: "1", label: "Annual" }, { value: "2", label: "Semi-annual" }, { value: "4", label: "Quarterly" }, { value: "12", label: "Monthly" }]} /></Field>
-        <div><Field label="Next Scheduled Coupon Date"><DatePicker disabled={locked("anchorDate")} aria-label="Next scheduled coupon date" value={fields.anchorDate} onChange={(v) => updateField("anchorDate", v)} /></Field>{fieldError("anchorDate")}</div>
+        <Field label={tr("Coupon Frequency")}><Picker disabled={locked("frequency")} aria-label={tr("Coupon frequency")} value={fields.frequency} onValueChange={(v) => updateField("frequency", v)} searchable={false} options={[{ value: "1", label: "Annual" }, { value: "2", label: "Semi-annual" }, { value: "4", label: "Quarterly" }, { value: "12", label: "Monthly" }]} /></Field>
+        <div><Field label={tr("Next Scheduled Coupon Date")}><DatePicker disabled={locked("anchorDate")} aria-label={tr("Next scheduled coupon date")} value={fields.anchorDate} onChange={(v) => updateField("anchorDate", v)} /></Field>{fieldError("anchorDate")}</div>
         {text("purchaseAccruedPerBond", `Interest Paid at Purchase / Bond (${fields.currency || "USD / EUR"})`, "10.43", true)}
       </div>
     </div> : null}
     <div className="space-y-3 border-t border-border pt-4">
-      <h3 className="text-sm font-semibold">Your Purchase</h3>
+      <h3 className="text-sm font-semibold">{tr("Your Purchase")}</h3>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">{text("quantity", "Number of Bonds", "10", true)}
         </div>
-        <div><Field label="Purchase Date"><DatePicker aria-label="Purchase date" max={latestPurchaseDay} value={fields.settlementDate} onChange={(v) => updateField("settlementDate", v)} /></Field>{fieldError("settlementDate")}</div>
+        <div><Field label={tr("Purchase Date")}><DatePicker aria-label={tr("Purchase date")} max={latestPurchaseDay} value={fields.settlementDate} onChange={(v) => updateField("settlementDate", v)} /></Field>{fieldError("settlementDate")}</div>
         {text("totalPaid", `Total Paid, Including ${governmentCountry==='United States'?'Interest and ':''}Fees (${fields.currency || "USD / EUR"})`, "992.31", true)}
         {fields.structure !== "Fixed" ? text("purchaseAccruedPerBond", `Interest Paid at Purchase / Bond (${fields.currency || "USD / EUR"})`, fields.structure === "Zero" ? "0" : "10.43", true) : null}
       </div>
     </div>
     {calculated && fields.currency ? <dl className="grid grid-cols-1 gap-3 rounded-xl bg-muted/30 p-3 text-sm sm:grid-cols-2">
-      {[["Nominal Amount Held", calculated.faceAmount], ["Total Interest Paid at Purchase", calculated.accruedInterestPaid]].map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-medium">{formatCurrency(Number(value), fields.currency as "USD" | "EUR")}</dd></div>)}
+      {[["Nominal Amount Held", calculated.faceAmount], ["Total Interest Paid at Purchase", calculated.accruedInterestPaid]].map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{tr(label)}</dt><dd className="mt-1 font-medium">{formatCurrency(Number(value), fields.currency as "USD" | "EUR")}</dd></div>)}
     </dl> : null}
-    {useMarket&&selectedPrice&&marketTerms&&calculated?(()=>{
+    {useMarket&&selectedPrice&&marketTerms&&calculated ? (()=>{
       try {
         const face=Number(calculated.faceAmount);
         const accrued=treasuryAccrued({...marketTerms,observations:[]},marketTerms.maturityDate,latestPurchaseDay,calculated.faceAmount).toNumber();
         const ratio=marketTerms.securityType==='TIPS'?Number(marketTerms.indexes?.find(p=>p.date===latestPurchaseDay)?.indexRatio):1;
         const total=face*Number(selectedPrice.referenceBidPer100)/100*ratio+accrued;
         if(!Number.isFinite(total)||!normalizeLocaleNumberInput(fields.quantity))return null;
-        return <div className="space-y-1 rounded-xl border border-border p-3 text-sm"><p className="text-xs text-muted-foreground">Estimated Position Value</p><p className="font-mono text-primary">{formatCurrency(total,'USD')}</p><p className="text-xs text-muted-foreground">Includes {formatCurrency(accrued,'USD')} accrued interest.</p></div>;
+        return <div className="space-y-1 rounded-xl border border-border p-3 text-sm"><p className="text-xs text-muted-foreground">{tr("Estimated Position Value")}</p><p className="font-mono text-primary">{formatCurrency(total,'USD')}</p><p className="text-xs text-muted-foreground">{tr("Includes") + " "}{formatCurrency(accrued,'USD')} {" " + tr("accrued interest.")}</p></div>;
       } catch {return null;}
-    })():null}
-    {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+    })() : null}
+    {error ? <p role="alert" className="text-sm text-destructive">{tr.error(error)}</p> : null}
   </form></FieldFeedbackProvider>;
 }

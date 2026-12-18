@@ -1,4 +1,6 @@
 "use client";
+import { useT, useIntlLocale } from "@/lib/i18n/provider";
+
 
 import { CalendarBlankIcon, CaretDownIcon } from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
@@ -60,6 +62,9 @@ type MonthSheetProps = {
 };
 
 export function MonthSheet({ items, selected, onSelect, scoped = false }: MonthSheetProps) {
+ const tr = useT();
+ const locale = useIntlLocale();
+
   const [open, setOpen] = useState(false);
   const [browsing, setBrowsing] = useState<{ year: number; from: string } | null>(null);
 
@@ -71,7 +76,6 @@ export function MonthSheet({ items, selected, onSelect, scoped = false }: MonthS
   const selectedYear = Number(selected.slice(0, 4));
   const viewYear = browsing?.year ?? selectedYear;
   const byMonth = new Map(items.map((item) => [item.month, item]));
-  const chosen = byMonth.get(selected);
 
   const changeOpen = (next: boolean) => {
     setOpen(next);
@@ -93,16 +97,16 @@ export function MonthSheet({ items, selected, onSelect, scoped = false }: MonthS
     <BottomSheet
       open={open}
       onOpenChange={changeOpen}
-      title="Reporting month"
+      title={tr("Reporting month")}
       testId="month-sheet"
       trigger={
         <BottomSheetTrigger
-          aria-label={`Reporting month: ${chosen?.name ?? formatCompetenceLong(selected)}`}
+          aria-label={tr("Reporting month: {0}", {"0": String(formatCompetenceLong(selected, locale))})}
           data-testid="month-trigger"
           className={sheetTrigger({ scoped })}
         >
           <CalendarBlankIcon aria-hidden="true" className="shrink-0 text-muted-foreground" size={15} weight="bold" />
-          <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">{formatCompetence(selected)}</span>
+          <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">{formatCompetence(selected, locale)}</span>
           <CaretDownIcon aria-hidden="true" className="shrink-0 text-muted-foreground" size={13} weight="bold" />
         </BottomSheetTrigger>
       }
@@ -118,7 +122,7 @@ export function MonthSheet({ items, selected, onSelect, scoped = false }: MonthS
                 key={year}
                 type="button"
                 aria-pressed={viewed}
-                aria-label={holdsSelected && !viewed ? `${year}, selected reporting month` : String(year)}
+                aria-label={holdsSelected && !viewed ? tr("{0}, selected reporting month", {"0": String(year)}) : String(year)}
                 onClick={() => setBrowsing(year === selectedYear ? null : { year, from: selected })}
                 className={filterBadge({ active: viewed, marked: holdsSelected, class: ["h-11", "font-mono"] })}
               >
@@ -129,12 +133,12 @@ export function MonthSheet({ items, selected, onSelect, scoped = false }: MonthS
           })}
         </div>
 
-        <div role="group" aria-label={`Months in ${viewYear}`} className="grid grid-cols-4 gap-2" data-testid="month-sheet-months">
+        <div role="group" aria-label={tr("Months in {0}", {"0": String(viewYear)})} className="grid grid-cols-4 gap-2" data-testid="month-sheet-months">
           {MONTHS.map((number) => {
             const month = `${viewYear}-${number}`;
             const item = byMonth.get(month);
             const isSelected = month === selected;
-            const name = item?.name ?? formatCompetenceLong(month);
+            const name = formatCompetenceLong(month, locale);
 
             return (
               <button
@@ -147,7 +151,7 @@ export function MonthSheet({ items, selected, onSelect, scoped = false }: MonthS
                 onClick={() => choose(month)}
                 className={sheetMonth({ selected: isSelected })}
               >
-                <span className="leading-none">{item?.short ?? formatCompetenceMonth(month)}</span>
+                <span className="leading-none">{formatCompetenceMonth(month, locale)}</span>
                 <span aria-hidden="true" className={monthMarker({ marker: item?.marker ?? "none", selected: isSelected })} />
               </button>
             );

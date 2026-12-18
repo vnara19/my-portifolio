@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { CheckCircleIcon, WarningCircleIcon, XIcon } from "@phosphor-icons/react/dist/ssr";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -47,6 +49,8 @@ export function EditToast({
   onUndo: (token: string) => void;
   undoing: boolean;
 }) {
+ const tr = useT();
+
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -80,7 +84,7 @@ export function EditToast({
             ) : (
               <CheckCircleIcon aria-hidden="true" className="shrink-0 text-primary" size={18} weight="fill" />
             )}
-            <p className="text-xs text-foreground">{toast.message}</p>
+            <p className="text-xs text-foreground">{tr(toast.message)}</p>
             {toast.undoToken ? (
               <button
                 type="button"
@@ -88,12 +92,12 @@ export function EditToast({
                 onClick={() => onUndo(toast.undoToken!)}
                 className="ml-1 shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-primary outline-none transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
               >
-                {undoing ? "Undoing…" : "Undo"}
+                {undoing ? tr("Undoing…") : tr("Undo")}
               </button>
             ) : null}
             <button
               type="button"
-              aria-label="Dismiss notice"
+              aria-label={tr("Dismiss notice")}
               onClick={onDismiss}
               className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
             >

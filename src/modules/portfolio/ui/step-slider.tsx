@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { englishLabel } from "@/lib/english-labels";
 
@@ -47,6 +49,8 @@ export function StepSlider({
   valueText: (value: number) => string;
   onChange: (value: number) => void;
 }) {
+ const tr = useT();
+
   const shown = Number.isFinite(value) ? Math.min(Math.max(value, 0), max) : 0;
   const rootRef = useRef<HTMLDivElement>(null);
   const controlRef = useRef<HTMLDivElement>(null);
@@ -101,7 +105,7 @@ export function StepSlider({
           <Slider.Indicator className="rounded-full bg-primary" />
           <Slider.Thumb
             ref={thumbRef}
-            aria-label={englishLabel(label)}
+            aria-label={tr(englishLabel(label))}
             getAriaValueText={(_formatted, current) => valueText(current)}
             onKeyDown={stepFromFraction}
             onChangeCapture={stepNativeFromFraction}

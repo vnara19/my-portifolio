@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 
 import { englishLabel } from "@/lib/english-labels";
@@ -43,6 +45,8 @@ export function AllocationPicker({
   placeholder?: string;
   disabled?: boolean;
 }) {
+ const tr = useT();
+
   const options = [
     ...values.map((entry) => ({ value: entry, label: englishLabel(entry) })),
     ...(value && !values.includes(value) ? [{ value, label: englishLabel(value), hint: "not in the list" }] : []),
@@ -50,7 +54,7 @@ export function AllocationPicker({
 
   return (
     <Picker
-      aria-label={englishLabel(label)}
+      aria-label={tr(englishLabel(label))}
       options={options}
       value={value || null}
       onValueChange={onChange}
@@ -75,6 +79,8 @@ export function RedemptionPicker({
   onChange: (value: string) => void;
   disabled?: boolean;
 }) {
+ const tr = useT();
+
   const options = [
     ...values.map((entry) => ({ value: entry, label: redemptionLabel(entry) })),
     ...(value && !values.includes(value) ? [{ value, label: redemptionLabel(value), hint: isRedemption(value) ? "not in the list" : "from spreadsheet" }] : []),
@@ -82,17 +88,19 @@ export function RedemptionPicker({
 
   return (
     <Picker
-      aria-label={englishLabel(label)}
+      aria-label={tr(englishLabel(label))}
       options={options}
       value={value || null}
       onValueChange={onChange}
-      placeholder={disabled ? "Choose the class" : "Choose"}
+      placeholder={disabled ? tr("Choose the class") : tr("Choose")}
       disabled={disabled}
     />
   );
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
+ const tr = useT();
+
   const feedback = useFieldFeedback(label);
   const control = feedback && isValidElement(children)
     ? cloneElement(children as ReactElement<Record<string, unknown>>, typeof children.type === "string"
@@ -102,10 +110,10 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   return (
     <label className="block" data-field-state={feedback ? feedback.valid ? "complete" : "required" : undefined}>
       <span className="mb-1 flex items-center justify-between gap-2 text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
-        <span>{englishLabel(label)}</span>
+        <span>{tr(englishLabel(label))}</span>
         {feedback ? <span className={fieldFeedbackBadge({ valid: feedback.valid })} title={feedback.message}>
           {feedback.valid ? <CheckCircleIcon aria-hidden="true" size={12} weight="fill" /> : <WarningCircleIcon aria-hidden="true" size={12} />}
-          <span className={feedback.valid && !feedback.automatic ? "sr-only" : undefined}>{feedback.valid ? feedback.automatic ? "Auto-filled" : "Complete" : "Required"}</span>
+          <span className={feedback.valid && !feedback.automatic ? "sr-only" : undefined}>{feedback.valid ? feedback.automatic ? tr("Auto-filled") : tr("Complete") : tr("Required")}</span>
         </span> : null}
       </span>
       {control}

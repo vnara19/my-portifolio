@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { englishLabel } from "@/lib/english-labels";
 
@@ -29,17 +31,19 @@ const TRAIL_ICONS = {
 
 
 export function MainTabs({ active }: { active: TabKey | "none" }) {
+ const tr = useT();
+
   const searchParams = useSearchParams();
   const month = searchParams.get("mes");
   const reduceMotion = useReducedMotion();
   const withMonth = (href: string) => (month ? `${href}?mes=${month}` : href);
 
   return (
-    <nav aria-label="Main navigation" className="flex items-center gap-0.5 [&_a]:max-sm:px-2 [&_a]:max-sm:text-[11px] [&_a]:max-[359px]:px-1.5 [&_a]:max-[359px]:text-[10px] rounded-xl border border-border bg-card/70 p-1">
+    <nav aria-label={tr("Main navigation")} className="flex items-center gap-0.5 [&_a]:max-sm:px-2 [&_a]:max-sm:text-[11px] [&_a]:max-[359px]:px-1.5 [&_a]:max-[359px]:text-[10px] rounded-xl border border-border bg-card/70 p-1">
       {MAIN_TABS.map((tab) => (
         <TabLink key={tab.key} href={withMonth(tab.href)} active={tab.key === active}>
           <tab.icon aria-hidden="true" size={14} weight="duotone" className="shrink-0 max-[419px]:hidden" />
-          {englishLabel(tab.label)}
+          {tr(englishLabel(tab.label))}
         </TabLink>
       ))}
 
@@ -56,7 +60,7 @@ export function MainTabs({ active }: { active: TabKey | "none" }) {
           >
             <TabLink href={withMonth("/configuracao")} active testId="settings-tab">
               <GearSixIcon aria-hidden="true" size={14} weight="duotone" className="shrink-0" />
-              <span className="max-sm:sr-only">Settings</span>
+              <span className="max-sm:sr-only">{tr("Settings")}</span>
             </TabLink>
           </motion.span>
         ) : null}
@@ -67,6 +71,8 @@ export function MainTabs({ active }: { active: TabKey | "none" }) {
 
 
 export function NavTrail({ context }: { context: NavContext }) {
+ const tr = useT();
+
   const reduceMotion = useReducedMotion();
   const Icon = TRAIL_ICONS[context.kind];
 
@@ -83,8 +89,8 @@ export function NavTrail({ context }: { context: NavContext }) {
       >
         <Icon aria-hidden="true" size={13} weight="duotone" className="shrink-0 text-primary" />
         <span className="min-w-0 truncate font-medium text-foreground">
-          <span className="sr-only">You are in </span>
-          {englishLabel(context.label)}
+          <span className="sr-only">{tr("You are in") + " "}</span>
+          {context.kind === "quotes" ? tr("Quotes") : context.label}
         </span>
       </motion.p>
     </div>

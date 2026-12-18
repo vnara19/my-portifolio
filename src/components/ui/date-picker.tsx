@@ -1,4 +1,6 @@
 "use client";
+import { useT, useIntlLocale } from "@/lib/i18n/provider";
+
 
 /** Accessible calendar using English labels and UTC-safe date keys. Parse display dates separately from database values. */
 
@@ -6,27 +8,21 @@ import { englishLabel } from "@/lib/english-labels";
 
 import { Popover } from "@base-ui/react/popover";
 import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react/dist/ssr";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { cn } from "@/lib/utils";
 
 
-const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
-const WEEKDAY_NAMES = ["domingo", "segunda", "Tuesday", "quarta", "quinta", "sexta", "Saturday"];
-const MONTH_NAMES = [
-  "janeiro",
-  "fevereiro",
-  "March",
-  "abril",
-  "maio",
-  "junho",
-  "julho",
-  "agosto",
-  "setembro",
-  "outubro",
-  "novembro",
-  "dezembro",
-];
+function useCalendarLabels() {
+  const locale = useIntlLocale();
+  return useMemo(() => {
+  const monthNames = Array.from({length: 12}, (_, month) => new Intl.DateTimeFormat(locale, {month: "long", timeZone: "UTC"}).format(new Date(Date.UTC(2024, month, 1))));
+  const shortMonthNames = Array.from({length: 12}, (_, month) => new Intl.DateTimeFormat(locale, {month: "short", timeZone: "UTC"}).format(new Date(Date.UTC(2024, month, 1))).replace(/\.$/, ""));
+  const weekdayNames = Array.from({length: 7}, (_, day) => new Intl.DateTimeFormat(locale, {weekday: "long", timeZone: "UTC"}).format(new Date(Date.UTC(2024, 0, 7 + day))));
+  const weekdays = Array.from({length: 7}, (_, day) => new Intl.DateTimeFormat(locale, {weekday: "narrow", timeZone: "UTC"}).format(new Date(Date.UTC(2024, 0, 7 + day))));
+  return {monthNames, shortMonthNames, weekdayNames, weekdays};
+  }, [locale]);
+}
 const YEARS_PER_PAGE = 12;
 
 export type DatePickerProps = {
@@ -57,6 +53,8 @@ export function DatePicker({
   disabled = false,
   className,
 }: DatePickerProps) {
+ const tr = useT();
+
   const [open, setOpen] = useState(false);
 
   const [draft, setDraft] = useState<string | null>(null);
@@ -94,7 +92,7 @@ export function DatePicker({
         )}
       >
         <input
-          aria-label={englishLabel(label)}
+          aria-label={tr(englishLabel(label))}
           aria-invalid={invalid || outOfRange || undefined}
           inputMode="numeric"
           autoComplete="off"
@@ -115,7 +113,7 @@ export function DatePicker({
         />
         <Popover.Trigger
           disabled={disabled}
-          aria-label={`Open calendar: ${englishLabel(label)}`}
+          aria-label={tr("Open calendar: {0}", {"0": String(englishLabel(label))})}
           className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-r-lg text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:text-primary data-popup-open:text-primary"
         >
           <CalendarBlankIcon aria-hidden="true" size={14} weight="bold" />
@@ -123,16 +121,16 @@ export function DatePicker({
       </div>
       {incomplete || outOfRange ? (
         <span className="sr-only" role="status">
-          {outOfRange && min && max ? `Choose a date between ${toDisplay(min)} and ${toDisplay(max)}.`
-            : outOfRange && min ? `Choose a date on or after ${toDisplay(min)}.`
-            : outOfRange && max ? `Choose a date on or before ${toDisplay(max)}.`
-            : "Incomplete or invalid date."}
+          {outOfRange && min && max ? tr("Choose a date between {0} and {1}.", {"0": String(toDisplay(min)), "1": String(toDisplay(max))})
+            : outOfRange && min ? tr("Choose a date on or after {0}.", {"0": String(toDisplay(min))})
+            : outOfRange && max ? tr("Choose a date on or before {0}.", {"0": String(toDisplay(max))})
+            : tr("Incomplete or invalid date.")}
         </span>
       ) : null}
       <Popover.Portal>
         <Popover.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={12} className="z-[60] outline-none">
           <Popover.Popup
-            aria-label={`Calendar: ${englishLabel(label)}`}
+            aria-label={tr("Calendar: {0}", {"0": String(englishLabel(label))})}
             className="w-[min(18rem,calc(100vw-1.5rem))] origin-[var(--transform-origin)] rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-xl outline-none transition-[scale,opacity] duration-100 ease-out data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0"
           >
             {open ? (
@@ -168,6 +166,9 @@ function Calendar({
   clearable: boolean;
   onSelect: (day: string) => void;
 }) {
+ const tr = useT();
+ const {monthNames: MONTH_NAMES, weekdayNames: WEEKDAY_NAMES, weekdays: WEEKDAYS} = useCalendarLabels();
+
   const today = todayKey();
   const start = value || clampDay(today, min, max);
   const [focused, setFocused] = useState(start);
@@ -264,7 +265,7 @@ function Calendar({
     <div>
       <CalendarHeader
         title={`${MONTH_NAMES[month]} ${year}`}
-        titleLabel={`${MONTH_NAMES[month]} on ${year}. Choose the year`}
+        titleLabel={tr("{0} on {1}. Choose the year", {0: MONTH_NAMES[month], 1: year})}
         onTitle={() => {
           setYearPage(year - 5);
           setView("years");
@@ -300,7 +301,7 @@ function Calendar({
               tabIndex={day === focused ? 0 : -1}
               disabled={!allowed}
               aria-pressed={selected}
-              aria-label={`${WEEKDAY_NAMES[date.getUTCDay()]}, ${date.getUTCDate()} on ${MONTH_NAMES[date.getUTCMonth()]} on ${date.getUTCFullYear()}${isToday ? ", today" : ""}`}
+              aria-label={tr("{0}, {1} on {2} on {3}{4}", {"0": String(WEEKDAY_NAMES[date.getUTCDay()]), "1": String(date.getUTCDate()), "2": String(MONTH_NAMES[date.getUTCMonth()]), "3": String(date.getUTCFullYear()), "4": String(isToday ? tr(", today") : "")})}
               onClick={() => onSelect(day)}
               onFocus={() => {
                 if (day !== focused) setFocused(day);
@@ -328,8 +329,7 @@ function Calendar({
             type="button"
             onClick={() => onSelect(today)}
             className="rounded-md px-2 py-1 text-[11px] font-medium text-primary outline-none transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/50"
-          >Today
-          </button>
+          >{tr("Today")}</button>
         ) : (
           <span />
         )}
@@ -338,8 +338,7 @@ function Calendar({
             type="button"
             onClick={() => onSelect("")}
             className="rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-          >Clear
-          </button>
+          >{tr("Clear")}</button>
         ) : null}
       </div>
     </div>
@@ -367,23 +366,25 @@ function CalendarHeader({
   previousDisabled?: boolean;
   nextDisabled?: boolean;
 }) {
+ const tr = useT();
+
   const arrowClass =
     "grid size-8 place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-30";
 
   return (
     <div className="flex items-center justify-between gap-1">
-      <button type="button" aria-label={previousLabel} onClick={onPrevious} disabled={previousDisabled} className={arrowClass}>
+      <button type="button" aria-label={tr(previousLabel)} onClick={onPrevious} disabled={previousDisabled} className={arrowClass}>
         <CaretLeftIcon aria-hidden="true" size={13} weight="bold" />
       </button>
       <button
         type="button"
-        aria-label={titleLabel}
+        aria-label={tr(titleLabel)}
         onClick={onTitle}
         className="h-8 rounded-lg px-2.5 text-xs font-semibold tracking-[-0.01em] text-foreground capitalize outline-none transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-ring/50"
       >
-        {title}
+        {tr(title)}
       </button>
-      <button type="button" aria-label={nextLabel} onClick={onNext} disabled={nextDisabled} className={arrowClass}>
+      <button type="button" aria-label={tr(nextLabel)} onClick={onNext} disabled={nextDisabled} className={arrowClass}>
         <CaretRightIcon aria-hidden="true" size={13} weight="bold" />
       </button>
     </div>
@@ -447,7 +448,7 @@ function todayKey() {
 }
 
 
-const SHORT_MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 
 export type MonthPickerProps = {
   /** YYYY-MM, or empty. */
@@ -474,6 +475,8 @@ export function MonthPicker({
   disabled = false,
   className,
 }: MonthPickerProps) {
+ const tr = useT();
+
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? (value ? toMonthDisplay(value) : "");
@@ -507,7 +510,7 @@ export function MonthPicker({
         )}
       >
         <input
-          aria-label={englishLabel(label)}
+          aria-label={tr(englishLabel(label))}
           aria-invalid={invalid || outOfRange || undefined}
           inputMode="numeric"
           autoComplete="off"
@@ -528,7 +531,7 @@ export function MonthPicker({
         />
         <Popover.Trigger
           disabled={disabled}
-          aria-label={`Open months: ${englishLabel(label)}`}
+          aria-label={tr("Open months: {0}", {"0": String(englishLabel(label))})}
           className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-r-lg text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:text-primary data-popup-open:text-primary"
         >
           <CalendarBlankIcon aria-hidden="true" size={14} weight="bold" />
@@ -536,13 +539,13 @@ export function MonthPicker({
       </div>
       {incomplete || outOfRange ? (
         <span className="sr-only" role="status">
-          {outOfRange ? `Choose a month between ${toMonthDisplay(min)} e ${toMonthDisplay(max)}.` : "Incomplete month."}
+          {outOfRange ? tr("Choose a month between {0} e {1}.", {"0": String(toMonthDisplay(min)), "1": String(toMonthDisplay(max))}) : tr("Incomplete month.")}
         </span>
       ) : null}
       <Popover.Portal>
         <Popover.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={12} className="z-[60] outline-none">
           <Popover.Popup
-            aria-label={`Months: ${englishLabel(label)}`}
+            aria-label={tr("Months: {0}", {"0": String(englishLabel(label))})}
             className="w-[min(17rem,calc(100vw-1.5rem))] origin-[var(--transform-origin)] rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-xl outline-none transition-[scale,opacity] duration-100 ease-out data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0"
           >
             {open ? (
@@ -575,6 +578,9 @@ function MonthGrid({
   max: string;
   onSelect: (month: string) => void;
 }) {
+ const tr = useT();
+ const {monthNames: MONTH_NAMES, shortMonthNames: SHORT_MONTH_NAMES} = useCalendarLabels();
+
   const current = todayKey().slice(0, 7);
   const start = value || (current < min ? min : current > max ? max : current);
   const [focused, setFocused] = useState(start);
@@ -606,7 +612,7 @@ function MonthGrid({
     <div>
       <CalendarHeader
         title={String(year)}
-        titleLabel={`Year ${year}. Return to the current year`}
+        titleLabel={tr("Year {0}. Return to the current year", {0: year})}
         onTitle={() => setFocused(shift(current, 0))}
         onPrevious={() => setFocused(shift(focused, -12))}
         onNext={() => setFocused(shift(focused, 12))}
@@ -629,7 +635,7 @@ function MonthGrid({
               tabIndex={month === focused ? 0 : -1}
               disabled={month < min || month > max}
               aria-pressed={selected}
-              aria-label={`${MONTH_NAMES[index]} on ${year}${isCurrent ? ", current month" : ""}`}
+              aria-label={tr("{0} on {1}{2}", {"0": String(MONTH_NAMES[index]), "1": String(year), "2": String(isCurrent ? tr(", current month") : "")})}
               onClick={() => onSelect(month)}
               onFocus={() => {
                 if (month !== focused) setFocused(month);
@@ -654,8 +660,7 @@ function MonthGrid({
             type="button"
             onClick={() => onSelect(current)}
             className="rounded-md px-2 py-1 text-[11px] font-medium text-primary outline-none transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/50"
-          >Current month
-          </button>
+          >{tr("Current month")}</button>
         </div>
       ) : null}
     </div>

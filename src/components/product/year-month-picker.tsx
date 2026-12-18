@@ -1,4 +1,6 @@
 "use client";
+import { useT, useIntlLocale } from "@/lib/i18n/provider";
+
 
 import { CaretDownIcon, ListChecksIcon } from "@phosphor-icons/react/dist/ssr";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
@@ -117,6 +119,9 @@ export function YearMonthPicker({
   onToggleYear: (year: number) => void;
   onToggleMultiple: () => void;
 }) {
+ const tr = useT();
+ const locale = useIntlLocale();
+
 
 
   const years = [...new Set(months.map((month) => Number(month.slice(0, 4))))].sort((a, b) => b - a);
@@ -133,7 +138,7 @@ export function YearMonthPicker({
 
   const viewYear = pinned?.year ?? anchorYear;
   const slots = picker({ multiple });
-  const summary = summarizeCompetences(selected);
+  const summary = summarizeCompetences(selected, locale);
 
   const openYear = (year: number) => setPinned(year === anchorYear && !multiple ? null : { year, from: key });
 
@@ -157,11 +162,11 @@ export function YearMonthPicker({
       <BottomSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
-        title="Reporting month"
+        title={tr("Reporting month")}
         testId="family-month-sheet"
         trigger={
-          <BottomSheetTrigger aria-label={`Reporting month: ${summary}`} data-testid="family-month-trigger" className={slots.trigger()}>
-            <span className={slots.triggerLabel()}>Reporting month</span>
+          <BottomSheetTrigger aria-label={tr("Reporting month: {0}", {"0": String(summary)})} data-testid="family-month-trigger" className={slots.trigger()}>
+            <span className={slots.triggerLabel()}>{tr("Reporting month")}</span>
             <span className={slots.triggerValue()}>
               <span className="truncate">{summary}</span>
               <CaretDownIcon aria-hidden="true" className="shrink-0 text-muted-foreground" size={13} weight="bold" />
@@ -174,7 +179,7 @@ export function YearMonthPicker({
       </BottomSheet>
 
       <fieldset className={slots.card()} data-testid="family-month-picker" data-multiple={multiple || undefined}>
-        <legend className="sr-only">Reporting month</legend>
+        <legend className="sr-only">{tr("Reporting month")}</legend>
         <CardBody {...shared} summary={summary} onChoose={(month) => choose(month, false)} />
       </fieldset>
     </div>
@@ -197,8 +202,8 @@ function yearLabel(year: number, count: number, open: boolean) {
   return count > 0 && !open ? `${year}, ${count} ${count === 1 ? "selected month" : "selected months"}` : String(year);
 }
 
-function monthLabel(month: string, pending: boolean) {
-  return `${formatCompetenceLong(month)}${pending ? ", with pending items" : ""}`;
+function monthLabel(month: string, pending: boolean, locale = "en-GB") {
+  return `${formatCompetenceLong(month, locale)}${pending ? (locale === "pt-BR" ? ", com itens pendentes" : ", with pending items") : ""}`;
 }
 
 
@@ -214,6 +219,9 @@ function CardBody({
   onToggleYear,
   onToggleMultiple,
 }: BodyProps & { summary: string }) {
+ const tr = useT();
+ const locale = useIntlLocale();
+
   const slots = picker();
   const reduceMotion = useReducedMotion() ?? false;
   const group = useId();
@@ -225,8 +233,7 @@ function CardBody({
     <>
       <div className={slots.head()}>
         <div className="flex items-baseline gap-3">
-          <p aria-hidden="true" className={slots.label()}>Reporting month
-          </p>
+          <p aria-hidden="true" className={slots.label()}>{tr("Reporting month")}</p>
           <p aria-hidden="true" className={slots.summary()} data-testid="family-month-summary">
             {summary}
           </p>
@@ -235,21 +242,19 @@ function CardBody({
           <button
             type="button"
             aria-pressed={wholeYear}
-            aria-label={`Full year ${viewYear}`}
+            aria-label={tr("Full year {0}", {"0": String(viewYear)})}
             onClick={() => onToggleYear(viewYear)}
             className={action({ pressed: wholeYear })}
-          >Full year
-          </button>
+          >{tr("Full year")}</button>
           <button
             type="button"
-            aria-label="Select multiple months"
+            aria-label={tr("Select multiple months")}
             aria-pressed={multiple}
-            title={multiple ? "Select a single month" : "Select multiple months"}
+            title={multiple ? tr("Select a single month") : tr("Select multiple months")}
             onClick={onToggleMultiple}
             className={action({ pressed: multiple })}
           >
-            <ListChecksIcon aria-hidden="true" size={14} weight={multiple ? "bold" : "regular"} />Multiple months
-            {multiple && selected.length > 1 ? (
+            <ListChecksIcon aria-hidden="true" size={14} weight={multiple ? "bold" : "regular"} />{tr("Multiple months")}{multiple && selected.length > 1 ? (
               <span aria-hidden="true" data-testid="multi-month-count" className="font-mono text-[10px] font-semibold">
                 {selected.length}
               </span>
@@ -290,7 +295,7 @@ function CardBody({
           </div>
         </LayoutGroup>
 
-        <div role="group" aria-label={`Months in ${viewYear}`} className={slots.rail()} data-testid="family-month-badges">
+        <div role="group" aria-label={tr("Months in {0}", {"0": String(viewYear)})} className={slots.rail()} data-testid="family-month-badges">
           {yearMonths.map((month, index) => {
             const on = chosen.has(month);
             const pending = pendingMonths.has(month);
@@ -300,7 +305,7 @@ function CardBody({
                 key={month}
                 type="button"
                 aria-pressed={on}
-                aria-label={monthLabel(month, pending)}
+                aria-label={monthLabel(month, pending, locale)}
                 data-competence={month}
                 onClick={() => onChoose(month)}
                 className={cell({
@@ -309,7 +314,7 @@ function CardBody({
                   joinRight: on && index < 11 && chosen.has(yearMonths[index + 1]),
                 })}
               >
-                {formatCompetenceMonth(month)}
+                {formatCompetenceMonth(month, locale)}
                 <span aria-hidden="true" className={attention({ pending })} />
               </button>
             );
@@ -322,6 +327,9 @@ function CardBody({
 
 
 function SheetBody({ years, viewYear, selected, multiple, pendingMonths, onOpenYear, onChoose, onToggleYear, onToggleMultiple }: BodyProps) {
+ const tr = useT();
+ const locale = useIntlLocale();
+
   const slots = picker();
   const chosen = new Set(selected);
   const yearMonths = MONTHS.map((month) => `${viewYear}-${month}`);
@@ -333,20 +341,18 @@ function SheetBody({ years, viewYear, selected, multiple, pendingMonths, onOpenY
         <button
           type="button"
           aria-pressed={wholeYear}
-          aria-label={`Full year ${viewYear}`}
+          aria-label={tr("Full year {0}", {"0": String(viewYear)})}
           onClick={() => onToggleYear(viewYear)}
           className={filterBadge({ active: wholeYear, class: "h-11" })}
-        >Full year
-        </button>
+        >{tr("Full year")}</button>
         <button
           type="button"
-          aria-label="Select multiple months"
+          aria-label={tr("Select multiple months")}
           aria-pressed={multiple}
           onClick={onToggleMultiple}
           className={filterBadge({ active: multiple, class: ["h-11", "gap-1.5"] })}
         >
-          <ListChecksIcon aria-hidden="true" size={14} weight={multiple ? "bold" : "regular"} />Multiple months
-          {multiple && selected.length > 1 ? (
+          <ListChecksIcon aria-hidden="true" size={14} weight={multiple ? "bold" : "regular"} />{tr("Multiple months")}{multiple && selected.length > 1 ? (
             <span aria-hidden="true" data-testid="multi-month-count" className="font-mono text-[10px] font-semibold">
               {selected.length}
             </span>
@@ -375,7 +381,7 @@ function SheetBody({ years, viewYear, selected, multiple, pendingMonths, onOpenY
         })}
       </div>
 
-      <div role="group" aria-label={`Months in ${viewYear}`} className={slots.sheetMonths()} data-testid="family-month-badges">
+      <div role="group" aria-label={tr("Months in {0}", {"0": String(viewYear)})} className={slots.sheetMonths()} data-testid="family-month-badges">
         {yearMonths.map((month) => {
           const pending = pendingMonths.has(month);
 
@@ -384,12 +390,12 @@ function SheetBody({ years, viewYear, selected, multiple, pendingMonths, onOpenY
               key={month}
               type="button"
               aria-pressed={chosen.has(month)}
-              aria-label={monthLabel(month, pending)}
+              aria-label={monthLabel(month, pending, locale)}
               data-competence={month}
               onClick={() => onChoose(month)}
               className={filterBadge({ active: chosen.has(month), class: ["justify-center", "font-mono", "h-11"] })}
             >
-              {formatCompetenceMonth(month)}
+              {formatCompetenceMonth(month, locale)}
               {pending ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning-foreground" /> : null}
             </button>
           );

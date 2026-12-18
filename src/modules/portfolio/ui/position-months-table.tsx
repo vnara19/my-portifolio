@@ -1,4 +1,8 @@
 "use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 import { usePositionMoney } from "./position-money-context";
 
 import Link from "next/link";
@@ -8,8 +12,8 @@ import { cn } from "@/lib/utils";
 import { CollapsibleSection } from "@/modules/portfolio/ui/collapsible-section";
 import type { HistorySlot, PresentSlot } from "@/modules/portfolio/domain/position-history";
 import type { RecordedMonth } from "@/modules/portfolio/domain/position-transactions";
-import { formatPercent, formatSharePercent } from "@/modules/portfolio/presentation/portfolio-format";
-import { formatQuantity, monthLabel, monthRangeLabel } from "@/modules/portfolio/presentation/position-page";
+
+
 
 type TableRow =
   | { kind: "present"; slot: PresentSlot; first: boolean; returned: boolean; cameFrom: string[] }
@@ -36,6 +40,9 @@ export function PositionMonthsTable({
 
   recorded: Map<string, RecordedMonth> | null;
 }) {
+ const { monthRangeLabel } = useFormatters();
+ const tr = useT();
+
  const { formatSignedBrl } = usePositionMoney();
 
   const rows = buildTableRows(slots).reverse();
@@ -45,7 +52,7 @@ export function PositionMonthsTable({
   return (
     <CollapsibleSection
       id="months"
-      title="Month By Month"
+      title={tr("Month By Month")}
       summary={`${presentCount} ${presentCount === 1 ? "month" : "months"}`}
       testId="position-months-section"
     >
@@ -53,14 +60,14 @@ export function PositionMonthsTable({
         <table className="mobile-record-table w-full border-collapse text-left" data-testid="position-months">
           <thead>
             <tr className="border-b border-border/60 text-[9px] font-semibold tracking-[0.13em] text-muted-foreground uppercase">
-              <th className="px-4 py-3 pl-5 sm:pl-6">Reporting month</th>
-              {quoted ? <th className="hidden px-4 py-3 text-right md:table-cell">Quantity</th> : null}
-              {quoted ? <th className="hidden px-4 py-3 text-right lg:table-cell">Quote</th> : null}
-              <th className="px-4 py-3 text-right">Value</th>
-              <th className="px-4 py-3 text-right">Change</th>
-              {quoted ? <th className="hidden px-4 py-3 text-right lg:table-cell">Price</th> : null}
-              <th className="hidden px-4 py-3 text-right whitespace-nowrap lg:table-cell">Contributions and redemptions</th>
-              <th className="hidden px-4 py-3 pr-5 text-right sm:table-cell sm:pr-6">Allocation</th>
+              <th className="px-4 py-3 pl-5 sm:pl-6">{tr("Reporting month")}</th>
+              {quoted ? <th className="hidden px-4 py-3 text-right md:table-cell">{tr("Quantity")}</th> : null}
+              {quoted ? <th className="hidden px-4 py-3 text-right lg:table-cell">{tr("Quote")}</th> : null}
+              <th className="px-4 py-3 text-right">{tr("Value")}</th>
+              <th className="px-4 py-3 text-right">{tr("Change")}</th>
+              {quoted ? <th className="hidden px-4 py-3 text-right lg:table-cell">{tr("Price")}</th> : null}
+              <th className="hidden px-4 py-3 text-right whitespace-nowrap lg:table-cell">{tr("Contributions and redemptions")}</th>
+              <th className="hidden px-4 py-3 pr-5 text-right sm:table-cell sm:pr-6">{tr("Allocation")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/55">
@@ -83,16 +90,12 @@ export function PositionMonthsTable({
                         {monthRangeLabel(row.from, row.to)}
                       </span>
                       <span className="text-[11px] text-muted-foreground/90">
-                        {row.kind === "missing"
-                          ? row.count === 1
-                            ? "No reporting month in history"
-                            : `${row.count} months missing from the history`
-                          : `${scope === "account" ? "Outside this account" : "Outside the portfolio"}${
+                        {row.kind === "missing" ? row.count === 1 ? tr("No reporting month in history") : tr("{0} months missing from the history", {"0": String(row.count)}) : `${scope === "account" ? "Outside this account" : "Outside the portfolio"}${
                               row.elsewhere.length > 0 ? ` · in ${row.elsewhere.join(", ")}` : ""
                             }`}
                       </span>
                       {row.kind === "absent" && row.exitBrl !== null ? (
-                        <span className="ml-auto font-mono text-[11px] text-muted-foreground">withdrawal {formatSignedBrl(row.exitBrl)}
+                        <span className="ml-auto font-mono text-[11px] text-muted-foreground">{tr("withdrawal") + " "}{formatSignedBrl(row.exitBrl)}
                         </span>
                       ) : null}
                     </div>
@@ -122,6 +125,11 @@ function PresentRow({
   ticker: string | null;
   recorded: RecordedMonth | null;
 }) {
+ const { monthLabel } = useFormatters();
+ const { formatQuantity, formatPercent, formatSharePercent } = useFormatters();
+
+ const tr = useT();
+
  const { formatBrl, formatPriceBrl, formatSignedBrl } = usePositionMoney();
 
   const { slot } = row;
@@ -168,34 +176,33 @@ function PresentRow({
         </p>
         {entry ? (
           <p className="mt-0.5 text-[10px] text-muted-foreground">
-            {row.first ? "Opening" : "Back"}
-            {row.cameFrom.length > 0 ? ` · from ${row.cameFrom.join(", ")}` : ""}
+            {row.first ? tr("Opening") : tr("Back")}
+            {row.cameFrom.length > 0 ? tr(" · from {0}", {"0": String(row.cameFrom.join(", "))}) : ""}
           </p>
         ) : step?.acrossMissing ? (
-          <p className="mt-0.5 text-[10px] text-muted-foreground">since {monthLabel(step.fromMonth)}</p>
+          <p className="mt-0.5 text-[10px] text-muted-foreground">{tr("since") + " "}{monthLabel(step.fromMonth)}</p>
         ) : null}
         {slot.liquidated ? (
-          <p className="mt-0.5 text-[10px] text-muted-foreground" data-testid="month-liquidated">Liquidated
-          </p>
+          <p className="mt-0.5 text-[10px] text-muted-foreground" data-testid="month-liquidated">{tr("Liquidated")}</p>
         ) : null}
-        {slot.source === "mixed" || step?.source === "mixed" ? <p className="mt-0.5 text-[10px] text-muted-foreground">mixed source</p> : null}
+        {slot.source === "mixed" || step?.source === "mixed" ? <p className="mt-0.5 text-[10px] text-muted-foreground">{tr("mixed source")}</p> : null}
 
-        {step?.unexplainedBrl && Math.abs(step.unexplainedBrl) >= 0.05 ? <p className="mt-0.5 text-[10px] text-muted-foreground">not recorded {formatSignedBrl(step.unexplainedBrl)}</p> : null}
+        {step?.unexplainedBrl && Math.abs(step.unexplainedBrl) >= 0.05 ? <p className="mt-0.5 text-[10px] text-muted-foreground">{tr("not recorded") + " "}{formatSignedBrl(step.unexplainedBrl)}</p> : null}
       </td>
       {quoted ? (
-        <td data-label="Quantity" className="hidden px-4 py-3 text-right font-mono text-xs whitespace-nowrap text-foreground/85 md:table-cell">
+        <td data-label={tr("Quantity")} className="hidden px-4 py-3 text-right font-mono text-xs whitespace-nowrap text-foreground/85 md:table-cell">
           {formatQuantity(slot.quantity, quoteSymbol, ticker)}
         </td>
       ) : null}
       {quoted ? (
-        <td data-label="Quote" className="hidden px-4 py-3 text-right font-mono text-xs whitespace-nowrap text-muted-foreground lg:table-cell">
+        <td data-label={tr("Quote")} className="hidden px-4 py-3 text-right font-mono text-xs whitespace-nowrap text-muted-foreground lg:table-cell">
           {slot.priceBrl === null ? "—" : formatPriceBrl(slot.priceBrl)}
         </td>
       ) : null}
-      <td data-label="Value" className="px-4 py-3 text-right font-mono text-xs font-medium whitespace-nowrap text-foreground sm:text-sm">
+      <td data-label={tr("Value")} className="px-4 py-3 text-right font-mono text-xs font-medium whitespace-nowrap text-foreground sm:text-sm">
         {formatBrl(slot.valueBrl)}
       </td>
-      <td data-label="Change" className="px-4 py-3 text-right whitespace-nowrap">
+      <td data-label={tr("Change")} className="px-4 py-3 text-right whitespace-nowrap">
         {step ? (
           <>
             <p
@@ -215,12 +222,12 @@ function PresentRow({
         )}
       </td>
       {quoted ? (
-        <td data-label="Price Change" className="hidden px-4 py-3 text-right whitespace-nowrap lg:table-cell">
+        <td data-label={tr("Price Change")} className="hidden px-4 py-3 text-right whitespace-nowrap lg:table-cell">
           {step?.priceEffectBrl != null ? (
             <>
               <p className="font-mono text-xs text-foreground/85">{formatSignedBrl(step.priceEffectBrl)}</p>
               {step.pricePercent !== null ? (
-                <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">quote {formatPercent(step.pricePercent)}
+                <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">{tr("quote") + " "}{formatPercent(step.pricePercent)}
                 </p>
               ) : null}
             </>
@@ -230,7 +237,7 @@ function PresentRow({
         </td>
       ) : null}
       <td
-        data-label="Contributions and Redemptions"
+        data-label={tr("Contributions and Redemptions")}
         className="hidden px-4 py-3 text-right font-mono text-xs whitespace-nowrap text-foreground/85 lg:table-cell"
         data-testid="month-flows"
       >
@@ -238,24 +245,24 @@ function PresentRow({
         {recorded ? (
           <>
             <p>{formatSignedBrl(recorded.netFlowBrl)}</p>
-            {recorded.internalBrl !== 0 ? <p className="mt-0.5 text-[10px] text-muted-foreground">Internal Transfer</p> : null}
+            {recorded.internalBrl !== 0 ? <p className="mt-0.5 text-[10px] text-muted-foreground">{tr("Internal Transfer")}</p> : null}
           </>
         ) : slot.source === "recorded" ? (
 
           <>
             <p>{formatSignedBrl(0)}</p>
-            <p className="mt-0.5 text-[10px] text-muted-foreground">no transactions</p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">{tr("no transactions")}</p>
           </>
         ) : quoted && (slot.entryBrl !== null || step?.flowBrl != null) ? (
           <>
             <p>{formatSignedBrl(slot.entryBrl ?? step!.flowBrl!)}</p>
-            <p className="mt-0.5 text-[10px] text-muted-foreground">{step?.source === "mixed" ? "no recorded transactions" : "estimated"}</p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">{step?.source === "mixed" ? tr("no recorded transactions") : tr("estimated")}</p>
           </>
         ) : (
           "—"
         )}
       </td>
-      <td data-label="Allocation" className="hidden px-4 py-3 pr-5 text-right font-mono text-xs text-muted-foreground sm:table-cell sm:pr-6">
+      <td data-label={tr("Allocation")} className="hidden px-4 py-3 pr-5 text-right font-mono text-xs text-muted-foreground sm:table-cell sm:pr-6">
         {formatSharePercent(slot.share)}
       </td>
     </tr>

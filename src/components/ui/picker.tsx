@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 /** Searchable picker keeps option values separate from translated display labels. */
 
@@ -38,6 +40,7 @@ type FieldProps = Omit<
 
 export type PickerProps = FieldProps & {
   options: PickerOption[];
+  translateLabels?: boolean;
 
   value: string | null;
   onValueChange: (value: string) => void;
@@ -64,6 +67,7 @@ export type PickerProps = FieldProps & {
 
 export function Picker({
   options,
+  translateLabels = true,
   value,
   onValueChange,
   placeholder = "Select",
@@ -83,6 +87,8 @@ export function Picker({
   onKeyUp,
   ...fieldProps
 }: PickerProps) {
+ const tr = useT();
+
   const [open, setOpen] = useState(false);
 
 
@@ -92,21 +98,22 @@ export function Picker({
   const { contains } = ComboboxPrimitive.useFilter();
 
   const selected = value === null ? null : (options.find((option) => option.value === value) ?? null);
-  const inputValue = draft ?? (selected ? englishLabel(selected.label) : "");
+  const optionLabel = useCallback((option: PickerOption) => translateLabels && !onCreate ? tr(englishLabel(option.label)) : option.label, [translateLabels, onCreate, tr]);
+  const inputValue = draft ?? (selected ? optionLabel(selected) : "");
   const typed = (draft ?? "").trim();
   const canCreate =
     Boolean(onCreate) &&
     typed !== "" &&
-    (createOnMatch || !options.some((option) => sameText(englishLabel(option.label), typed)));
+    (createOnMatch || !options.some((option) => sameText(optionLabel(option), typed)));
   const items: PickerItem[] = canCreate
-    ? [...options, { value: `\u0000criar:${typed}`, label: createLabel(typed), create: typed }]
+    ? [...options, { value: `\u0000criar:${typed}`, label: tr(createLabel(typed)), create: typed }]
     : options;
   const allowTyping = searchable ?? (options.length >= SEARCH_THRESHOLD || Boolean(onCreate));
 
   const filter = useCallback(
     (item: PickerItem, text: string) =>
-      "create" in item || text.trim() === "" || contains(item, text, searchText),
-    [contains],
+      "create" in item || text.trim() === "" || contains(item, text, entry => `${optionLabel(entry)} ${entry.label} ${entry.hint ?? ""}`),
+    [contains, optionLabel],
   );
 
   return (
@@ -118,7 +125,7 @@ export function Picker({
       disabled={disabled}
       filter={filter}
       autoHighlight
-      itemToStringLabel={(item) => item.label}
+      itemToStringLabel={optionLabel}
       itemToStringValue={(item) => item.value}
       isItemEqualToValue={(item, current) => item.value === current.value}
       onOpenChange={(next) => {
@@ -159,7 +166,7 @@ export function Picker({
         changed={changed}
 
 
-        placeholder={selected?.label ?? placeholder}
+        placeholder={selected ? optionLabel(selected) : tr(placeholder)}
         inputMode={allowTyping ? undefined : "none"}
         groupClassName={className}
         className={cn(!allowTyping && "cursor-pointer caret-transparent selection:bg-transparent", inputClassName)}
@@ -208,11 +215,11 @@ export function Picker({
             "create" in item ? (
               <ComboboxItem key={item.value} value={item} indicator="none" className="text-primary data-highlighted:text-primary">
                 <PlusIcon aria-hidden="true" className="shrink-0" size={12} weight="bold" />
-                <span className="truncate">{englishLabel(item.label)}</span>
+                <span className="truncate">{optionLabel(item)}</span>
               </ComboboxItem>
             ) : (
               <ComboboxItem key={item.value} value={item}>
-                <span className="min-w-0 flex-1 truncate">{englishLabel(item.label)}</span>
+                <span className="min-w-0 flex-1 truncate">{optionLabel(item)}</span>
                 {item.hint ? (
                   <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{item.hint}</span>
                 ) : null}
@@ -223,10 +230,6 @@ export function Picker({
       </ComboboxContent>
     </Combobox>
   );
-}
-
-function searchText(item: PickerItem) {
-  return item.hint ? `${englishLabel(item.label)} ${item.hint}` : item.label;
 }
 
 function sameText(left: string, right: string) {

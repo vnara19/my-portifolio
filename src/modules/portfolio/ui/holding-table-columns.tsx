@@ -75,10 +75,10 @@ export function holdingMetricDescription(column: HoldingColumn, position: MonthP
   return value.toLocaleString("en-GB", { maximumFractionDigits: 2 });
  }
 }
-export function holdingCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined){const value=holdingDisplayValue(column,p,m);if(value===null)return '—';if(typeof value==='string'){if(column.id==='maturityDate')return new Intl.DateTimeFormat('en-GB',{timeZone:'UTC'}).format(new Date(value));return value;}if(column.id==='marketCap'&&Math.abs(value)>=1000)return `${p.valueCurrency} ${compactHoldingNumber(value)}`;if(column.format==='money')return formatCurrency(value,column.id==='unrealized'||column.id==='totalGain'?'USD':p.valueCurrency,['unrealized','daily','totalGain','change'].includes(column.id));if(['volume','averageVolume'].includes(column.id)&&Math.abs(value)>=10000)return compactHoldingNumber(value);if(column.format==='percent')return `${value>0&&column.id!=='share'&&!column.id.startsWith('vol-')?'+':''}${value.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}%`;return (Math.abs(value)<0.005&&column.id.startsWith('beta-')?0:value).toLocaleString('en-GB',{minimumFractionDigits:column.id.startsWith('beta-')?2:0,maximumFractionDigits:column.id==='quantity'?8:2});}
+export function holdingCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined,locale="en-GB"){const value=holdingDisplayValue(column,p,m);if(value===null)return '—';if(typeof value==='string'){if(column.id==='maturityDate')return new Intl.DateTimeFormat(locale,{timeZone:'UTC'}).format(new Date(value));return value;}if(column.id==='marketCap'&&Math.abs(value)>=1000)return `${p.valueCurrency} ${compactHoldingNumber(value,locale)}`;if(column.format==='money')return formatCurrency(value,column.id==='unrealized'||column.id==='totalGain'?'USD':p.valueCurrency,['unrealized','daily','totalGain','change'].includes(column.id),2,locale);if(['volume','averageVolume'].includes(column.id)&&Math.abs(value)>=10000)return compactHoldingNumber(value,locale);if(column.format==='percent')return `${value>0&&column.id!=='share'&&!column.id.startsWith('vol-')?'+':''}${value.toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:2})}%`;return (Math.abs(value)<0.005&&column.id.startsWith('beta-')?0:value).toLocaleString(locale,{minimumFractionDigits:column.id.startsWith('beta-')?2:0,maximumFractionDigits:column.id==='quantity'?8:2});}
 
 /** Compact only display text; numeric values remain unchanged for sorting and calculations. */
-export function compactHoldingNumber(value:number){return new Intl.NumberFormat('en-US',{notation:'compact',compactDisplay:'short',maximumFractionDigits:2}).format(value);}
+export function compactHoldingNumber(value:number,locale="en-US"){return new Intl.NumberFormat(locale,{notation:'compact',compactDisplay:'short',maximumFractionDigits:2}).format(value);}
 
 export function holdingDisplayValue(column: HoldingColumn, position: MonthPosition, analytics?: HoldingAnalytics) {
  const value = column.get(position, analytics);
@@ -101,9 +101,9 @@ export function positionColumns(currency:PositionCurrency,reportingCurrency:"USD
  });
 }
 export function positionColumnCurrency(mode:PositionCurrency,p:MonthPosition,reportingCurrency:"USD"|"EUR"|"BRL"="USD"){return mode==='USD'?reportingCurrency:p.valueCurrency;}
-export function positionCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined,mode:PositionCurrency){
+export function positionCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined,mode:PositionCurrency,locale="en-GB"){
  const value=holdingDisplayValue(column,p,m);
  if(value===null)return '—';
- if(column.format==='money'&&typeof value==='number')return formatCurrency(value,positionColumnCurrency(mode,p,m?.positionMoney?.USD.currency),['priceGain','fxGain','unrealized','daily','totalGain'].includes(column.id));
- return holdingCellText(column,p,m);
+ if(column.format==='money'&&typeof value==='number')return formatCurrency(value,positionColumnCurrency(mode,p,m?.positionMoney?.USD.currency),['priceGain','fxGain','unrealized','daily','totalGain'].includes(column.id),2,locale);
+ return holdingCellText(column,p,m,locale);
 }

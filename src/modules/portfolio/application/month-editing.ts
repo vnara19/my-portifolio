@@ -1556,9 +1556,7 @@ async function assertQuotesEditable(transaction: Transaction, referenceDate: Dat
 
   if (locked.length > 0) {
     throw new MonthEditError(
-      `${locked.join(", ")} ${locked.length === 1 ? "comes" : "come"} from automatic updates and cannot ${
-        locked.length === 1 ? "pode" : "podem"
-      } ser ${locked.length === 1 ? "editada" : "editadas"}.`,
+      `Automatic quotes cannot be edited: ${locked.join(", ")}.`,
     );
   }
 }

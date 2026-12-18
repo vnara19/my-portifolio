@@ -1,4 +1,8 @@
 "use client";
+import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 import { usePositionMoney } from "./position-money-context";
 
 /** Show observed market prices alongside the position's cost basis and dated cash movements. */
@@ -11,7 +15,7 @@ import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceL
 
 import { cn } from "@/lib/utils";
 import { monthFromKey } from "@/modules/portfolio/domain/position-history";
-import { formatPercent } from "@/modules/portfolio/presentation/portfolio-format";
+
 import { formatUsd, monthLabel } from "@/modules/portfolio/presentation/position-page";
 import { portfolioQuoteHistory, type PriceHistory, type PricePoint } from "@/modules/quotes/domain/price-history";
 import { useTouchTooltip } from "@/modules/portfolio/ui/use-touch-tooltip";
@@ -48,6 +52,12 @@ export function AssetPriceChart({
 
   markers?: PriceMarker[];
 }) {
+ const { formatPercent } = useFormatters();
+
+ const intl = useIntlLocale();
+
+ const tr = useT();
+
  const { formatBrl, formatPriceBrl } = usePositionMoney();
 
   const touch = useTouchTooltip();
@@ -67,7 +77,7 @@ export function AssetPriceChart({
 
   if (points.length === 0) {
     return (
-      <div className="grid h-[240px] place-items-center rounded-xl border border-dashed border-border/70 px-6 text-center text-[11px] text-muted-foreground">No quotes recorded for {symbol}.
+      <div className="grid h-[240px] place-items-center rounded-xl border border-dashed border-border/70 px-6 text-center text-[11px] text-muted-foreground">{tr("No quotes recorded for") + " "}{symbol}.
       </div>
     );
   }
@@ -106,22 +116,21 @@ export function AssetPriceChart({
                 change >= 0 ? "bg-chart-up/12 text-chart-up" : "bg-chart-down/12 text-chart-down",
               )}
             >
-              Price change {formatPercent(change)}
+              {tr("Price change") + " "}{formatPercent(change)}
             </span>
           ) : null}
         </div>
         <Segmented
-          label="Chart period"
+          label={tr("Chart period")}
           options={ranges}
           value={activeRange}
           onChange={(next) => {setHovered(null);setRangeKey(next as RangeKey);}}
         />
       </div>
 
-      <ul aria-label="Legend" className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <ul aria-label={tr("Legend")} className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span className="h-0.5 w-3.5 rounded-full bg-primary" />Market price
-        </li>
+          <span className="h-0.5 w-3.5 rounded-full bg-primary" />{tr("Market price")}</li>
         {averagePriceBrl !== null && activeCurrency === "BRL" ? (
           <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <span className="w-3.5 border-t border-dashed border-[#a78bfa]" />
@@ -130,9 +139,7 @@ export function AssetPriceChart({
         ) : null}
         {visibleMarkers.length > 0 ? (
           <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground" data-testid="price-markers-legend">
-            <span className="size-2 rounded-full bg-chart-up" />Contribution
-            <span className="ml-1.5 size-2 rounded-full bg-chart-down" />Withdrawal
-          </li>
+            <span className="size-2 rounded-full bg-chart-up" />{tr("Contribution")}<span className="ml-1.5 size-2 rounded-full bg-chart-down" />{tr("Withdrawal")}</li>
         ) : null}
       </ul>
 
@@ -148,7 +155,7 @@ export function AssetPriceChart({
               domain={domain}
               ticks={ticks}
               tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-              tickFormatter={(value: number) => new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',...(domain[1]-domain[0]<=90*DAY_MS?{day:'2-digit' as const,month:'short' as const}:{month:'short' as const,year:'2-digit' as const})}).format(new Date(value))}
+              tickFormatter={(value: number) => new Intl.DateTimeFormat(intl,{timeZone:'UTC',...(domain[1]-domain[0]<=90*DAY_MS?{day:'2-digit' as const,month:'short' as const}:{month:'short' as const,year:'2-digit' as const})}).format(new Date(value))}
               tickLine={false}
             />
             <YAxis
@@ -200,7 +207,7 @@ export function AssetPriceChart({
                     <p className="font-mono text-xs text-foreground">
                       {row.value === null ? "—" : format(row.value)}
                     </p>
-                    <p className="mt-1 text-[10px] text-muted-foreground">Quote for {dayFormat.format(new Date(row.t))}
+                    <p className="mt-1 text-[10px] text-muted-foreground">{tr("Quote for") + " "}{dayFormat.format(new Date(row.t))}
                     </p>
                   </div>
                 );
@@ -216,7 +223,7 @@ export function AssetPriceChart({
                 stroke="var(--card)"
                 strokeWidth={1.5}
                 ifOverflow="extendDomain"
-                shape={({cx,cy})=><g tabIndex={0} role="button" aria-label={`${marker.kind==='CONTRIBUTION'?'Contribution':'Withdrawal'} on ${dayFormat.format(new Date(marker.t))}, price ${format(marker.unitPriceBrl)}`} className="cursor-pointer outline-none focus-visible:[&>circle:last-child]:stroke-foreground" onMouseEnter={()=>{if(!touch.isTouch())setHovered({marker});}} onMouseLeave={()=>setHovered(null)} onFocus={()=>setHovered({marker})} onBlur={()=>setHovered(null)} onClick={()=>{if(!touch.isTouch())setHovered({marker});}} onTouchStart={()=>setHovered({marker})} onTouchEnd={()=>setHovered(null)} onKeyDown={event=>{if(event.key==='Escape')setHovered(null);if(event.key==='Enter'||event.key===' '){event.preventDefault();setHovered({marker});}}}>
+                shape={({cx,cy})=><g tabIndex={0} role="button" aria-label={tr("{0} on {1}, price {2}", {"0": String(marker.kind==='CONTRIBUTION'?'Contribution':'Withdrawal'), "1": String(dayFormat.format(new Date(marker.t))), "2": String(format(marker.unitPriceBrl))})} className="cursor-pointer outline-none focus-visible:[&>circle:last-child]:stroke-foreground" onMouseEnter={()=>{if(!touch.isTouch())setHovered({marker});}} onMouseLeave={()=>setHovered(null)} onFocus={()=>setHovered({marker})} onBlur={()=>setHovered(null)} onClick={()=>{if(!touch.isTouch())setHovered({marker});}} onTouchStart={()=>setHovered({marker})} onTouchEnd={()=>setHovered(null)} onKeyDown={event=>{if(event.key==='Escape')setHovered(null);if(event.key==='Enter'||event.key===' '){event.preventDefault();setHovered({marker});}}}>
                   <circle cx={cx} cy={cy} r={13} fill="transparent" pointerEvents="all"/>
                   <circle cx={cx} cy={cy} r={4.5} fill={marker.kind==='CONTRIBUTION'?'var(--chart-up)':'var(--chart-down)'} stroke="var(--card)" strokeWidth={1.5} pointerEvents="none"/>
                 </g>}
@@ -224,7 +231,7 @@ export function AssetPriceChart({
             ))}
             <Line
               dataKey="value"
-              name="Market price"
+              name={tr("Market price")}
               type="linear"
               stroke="var(--primary)"
               strokeWidth={2}
@@ -234,24 +241,24 @@ export function AssetPriceChart({
             />
           </LineChart>
         </ResponsiveContainer>
-        {hovered?<div role="tooltip" className="pointer-events-none absolute top-2 right-2 z-20 max-w-[min(280px,calc(100%-16px))] rounded-xl border border-border bg-card/95 p-3 text-xs leading-5 shadow-lg backdrop-blur">
+        {hovered ? <div role="tooltip" className="pointer-events-none absolute top-2 right-2 z-20 max-w-[min(280px,calc(100%-16px))] rounded-xl border border-border bg-card/95 p-3 text-xs leading-5 shadow-lg backdrop-blur">
           {'marker' in hovered?<>
-            <p className="font-medium" style={{color:hovered.marker.kind==='CONTRIBUTION'?'var(--chart-up)':'var(--chart-down)'}}>{hovered.marker.kind==='CONTRIBUTION'?'Contribution':'Withdrawal'}</p>
+            <p className="font-medium" style={{color:hovered.marker.kind==='CONTRIBUTION'?'var(--chart-up)':'var(--chart-down)'}}>{hovered.marker.kind==='CONTRIBUTION'?tr("Contribution"):tr("Withdrawal")}</p>
             <p className="text-muted-foreground">{dayFormat.format(new Date(hovered.marker.day))}</p>
-            {hovered.marker.quantity!==null?<p>Quantity: <span className="font-mono">{new Intl.NumberFormat('en-GB',{maximumFractionDigits:8}).format(hovered.marker.quantity)}</span></p>:null}
-            <p>Execution price: <span className="font-mono">{format(hovered.marker.unitPriceBrl)}</span></p>
-            {hovered.marker.amountBrl!==null?<p>{hovered.marker.kind==='CONTRIBUTION'?'Total paid':'Proceeds'}: <span className="font-mono">{formatBrl(hovered.marker.amountBrl)}</span></p>:null}
+            {hovered.marker.quantity!==null?<p>{tr("Quantity:") + " "}<span className="font-mono">{new Intl.NumberFormat(intl,{maximumFractionDigits:8}).format(hovered.marker.quantity)}</span></p>:null}
+            <p>{tr("Execution price:") + " "}<span className="font-mono">{format(hovered.marker.unitPriceBrl)}</span></p>
+            {hovered.marker.amountBrl!==null?<p>{hovered.marker.kind==='CONTRIBUTION'?tr("Total paid"):tr("Proceeds")}: <span className="font-mono">{formatBrl(hovered.marker.amountBrl)}</span></p>:null}
           </>:<><p className="text-[#a78bfa]">{averageLabel}</p><p className="font-mono">{averagePriceBrl===null?'—':format(averagePriceBrl)}</p></>}
-        </div>:null}
+        </div> : null}
       </div>
 
       <table className="sr-only">
-        <caption>{rows.length>180?"Monthly summary of quote history":"Quote history"} for {symbol}</caption>
+        <caption>{rows.length>180 ? tr("Monthly summary of quote history") : tr("Quote history")} {" " + tr("for") + " "}{symbol}</caption>
         <thead>
           <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Source</th>
-            <th scope="col">Value</th>
+            <th scope="col">{tr("Date")}</th>
+            <th scope="col">{tr("Source")}</th>
+            <th scope="col">{tr("Value")}</th>
           </tr>
         </thead>
         <tbody>
@@ -279,8 +286,10 @@ function Segmented({
   value: string;
   onChange: (key: string) => void;
 }) {
+ const tr = useT();
+
   return (
-    <div role="group" aria-label={englishLabel(label)} className="flex items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
+    <div role="group" aria-label={tr(englishLabel(label))} className="flex items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
       {options.map((option) => (
         <button
           key={option.key}
@@ -292,7 +301,7 @@ function Segmented({
             value === option.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
-          {englishLabel(option.label)}
+          {tr(englishLabel(option.label))}
         </button>
       ))}
     </div>

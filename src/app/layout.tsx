@@ -1,5 +1,9 @@
+import { getServerT } from "@/lib/i18n/server";
+import { getAppLocale } from "@/lib/i18n/server";
+import { LanguageProvider } from "@/lib/i18n/provider";
+import { intlLocale } from "@/lib/i18n/locale";
 
-/** English-language, dark-only root layout. Browser zoom remains available for accessibility. */
+/** Account-localized, dark-only root layout. Browser zoom remains available for accessibility. */
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
@@ -20,15 +24,15 @@ const geistMono = Geist_Mono({
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> { const tr=await getServerT(); return {
   title: {
     default: "My Portfolio",
     template: "%s · My Portfolio",
   },
-  description: "Personal investment tracking.",
+  description: tr("Personal investment tracking."),
   applicationName: "My Portfolio",
   appleWebApp: {capable:true,title:"My Portfolio",statusBarStyle:"black-translucent"},
-};
+}; }
 
 
 export const viewport: Viewport = {
@@ -40,16 +44,19 @@ export const viewport: Viewport = {
   themeColor: "#030605",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+
+
+  const locale=await getAppLocale();
   return (
     <html
-      lang="en-GB"
+      lang={intlLocale(locale)}
       data-scroll-behavior="smooth"
       className={`dark ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full">
-        <NuqsAdapter>{children}</NuqsAdapter>
-        <AppToaster />
+        <LanguageProvider locale={locale}><NuqsAdapter>{children}</NuqsAdapter>
+        <AppToaster /></LanguageProvider>
       </body>
     </html>
   );

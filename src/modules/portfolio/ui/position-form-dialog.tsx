@@ -1,4 +1,8 @@
 "use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 
 
 /** Single-page position creation with existing edit sections. Picker values preserve database keys while labels are displayed in English. */
@@ -59,7 +63,7 @@ import { indexerOfSubclass, supportsAutoIncome, type AutoIncomeIndexer } from "@
 import { treasuryYieldLabel, treasuryIndexerLabel } from "@/modules/portfolio/domain/treasury-purchase";
 import type { TreasuryCatalogBond } from "@/modules/quotes/domain/treasury";
 import { prefetchTreasuryCatalog, TreasuryPicker } from "@/modules/portfolio/ui/treasury-picker";
-import { formatBrl, formatPriceBrl, formatCurrency, parseLocaleNumber, normalizeLocaleNumberInput } from "@/modules/portfolio/presentation/portfolio-format";
+import { parseLocaleNumber, normalizeLocaleNumberInput } from "@/modules/portfolio/presentation/portfolio-format";
 import {
   backdropClass,
   Field,
@@ -143,6 +147,8 @@ export function PositionFormDialog({
   occupied: Set<string>;
   onSaved: (result: EditActionResult) => void;
 }) {
+
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -180,6 +186,10 @@ function PositionForm({
   occupied: Set<string>;
   onSaved: (result: EditActionResult) => void;
 }) {
+ const { formatPriceBrl, formatCurrency, formatBrl } = useFormatters();
+
+ const tr = useT();
+
   const editing = target.mode === "edit" ? target.position : null;
   const [tab, setTab] = useState<TabKey>("geral");
   const [showIssues, setShowIssues] = useState(false);
@@ -666,16 +676,14 @@ function PositionForm({
       <header className="flex items-start gap-4 border-b border-border/70 px-5 pt-5 pb-4 sm:px-6">
         <div className="min-w-0">
           <Dialog.Title className="truncate text-base font-semibold tracking-[-0.02em]">
-            {editing ? `Edit ${editing.assetName}` : cashEntry ? "Cash" : purchaseEntry ? kind === "treasury" ? "Add purchase" : "Record trade" : "Add position"}
+            {editing ? tr("Edit {0}", {"0": String(editing.assetName)}) : cashEntry ? tr("Cash") : purchaseEntry ? kind === "treasury" ? tr("Add purchase") : tr("Record trade") : tr("Add position")}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-xs leading-5 text-muted-foreground">
-            {editing
-              ? englishLabel(month.label)
-              : cashEntry ? "Record a deposit, withdrawal or currency exchange." : `${englishLabel(month.label)} · enter the position details and save.`}
+            {editing ? tr(englishLabel(month.label)) : cashEntry ? tr("Record a deposit, withdrawal or currency exchange.") : tr("{0} · enter the position details and save.", {"0": String(englishLabel(month.label))})}
           </Dialog.Description>
         </div>
         <Dialog.Close
-          aria-label="Close"
+          aria-label={tr("Close")}
           className="ml-auto grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           <XIcon aria-hidden="true" size={14} weight="bold" />
@@ -684,7 +692,7 @@ function PositionForm({
 
       <Tabs.Root value={tab} onValueChange={(next) => setTab(next as TabKey)} className="flex min-h-0 flex-1 flex-col">
         {editing ? <Tabs.List
-          aria-label="Position sections"
+          aria-label={tr("Position sections")}
           className="relative mx-5 mt-4 grid shrink-0 grid-cols-3 rounded-xl border border-border bg-background/40 p-1 sm:mx-6"
         >
           <Tabs.Indicator className="absolute top-1 bottom-1 left-[var(--active-tab-left)] w-[var(--active-tab-width)] rounded-lg bg-white/[0.07] transition-[left,width] duration-200 ease-out" />
@@ -703,9 +711,9 @@ function PositionForm({
                 {locked ? (
                   <LockSimpleIcon aria-hidden="true" size={12} weight="bold" className="shrink-0" />
                 ) : null}
-                {englishLabel(entry.label)}
+                {tr(englishLabel(entry.label))}
                 {showIssues && !locked && tabsWithIssues.has(entry.key) ? (
-                  <span aria-label="with pending items" className="size-1.5 rounded-full bg-warning-foreground" />
+                  <span aria-label={tr("with pending items")} className="size-1.5 rounded-full bg-warning-foreground" />
                 ) : null}
               </Tabs.Tab>
             );
@@ -715,7 +723,7 @@ function PositionForm({
         {!editing && !cashEntry && catalogAsset ? (
           <div className="mx-5 mt-3 sm:mx-6" data-asset-existing="">
             <StatusLine tone="success">
-              {"Existing asset found. Its saved classification will be used."}
+              {tr("Existing asset found. Its saved classification will be used.")}
             </StatusLine>
           </div>
         ) : null}
@@ -725,21 +733,21 @@ function PositionForm({
           <PositionSection single={!editing} value="geral" className="space-y-4 outline-none">
             {editing ? (
               <div className="grid gap-3">
-                <Field label="Asset type">
+                <Field label={tr("Asset type")}>
                   <Picker
-                    aria-label="Asset type"
+                    aria-label={tr("Asset type")}
                     options={ASSET_TYPES.filter((entry) => !["brl-cash", "usd-balance", "eur-balance"].includes(entry) || entry === editing.assetType).map((entry) => ({ value: entry, label: ASSET_TYPE_LABELS[entry] }))}
                     value={assetType}
                     onValueChange={(next) => { setAssetType(next as AssetType); setReviewProduct(null); }}
                   />
                 </Field>
-                {assetType === "fixed-income" ? <Field label="Product"><Picker aria-label="Debt product" value={reviewProduct} options={LEGACY_DEBT_PRODUCTS.map((value) => ({ value, label: value }))} onValueChange={setReviewProduct} placeholder="Select the product from your statement" /></Field> : null}
+                {assetType === "fixed-income" ? <Field label={tr("Product")}><Picker aria-label={tr("Debt product")} value={reviewProduct} options={LEGACY_DEBT_PRODUCTS.map((value) => ({ value, label: value }))} onValueChange={setReviewProduct} placeholder={tr("Select the product from your statement")} /></Field> : null}
               </div>
             ) : (
               <div className="grid gap-3">
-                <Field label={"Asset type"}>
+                <Field label={tr("Asset type")}>
                   <Picker
-                    aria-label={"Asset type"}
+                    aria-label={tr("Asset type")}
                     options={POSITION_CATEGORIES.filter(entry => entry.value !== "cash")}
                     value={category}
                     onValueChange={(value) => {
@@ -752,21 +760,21 @@ function PositionForm({
                       setSavingsProductId(null);
                       chooseKind(next === "cash" ? "usd-balance" : next === "crypto" ? next : null);
                     }}
-                    placeholder="Choose the type"
+                    placeholder={tr("Choose the type")}
                   />
                 </Field>
-                {category === "fixed" ? <Field label="Country / Region"><Picker aria-label="Fixed income country" options={FIXED_INCOME_REGIONS.map(value=>({value,label:value}))} value={governmentCountry} placeholder="Choose the country or region" onValueChange={country=>{setGovernmentCountry(country);setFixedGroup(null);chooseKind(null);}} /></Field> : null}
-                {category === "fixed" && governmentCountry ? <Field label="Fixed Income Type"><Picker aria-label="Fixed Income Type" options={fixedIncomeProducts(governmentCountry)} value={fixedGroup} placeholder="Choose the fixed income type" onValueChange={value=>{setFixedGroup(value as FixedIncomeGroup);chooseKind(value==='deposits'?'fixed-income':value==='government'&&governmentCountry==='Brazil'?'treasury':'international-bond');}} /></Field> : null}
-                {category === "cash" ? <Field label="Currency"><Picker aria-label="Cash currency" value={kind} options={[{ value: "usd-balance", label: "USD · US Dollar" }, { value: "eur-balance", label: "EUR · Euro" }, { value: "brl-cash", label: "BRL · Brazilian Real" }]} onValueChange={value => chooseKind(value as AssetKind)} /></Field> : null}
+                {category === "fixed" ? <Field label={tr("Country / Region")}><Picker aria-label={tr("Fixed income country")} options={FIXED_INCOME_REGIONS.map(value=>({value,label:value}))} value={governmentCountry} placeholder={tr("Choose the country or region")} onValueChange={country=>{setGovernmentCountry(country);setFixedGroup(null);chooseKind(null);}} /></Field> : null}
+                {category === "fixed" && governmentCountry ? <Field label={tr("Fixed Income Type")}><Picker aria-label={tr("Fixed Income Type")} options={fixedIncomeProducts(governmentCountry)} value={fixedGroup} placeholder={tr("Choose the fixed income type")} onValueChange={value=>{setFixedGroup(value as FixedIncomeGroup);chooseKind(value==='deposits'?'fixed-income':value==='government'&&governmentCountry==='Brazil'?'treasury':'international-bond');}} /></Field> : null}
+                {category === "cash" ? <Field label={tr("Currency")}><Picker aria-label={tr("Cash currency")} value={kind} options={[{ value: "usd-balance", label: "USD · US Dollar" }, { value: "eur-balance", label: "EUR · Euro" }, { value: "brl-cash", label: "BRL · Brazilian Real" }]} onValueChange={value => chooseKind(value as AssetKind)} /></Field> : null}
                 {groupedKind ? (
                   <Field label={kindLabel}>
                     <Picker aria-label={kindLabel} options={CATEGORY_KINDS[category].map(kindOption)}
-                      value={kind} onValueChange={value => chooseKind(value as AssetKind)} placeholder={`Choose the ${kindLabel.toLowerCase()}`} />
+                      value={kind} onValueChange={value => chooseKind(value as AssetKind)} placeholder={tr("Choose the {0}", {"0": String(kindLabel.toLowerCase())})} />
                   </Field>
                 ) : null}
                 {category === "savings" ? (
-                  <Field label="Country">
-                    <Picker aria-label="Country" options={SAVINGS_COUNTRIES} value={savingsCountry} placeholder="Choose the country"
+                  <Field label={tr("Country")}>
+                    <Picker aria-label={tr("Country")} options={SAVINGS_COUNTRIES} value={savingsCountry} placeholder={tr("Choose the country")}
                       onValueChange={country => {
                         if (country === savingsCountry) return;
                         setSavingsCountry(country);
@@ -776,10 +784,10 @@ function PositionForm({
                   </Field>
                 ) : null}
                 {category === "savings" && savingsCountry ? (
-                  <Field label="Savings Product">
-                    <Picker aria-label="Savings Product"
+                  <Field label={tr("Savings Product")}>
+                    <Picker aria-label={tr("Savings Product")}
                       options={SAVINGS_PRODUCTS.filter(product => product.country === savingsCountry).map(({ value, label, currency }) => ({ value, label, hint: currency }))}
-                      value={savingsProductId} placeholder="Choose the savings product" onValueChange={value => {
+                      value={savingsProductId} placeholder={tr("Choose the savings product")} onValueChange={value => {
                         if (value === savingsProductId) return;
                         setBondIssues(["Savings details"]);
                         setSavingsProductId(value);
@@ -792,9 +800,9 @@ function PositionForm({
             )}
 
             {editing ? <>
-            <Field label="Asset name">
+            <Field label={tr("Asset name")}>
               <input
-                aria-label="Asset name"
+                aria-label={tr("Asset name")}
                 value={assetName}
                 onChange={(event) => setAssetName(event.target.value)}
                 autoComplete="off"
@@ -803,7 +811,7 @@ function PositionForm({
               />
             </Field>
             {editing ? (
-              <p className="-mt-1.5 text-[11px] text-muted-foreground">The asset type and name apply to every month.</p>
+              <p className="-mt-1.5 text-[11px] text-muted-foreground">{tr("The asset type and name apply to every month.")}</p>
             ) : null}
 
             </> : null}
@@ -811,7 +819,7 @@ function PositionForm({
               {editing ? <ReadOnly label={valueLabel} value={value} mono /> : null}
 
             </div>
-            {editing ? <p className="-mt-1.5 text-[11px] text-muted-foreground" data-testid="position-form-value-hint">Use Transactions to change the quantity or balance.</p> : null}
+            {editing ? <p className="-mt-1.5 text-[11px] text-muted-foreground" data-testid="position-form-value-hint">{tr("Use Transactions to change the quantity or balance.")}</p> : null}
 
           </PositionSection>
 
@@ -819,16 +827,16 @@ function PositionForm({
           <PositionSection single={!editing} value="ativo" className="space-y-4 outline-none">
             {!editing ? <SectionHeading title={fixedIncomeEntry ? "Investment details" : kind === "treasury" ? "Purchase details" : purchaseEntry ? "Trade details" : "Enter the asset and current balance"} description={cashEntry || fixedIncomeEntry || kind === "treasury" ? null : purchaseEntry ? "Record a buy or sell. Commission is included in your gains." : "The quote is verified automatically. Then enter the quantity or balance for this position."} /> : null}
             {!editing && !kind ? (
-              <p className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-xs text-muted-foreground">{category ? "Complete the selection above." : "Choose the asset type above."}
+              <p className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-xs text-muted-foreground">{category ? tr("Complete the selection above.") : tr("Choose the asset type above.")}
               </p>
             ) : (
               <>
                 {editing ? (
                   <div className="grid grid-cols-2 gap-3">
-                    <ReadOnly label="Ticker" value={editing.ticker ?? "No ticker · balance"} mono />
-                    <ReadOnly label="Base currency" value={editing.baseCurrency} mono />
+                    <ReadOnly label={tr("Ticker")} value={editing.ticker ?? "No ticker · balance"} mono />
+                    <ReadOnly label={tr("Base currency")} value={editing.baseCurrency} mono />
                     {editing.unitPriceBrl !== null ? (
-                      <ReadOnly label={`Quote for ${englishLabel(month.label)}`} value={formatPriceBrl(editing.unitPriceBrl)} mono />
+                      <ReadOnly label={tr("Quote for {0}", {"0": String(englishLabel(month.label))})} value={formatPriceBrl(editing.unitPriceBrl)} mono />
                     ) : null}
                   </div>
                 ) : null}
@@ -836,7 +844,7 @@ function PositionForm({
                 {market && kind ? (
                   <>
                     {kind === "treasury" ? (
-                      <Field label="Tesouro Direto security">
+                      <Field label={tr("Tesouro Direto security")}>
                         <TreasuryPicker value={symbol} onSelect={(bond) => {
                           setSelectedTreasury(bond); setCommission("0");
                           setPurchasePrice(""); setContractedRate(""); setValue("");
@@ -845,9 +853,9 @@ function PositionForm({
                           setAssetName(bond.name);
                         }} />
                       </Field>
-                    ) : <Field label="Ticker">
+                    ) : <Field label={tr("Ticker")}>
                       <input
-                        aria-label="Ticker"
+                        aria-label={tr("Ticker")}
                         value={tickerText}
                         onChange={(event) => setTickerText(event.target.value.toUpperCase())}
                         autoCapitalize="characters"
@@ -865,24 +873,24 @@ function PositionForm({
                       monthLabel={month.label}
                       isCurrent={month.isCurrent}
                     />
-                    {purchaseEntry && kind !== "treasury" && response?.status === "found" && tradeCurrency && priceNative !== null ? <p className="font-mono text-sm text-muted-foreground">Market price {formatCurrency(priceNative, tradeCurrency, false, kind === "crypto" ? 8 : 2)}</p> : null}
-                    {response?.status === "matches" ? <Field label="Matching listings">
-                      <div className="space-y-2" aria-label="Matching European listings">
+                    {purchaseEntry && kind !== "treasury" && response?.status === "found" && tradeCurrency && priceNative !== null ? <p className="font-mono text-sm text-muted-foreground">{tr("Market price") + " "}{formatCurrency(priceNative, tradeCurrency, false, kind === "crypto" ? 8 : 2)}</p> : null}
+                    {response?.status === "matches" ? <Field label={tr("Matching listings")}>
+                      <div className="space-y-2" aria-label={tr("Matching European listings")}>
                         {response.listings.map((listing) => <button key={listing.symbol} type="button"
                           aria-label={`${listing.symbol} · ${listing.exchange} · ${listing.currency ?? "Currency unavailable"} · ${listing.name}`}
                           disabled={!listing.currency || !["EUR", "USD", "BRL"].includes(listing.currency)}
                           className="w-full rounded-xl border border-border p-3 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
                           onClick={() => setTickerText(listing.symbol)}>
-                          <span className="block font-semibold">{listing.symbol} · {listing.exchange} · {listing.currency ?? "Currency unavailable"}</span>
+                          <span className="block font-semibold">{listing.symbol} · {listing.exchange} · {listing.currency ?? tr("Currency unavailable")}</span>
                           <span className="block text-sm text-muted-foreground">{listing.name}</span>
                         </button>)}
                       </div>
                     </Field> : null}
                     {coins && coins.length > 1 && symbol ? (
-                      <Field label={`Currency · ${coins.length} with symbol ${symbol}`}>
+                      <Field label={tr("Currency · {0} with symbol {1}", {"0": String(coins.length), "1": String(symbol)})}>
                         <Picker
-                          aria-label="CoinGecko coin"
-                          options={coins.map((coin) => ({ value: coin.id, label: coin.name, hint: coin.id }))}
+                          aria-label={tr("CoinGecko coin")}
+                          translateLabels={false} options={coins.map((coin) => ({ value: coin.id, label: coin.name, hint: coin.id }))}
                           value={chosenCoinId ?? checkedCoinId ?? coins[0].id}
                           onValueChange={(id) => setCoinChoice({ symbol, id })}
                         />
@@ -907,8 +915,8 @@ function PositionForm({
                         {officialTreasuryPrice !== null ? (
                           <p className="text-[11px] leading-5 text-muted-foreground" data-testid="treasury-price-hint">
                             {ownTreasuryPrice
-                              ? `Your price applies only to your portfolio this month. The official price is ${formatPriceBrl(officialTreasuryPrice)}.`
-                              : `Official price: ${formatPriceBrl(officialTreasuryPrice)}. Leave blank to use it or enter your own price.`}
+                              ? tr("Your price applies only to your portfolio this month. The official price is {0}.", {"0": String(formatPriceBrl(officialTreasuryPrice))})
+                              : tr("Official price: {0}. Leave blank to use it or enter your own price.", {"0": String(formatPriceBrl(officialTreasuryPrice))})}
                           </p>
                         ) : null}
                       </div>
@@ -916,72 +924,72 @@ function PositionForm({
                   </>
                 ) : null}
 
-                {!editing && !automaticName && !fixedIncomeEntry && !cashEntry ? <Field label={"Asset name"}><input aria-label={"Asset name"} value={assetName} onChange={(event) => setAssetName(event.target.value)} autoComplete="off" placeholder={"For example, Bank X CDB"} className={inputClass} /></Field> : null}
-                {!editing && kind && !fixedIncomeEntry && (identity || automaticName && typedName) ? <div aria-label="Identified asset" className="rounded-xl border border-border bg-muted/20 px-4 py-3">
+                {!editing && !automaticName && !fixedIncomeEntry && !cashEntry ? <Field label={tr("Asset name")}><input aria-label={tr("Asset name")} value={assetName} onChange={(event) => setAssetName(event.target.value)} autoComplete="off" placeholder={tr("For example, Bank X CDB")} className={inputClass} /></Field> : null}
+                {!editing && kind && !fixedIncomeEntry && (identity || automaticName && typedName) ? <div aria-label={tr("Identified asset")} className="rounded-xl border border-border bg-muted/20 px-4 py-3">
                   {typedName ? <p className="font-medium">{typedName.replace(/^ETF\s*[-–:]\s*/i, "")}</p> : null}
                   <p className="mt-1 text-sm text-muted-foreground">{[...new Set([productType(identity?.assetType ?? kind, identity?.exposure === "real-estate" && kind === "br-market" ? "FII" : identity?.instrumentType, null, null, allocationRows[0]?.subclass), ...new Set(allocationRows.map(row => englishLabel(row.assetClass)))])].filter(value => Boolean(value) && value.toLowerCase() !== typedName.replace(/^ETF\s*[-–:]\s*/i, "").toLowerCase()).join(" · ")}</p>
                 </div> : null}
-                {identity && !identity.exposure ? <p role="alert" className="text-sm text-destructive">This fund cannot be added until its asset class has been identified.</p> : null}
+                {identity && !identity.exposure ? <p role="alert" className="text-sm text-destructive">{tr("This fund cannot be added until its asset class has been identified.")}</p> : null}
                 {fixedIncomeEntry ? <>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field label="Product"><Picker aria-label="Fixed-income product" searchable={false} value={fiProduct} options={LEGACY_DEBT_PRODUCTS.map((value) => ({ value, label: value }))} onValueChange={(value) => setFiProduct(value as typeof fiProduct)} /></Field>
-                    <Field label="Issuer"><input aria-label="Issuer" value={fiIssuer} onChange={(event) => setFiIssuer(event.target.value)} maxLength={40} placeholder="Itaú" className={inputClass} /></Field>
-                    <Field label="Quantity Purchased"><input aria-label="Quantity Purchased" inputMode="decimal" value={fiQuantity} onChange={(event) => setFiQuantity(event.target.value)} className={inputClass} /></Field>
-                    <Field label={"Amount invested (BRL)"}><input aria-label={"Amount invested"} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="10000.00" className={inputClass} /></Field>
-                    <Field label={"Purchase date"}><DatePicker aria-label={"Purchase date"} value={appliedOn} onChange={setAppliedOn} max={latestPurchaseDay} /></Field>
-                    <Field label="Maturity date"><DatePicker aria-label="Maturity date" value={maturity} onChange={setMaturity} min={firstFutureDay} /></Field>
-                    <Field label="Return type"><Picker aria-label="Return type" searchable={false} value={fiIndexer} options={[{ value: "CDI", label: "Floating Rate · CDI" }, { value: "PRE", label: "Fixed Rate" }, { value: "IPCA", label: "Inflation Linked · IPCA+" }]} onValueChange={(value) => { setFiIndexer(value as typeof fiIndexer); setFiRate(""); }} /></Field>
-                    <Field label={fiIndexer === "CDI" ? "Percentage of CDI (%)" : fiIndexer === "IPCA" ? "Annual yield above IPCA (%)" : "Annual yield (%)"}><input aria-label="Contracted rate" inputMode="decimal" value={fiRate} onChange={(event) => setFiRate(event.target.value)} placeholder={fiIndexer === "CDI" ? "105" : fiIndexer === "IPCA" ? "6.50" : "12.50"} className={inputClass} /></Field>
+                    <Field label={tr("Product")}><Picker aria-label={tr("Fixed-income product")} searchable={false} value={fiProduct} options={LEGACY_DEBT_PRODUCTS.map((value) => ({ value, label: value }))} onValueChange={(value) => setFiProduct(value as typeof fiProduct)} /></Field>
+                    <Field label={tr("Issuer")}><input aria-label={tr("Issuer")} value={fiIssuer} onChange={(event) => setFiIssuer(event.target.value)} maxLength={40} placeholder={tr("Itaú")} className={inputClass} /></Field>
+                    <Field label={tr("Quantity Purchased")}><input aria-label={tr("Quantity Purchased")} inputMode="decimal" value={fiQuantity} onChange={(event) => setFiQuantity(event.target.value)} className={inputClass} /></Field>
+                    <Field label={tr("Amount invested (BRL)")}><input aria-label={tr("Amount invested")} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="10000.00" className={inputClass} /></Field>
+                    <Field label={tr("Purchase date")}><DatePicker aria-label={tr("Purchase date")} value={appliedOn} onChange={setAppliedOn} max={latestPurchaseDay} /></Field>
+                    <Field label={tr("Maturity date")}><DatePicker aria-label={tr("Maturity date")} value={maturity} onChange={setMaturity} min={firstFutureDay} /></Field>
+                    <Field label={tr("Return type")}><Picker aria-label={tr("Return type")} searchable={false} value={fiIndexer} options={[{ value: "CDI", label: "Floating Rate · CDI" }, { value: "PRE", label: "Fixed Rate" }, { value: "IPCA", label: "Inflation Linked · IPCA+" }]} onValueChange={(value) => { setFiIndexer(value as typeof fiIndexer); setFiRate(""); }} /></Field>
+                    <Field label={fiIndexer === "CDI" ? "Percentage of CDI (%)" : fiIndexer === "IPCA" ? "Annual yield above IPCA (%)" : "Annual yield (%)"}><input aria-label={tr("Contracted rate")} inputMode="decimal" value={fiRate} onChange={(event) => setFiRate(event.target.value)} placeholder={fiIndexer === "CDI" ? "105" : fiIndexer === "IPCA" ? "6.50" : "12.50"} className={inputClass} /></Field>
 
                   </div>
 
                 </> : null}
                 {purchaseEntry ? <>
-                  {kind !== "treasury" ? <div role="group" aria-label="Trade side" className="flex gap-2">
-                    {(["BUY", "SELL"] as const).map((next) => <Button key={next} type="button" variant={side === next ? "default" : "outline"} aria-pressed={side === next} onClick={() => setSide(next)}>{next === "BUY" ? "Buy" : "Sell"}</Button>)}
+                  {kind !== "treasury" ? <div role="group" aria-label={tr("Trade side")} className="flex gap-2">
+                    {(["BUY", "SELL"] as const).map((next) => <Button key={next} type="button" variant={side === next ? "default" : "outline"} aria-pressed={side === next} onClick={() => setSide(next)}>{next === "BUY" ? tr("Buy") : tr("Sell")}</Button>)}
                   </div> : null}
                   {kind === "treasury" ? <>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <Field label="Purchase date"><DatePicker aria-label="Purchase date" value={purchaseDate} onChange={(day) => { if (day === purchaseDate) return; setPurchaseDate(day); setContractedRate(""); }} max={latestPurchaseDay} /></Field>
-                      <Field label="Titles Purchased"><input aria-label="Quantity" inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="10.60" className={inputClass} /></Field>
-                      <Field label="Total Invested (BRL)"><input aria-label="Total invested" inputMode="decimal" value={purchasePrice} onChange={(event) => setPurchasePrice(event.target.value)} placeholder="10000.00" className={inputClass} /></Field>
-                      <Field label={treasuryYieldLabel(selectedTreasury?.indexer)}><input aria-label="Contracted annual rate" inputMode="decimal" value={contractedRate} onChange={(event) => setContractedRate(event.target.value)} placeholder="7.23" className={inputClass} /></Field>
+                      <Field label={tr("Purchase date")}><DatePicker aria-label={tr("Purchase date")} value={purchaseDate} onChange={(day) => { if (day === purchaseDate) return; setPurchaseDate(day); setContractedRate(""); }} max={latestPurchaseDay} /></Field>
+                      <Field label={tr("Titles Purchased")}><input aria-label={tr("Quantity")} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="10.60" className={inputClass} /></Field>
+                      <Field label={tr("Total Invested (BRL)")}><input aria-label={tr("Total invested")} inputMode="decimal" value={purchasePrice} onChange={(event) => setPurchasePrice(event.target.value)} placeholder="10000.00" className={inputClass} /></Field>
+                      <Field label={treasuryYieldLabel(selectedTreasury?.indexer)}><input aria-label={tr("Contracted annual rate")} inputMode="decimal" value={contractedRate} onChange={(event) => setContractedRate(event.target.value)} placeholder="7.23" className={inputClass} /></Field>
                     </div>
                   </> : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field label={`${side === "SELL" ? "Sale" : "Purchase"} price (${tradeCurrency ?? "…"})`}><input aria-label={side === "SELL" ? "Sale price" : "Purchase price"} inputMode="decimal" value={purchasePrice} onChange={(event) => setPurchasePrice(event.target.value)} placeholder="0.00" className={inputClass} /></Field>
-                    <Field label="Quantity"><input aria-label="Quantity" inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="10.60" className={inputClass} /></Field>
-                    <Field label={`Commission (${tradeCurrency ?? "…"})`}><input aria-label="Commission" inputMode="decimal" value={commission} onChange={(event) => setCommission(event.target.value)} className={inputClass} /></Field>
-                    <Field label="Trade date"><DatePicker aria-label="Trade date" value={purchaseDate} onChange={setPurchaseDate} max={latestPurchaseDay} /></Field>
+                    <Field label={tr("{0} price ({1})", {"0": String(side === "SELL" ? "Sale" : "Purchase"), "1": String(tradeCurrency ?? "…")})}><input aria-label={side === "SELL" ? "Sale price" : "Purchase price"} inputMode="decimal" value={purchasePrice} onChange={(event) => setPurchasePrice(event.target.value)} placeholder="0.00" className={inputClass} /></Field>
+                    <Field label={tr("Quantity")}><input aria-label={tr("Quantity")} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="10.60" className={inputClass} /></Field>
+                    <Field label={tr("Commission ({0})", {"0": String(tradeCurrency ?? "…")})}><input aria-label={tr("Commission")} inputMode="decimal" value={commission} onChange={(event) => setCommission(event.target.value)} className={inputClass} /></Field>
+                    <Field label={tr("Trade date")}><DatePicker aria-label={tr("Trade date")} value={purchaseDate} onChange={setPurchaseDate} max={latestPurchaseDay} /></Field>
                   </div>}
                 </> : null}
                 {kind === "treasury" ? <>
-                  {selectedTreasury ? <details className="rounded-xl border border-border p-3 text-sm"><summary className="cursor-pointer text-muted-foreground">Security details</summary><div className="mt-3 flex flex-col gap-4">
-                    <ReadOnly label="Purchase price at quote date" value={selectedTreasury.purchasePrice ? formatPriceBrl(selectedTreasury.purchasePrice) : "Unavailable"} />
-                    <ReadOnly label="Gross redemption price at quote date" value={formatPriceBrl(selectedTreasury.valueBrl)} />
-                    <ReadOnly label="Annual rate at quote date" value={selectedTreasury.offered === false ? "No longer offered for purchase" : `${treasuryIndexerLabel(selectedTreasury.indexer)} ${selectedTreasury.purchaseRate ?? "—"}%`} />
-                    {selectedTreasury.paymentType === "M" ? <ReadOnly label="Income starts" value={String(selectedTreasury.targetYear)} /> : null}
-                    <ReadOnly label="Final payment date" value={selectedTreasury.maturityDate.split("-").reverse().join("/")} />
-                    {selectedTreasury.isin ? <ReadOnly label="ISIN" value={selectedTreasury.isin} mono /> : null}
-                    <ReadOnly label="Quote date" value={selectedTreasury.quoteDate.split("-").reverse().join("/")} />
+                  {selectedTreasury ? <details className="rounded-xl border border-border p-3 text-sm"><summary className="cursor-pointer text-muted-foreground">{tr("Security details")}</summary><div className="mt-3 flex flex-col gap-4">
+                    <ReadOnly label={tr("Purchase price at quote date")} value={selectedTreasury.purchasePrice ? formatPriceBrl(selectedTreasury.purchasePrice) : "Unavailable"} />
+                    <ReadOnly label={tr("Gross redemption price at quote date")} value={formatPriceBrl(selectedTreasury.valueBrl)} />
+                    <ReadOnly label={tr("Annual rate at quote date")} value={selectedTreasury.offered === false ? "No longer offered for purchase" : `${treasuryIndexerLabel(selectedTreasury.indexer)} ${selectedTreasury.purchaseRate ?? "—"}%`} />
+                    {selectedTreasury.paymentType === "M" ? <ReadOnly label={tr("Income starts")} value={String(selectedTreasury.targetYear)} /> : null}
+                    <ReadOnly label={tr("Final payment date")} value={selectedTreasury.maturityDate.split("-").reverse().join("/")} />
+                    {selectedTreasury.isin ? <ReadOnly label={tr("ISIN")} value={selectedTreasury.isin} mono /> : null}
+                    <ReadOnly label={tr("Quote date")} value={selectedTreasury.quoteDate.split("-").reverse().join("/")} />
                   </div></details> : null}
                 </> : null}
 
                 {purchaseEntry && kind !== "crypto" && identity ? <details key={verificationEpoch} className="rounded-xl border border-border p-3 text-sm">
-                  <summary className="cursor-pointer text-muted-foreground">Details</summary>
+                  <summary className="cursor-pointer text-muted-foreground">{tr("Details")}</summary>
                   <div className="mt-3 flex flex-col gap-4">
                     {identity ? <>
-                      <ReadOnly label="Exchange" value={`${identity.exchange} · ${identity.currency}`} />
-                      {identity.isin ? <ReadOnly label="ISIN" value={identity.isin} mono /> : null}
-                      {identity.source.startsWith("https://") ? <a href={identity.source} target="_blank" rel="noreferrer" className="text-xs text-primary underline underline-offset-4">Fund information</a> : null}
+                      <ReadOnly label={tr("Exchange")} value={`${identity.exchange} · ${identity.currency}`} />
+                      {identity.isin ? <ReadOnly label={tr("ISIN")} value={identity.isin} mono /> : null}
+                      {identity.source.startsWith("https://") ? <a href={identity.source} target="_blank" rel="noreferrer" className="text-xs text-primary underline underline-offset-4">{tr("Fund information")}</a> : null}
                     </> : null}
-                    {response?.status === "found" ? <p className="text-xs text-muted-foreground">Quote: {response.quoteDate} · {providerLabel(response.provider)}</p> : null}
+                    {response?.status === "found" ? <p className="text-xs text-muted-foreground">{tr("Quote:") + " "}{response.quoteDate} · {providerLabel(response.provider)}</p> : null}
                   </div>
                 </details> : null}
                 {!editing ? <div className="space-y-3 border-t border-border/60 pt-4">
                   {treasury && !purchaseEntry ? (
-                    <Field label="Enter the position using">
+                    <Field label={tr("Enter the position using")}>
                       <Picker
-                        aria-label="Enter the position using"
+                        aria-label={tr("Enter the position using")}
                         options={[
                           { value: "quantity", label: "Number of securities" },
                           { value: "amount", label: "Position value (BRL)", hint: "account balance" },
@@ -991,23 +999,23 @@ function PositionForm({
                       />
                     </Field>
                   ) : null}
-                  {cashEntry ? <Field label="Balance date"><DatePicker aria-label="Balance date" value={appliedOn} onChange={setAppliedOn} max={latestPurchaseDay} /></Field> : null}
+                  {cashEntry ? <Field label={tr("Balance date")}><DatePicker aria-label={tr("Balance date")} value={appliedOn} onChange={setAppliedOn} max={latestPurchaseDay} /></Field> : null}
                   {!purchaseEntry && !fixedIncomeEntry ? <Field label={valueLabel}><input aria-label={valueLabel} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} className={cn(inputClass, cashEntry ? "text-left font-mono" : "text-right font-mono")} /></Field> : null}
-                  {cashEntry && parsedValue !== null && baseCurrency ? <p className="font-mono text-sm text-primary" data-testid="cash-balance-total">{formatCurrency(parsedValue, baseCurrency as "USD" | "EUR" | "BRL")}</p> : purchaseEntry && tradeCurrency && parsedValue !== null && purchaseUnit !== null && purchaseFee !== null ? <p className="font-mono text-sm text-primary" data-testid="purchase-total">{side === "SELL" ? "Net proceeds" : kind === "treasury" ? "Total invested" : "Total cost"} {formatCurrency((parsedValue * purchaseUnit) + (side === "SELL" ? -purchaseFee : purchaseFee), tradeCurrency)} {kind !== "treasury" ? <span className="text-xs text-muted-foreground">{side === "SELL" ? "after commission" : "including commission"}</span> : null}</p> : !purchaseEntry && impliedQuantity !== null ? (
+                  {cashEntry && parsedValue !== null && baseCurrency ? <p className="font-mono text-sm text-primary" data-testid="cash-balance-total">{formatCurrency(parsedValue, baseCurrency as "USD" | "EUR" | "BRL")}</p> : purchaseEntry && tradeCurrency && parsedValue !== null && purchaseUnit !== null && purchaseFee !== null ? <p className="font-mono text-sm text-primary" data-testid="purchase-total">{side === "SELL" ? tr("Net proceeds") : kind === "treasury" ? tr("Total invested") : tr("Total cost")} {formatCurrency((parsedValue * purchaseUnit) + (side === "SELL" ? -purchaseFee : purchaseFee), tradeCurrency)} {kind !== "treasury" ? <span className="text-xs text-muted-foreground">{side === "SELL" ? tr("after commission") : tr("including commission")}</span> : null}</p> : !purchaseEntry && impliedQuantity !== null ? (
                     <p className="font-mono text-sm text-primary" data-testid="position-form-total">
-                      {formatNumberText(impliedQuantity, 6)}securities <span className="text-[11px] text-muted-foreground">at a price of {formatPriceBrl(price ?? 0)}</span>
+                      {formatNumberText(impliedQuantity, 6)}{tr("securities") + " "}<span className="text-[11px] text-muted-foreground">{tr("at a price of") + " "}{formatPriceBrl(price ?? 0)}</span>
                     </p>
                   ) : !purchaseEntry && quoted && !amountMode && positionTotal !== null ? (
-                    <p className="font-mono text-sm text-primary" data-testid="position-form-total">{formatBrl(positionTotal)} <span className="text-[11px] text-muted-foreground">{ownTreasuryPrice ? "using your price" : "using the verified quote"}</span></p>
+                    <p className="font-mono text-sm text-primary" data-testid="position-form-total">{formatBrl(positionTotal)} <span className="text-[11px] text-muted-foreground">{ownTreasuryPrice ? tr("using your price") : tr("using the verified quote")}</span></p>
                   ) : null}
                 </div> : null}
                 {!editing && !cashEntry && !purchaseEntry && !fixedIncomeEntry && baseCurrency ? <ReadOnly label={kind && isMarketKind(kind) ? "Trading currency" : "Base currency"} value={baseCurrency} mono /> : null}
 
 
                 {canEditMaturity && !fixedIncomeEntry && true ? (
-                  <Field label="Maturity (optional)">
+                  <Field label={tr("Maturity (optional)")}>
                     <DatePicker
-                      aria-label="Maturity"
+                      aria-label={tr("Maturity")}
                       value={maturity}
                       min="2000-01-01"
                       max="2100-12-31"
@@ -1016,7 +1024,7 @@ function PositionForm({
                     />
                   </Field>
                 ) : null}
-                {treasuryMaturity && !purchaseEntry ? <ReadOnly label="Security maturity" value={treasuryMaturity.split("-").reverse().join("/")} mono /> : null}
+                {treasuryMaturity && !purchaseEntry ? <ReadOnly label={tr("Security maturity")} value={treasuryMaturity.split("-").reverse().join("/")} mono /> : null}
 
               </>
             )}
@@ -1037,27 +1045,27 @@ function PositionForm({
           {error ? (
             <p role="alert" className="flex items-start gap-1.5 text-[11px] leading-snug text-destructive">
               <XCircleIcon aria-hidden="true" className="mt-px shrink-0" size={13} weight="fill" />
-              {error}
+              {tr.error(error)}
             </p>
           ) : !editing ? (
             <div className="space-y-1.5" data-testid="position-form-progress">
               <p className={cn("flex items-center gap-1.5 text-[11px]", ready ? "text-primary" : "text-destructive")}>
                 {ready ? <CheckCircleIcon aria-hidden="true" size={13} weight="fill" /> : <WarningCircleIcon aria-hidden="true" size={13} />}
-                {ready ? "Ready to add" : activeIssues.length ? `${activeIssues.length} required ${activeIssues.length === 1 ? "field" : "fields"} remaining` : tradeAmountIssue ?? visibleIssue?.message ?? "Review the details"}
+                {ready ? tr("Ready to add") : activeIssues.length ? tr("{0} required {1} remaining", {"0": String(activeIssues.length), "1": String(activeIssues.length === 1 ? "field" : "fields")}) : tradeAmountIssue ?? visibleIssue?.message ?? tr("Review the details")}
               </p>
             </div>
           ) : visibleIssue ? (
             <p className="flex items-start gap-1.5 text-[11px] leading-snug text-warning-foreground" data-testid="position-form-issue">
               <WarningCircleIcon aria-hidden="true" className="mt-px shrink-0" size={13} weight="fill" />
-              {englishLabel(TABS.find((entry) => entry.key === visibleIssue.tab)?.label)}: {visibleIssue.message}
+              {tr(englishLabel(TABS.find((entry) => entry.key === visibleIssue.tab)?.label))}: {tr.error(visibleIssue.message)}
             </p>
           ) : null}
         </div>
         <div className="ml-auto flex gap-2">
-          <Dialog.Close className={secondaryButtonClass} disabled={busy}>Cancel</Dialog.Close>
+          <Dialog.Close className={secondaryButtonClass} disabled={busy}>{tr("Cancel")}</Dialog.Close>
           <button type={delegatedEntry ? "submit" : "button"} form={delegatedEntry ? bondFormId : undefined} onClick={delegatedEntry ? undefined : submit} disabled={busy || (!editing && !ready) || Boolean(identity && !identity.exposure)} className={primaryButtonClass}>
             {busy ? <CircleNotchIcon aria-hidden="true" className="animate-spin" size={14} weight="bold" /> : null}
-            {busy ? "Saving…" : editing || cashEntry ? "Save" : purchaseEntry ? kind === "treasury" ? "Add purchase" : "Record trade" : "Add position"}
+            {busy ? tr("Saving…") : editing || cashEntry ? tr("Save") : purchaseEntry ? kind === "treasury" ? tr("Add purchase") : tr("Record trade") : tr("Add position")}
           </button>
         </div>
       </footer>
@@ -1066,7 +1074,9 @@ function PositionForm({
 }
 
 function SectionHeading({ title, description }: { title: string; description: string | null }) {
-  return <div className="mb-4"><h2 className="text-base font-semibold">{title}</h2>{description ? <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p> : null}</div>;
+ const tr = useT();
+
+  return <div className="mb-4"><h2 className="text-base font-semibold">{tr(title)}</h2>{description ? <p className="mt-1 text-xs leading-5 text-muted-foreground">{tr(description)}</p> : null}</div>;
 }
 
 function PositionSection({ single, value, className, children }: { single: boolean; value: string; className?: string; children: ReactNode }) {
@@ -1074,9 +1084,11 @@ function PositionSection({ single, value, className, children }: { single: boole
 }
 
 function ReadOnly({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+ const tr = useT();
+
   return (
     <div>
-      <span className="mb-1 block text-[10px] tracking-[0.08em] text-muted-foreground uppercase">{englishLabel(label)}</span>
+      <span className="mb-1 block text-[10px] tracking-[0.08em] text-muted-foreground uppercase">{tr(englishLabel(label))}</span>
       <p
         className={cn(
           "flex h-9 items-center truncate rounded-lg border border-border/60 bg-white/[0.02] px-2.5 text-xs text-foreground/80",
@@ -1187,6 +1199,10 @@ function TickerStatus({
   monthLabel: string;
   isCurrent: boolean;
 }) {
+ const { formatPriceBrl } = useFormatters();
+
+ const tr = useT();
+
   const provider = providerLabel(isMarketKind(kind) ? "yahoo" : ASSET_KIND_DEFINITIONS[kind].provider ?? "provider");
   let content: ReactNode;
 
@@ -1195,21 +1211,20 @@ function TickerStatus({
 
   } else if (!symbol && ASSET_KIND_DEFINITIONS[kind].provider === "yahoo" && /^[A-Z0-9]{1,4}$/.test(text.trim())) {
 
-    content = <StatusLine tone="muted">Enter the complete ticker, such as PETR4 or GPCA11.</StatusLine>;
+    content = <StatusLine tone="muted">{tr("Enter the complete ticker, such as PETR4 or GPCA11.")}</StatusLine>;
   } else if (!symbol) {
-    content = <StatusLine tone="error">Invalid ticker for {englishLabel(ASSET_KIND_DEFINITIONS[kind].label)}.</StatusLine>;
+    content = <StatusLine tone="error">{tr("Invalid ticker for") + " "}{tr(englishLabel(ASSET_KIND_DEFINITIONS[kind].label))}.</StatusLine>;
   } else if (check.state === "checking" || check.state === "idle") {
-    content = <StatusLine tone="checking">{kind === "treasury" ? "Verifying security…" : <>Verifying {symbol} with {provider}…</>}</StatusLine>;
+    content = <StatusLine tone="checking">{kind === "treasury" ? tr("Verifying security…") : <>{tr("Verifying") + " "}{symbol} {" " + tr("with") + " "}{provider}…</>}</StatusLine>;
   } else if (check.state === "error") {
     content = (
-      <StatusLine tone="warning">Could not verify the ticker right now.{" "}
+      <StatusLine tone="warning">{tr("Could not verify the ticker right now.")}{" "}
         <button
           type="button"
           onClick={check.retry}
           className="inline-flex items-center gap-1 font-semibold underline-offset-2 outline-none hover:underline focus-visible:underline"
         >
-          <ArrowClockwiseIcon aria-hidden="true" size={11} weight="bold" />Try again
-        </button>
+          <ArrowClockwiseIcon aria-hidden="true" size={11} weight="bold" />{tr("Try again")}</button>
       </StatusLine>
     );
   } else {
@@ -1217,43 +1232,42 @@ function TickerStatus({
 
     switch (response.status) {
       case "matches":
-        content = <StatusLine tone="muted">No unambiguous EUR listing was found. Check the trading currency and select your investment.</StatusLine>;
+        content = <StatusLine tone="muted">{tr("No unambiguous EUR listing was found. Check the trading currency and select your investment.")}</StatusLine>;
         break;
       case "found":
         if (isMarketKind(kind) || kind === "crypto" || kind === "treasury") {
-          content = <StatusLine tone="success">Verified</StatusLine>;
+          content = <StatusLine tone="success">{tr("Verified")}</StatusLine>;
           break;
         }
         content = (
           <StatusLine tone="success">
-            {symbol} found{response.name ? ` (${response.name})` : ""} on {providerLabel(response.provider)}:{" "}
+            {symbol} {" " + tr("found")}{response.name ? ` (${response.name})` : ""} {" " + tr("on") + " "}{providerLabel(response.provider)}:{" "}
             {formatPriceBrl(response.priceBrl)} · {response.quoteDate}.
-            {isCurrent ? null : ` Enter the quote for ${monthLabel}.`}
+            {isCurrent ? null : tr(" Enter the quote for {0}.", {"0": String(monthLabel)})}
           </StatusLine>
         );
         break;
       case "known":
         if (kind === "treasury") {
-          content = <StatusLine tone="success">Verified</StatusLine>;
+          content = <StatusLine tone="success">{tr("Verified")}</StatusLine>;
           break;
         }
         content = (
           <StatusLine tone="success">
-            {symbol}already has a quote in this reporting month: {formatPriceBrl(response.priceBrl)}.
+            {symbol}{tr("already has a quote in this reporting month:") + " "}{formatPriceBrl(response.priceBrl)}.
           </StatusLine>
         );
         break;
       case "unavailable":
         content = (
           <StatusLine tone="warning">
-            {providerLabel(response.provider)}unavailable: {response.message}Enter a quote to save.
-          </StatusLine>
+            {providerLabel(response.provider)}{tr("unavailable:") + " "}{tr.error(response.message)}{tr("Enter a quote to save.")}</StatusLine>
         );
         break;
       case "not-found":
       case "conflict":
       case "invalid":
-        content = <StatusLine tone="error">{response.message}</StatusLine>;
+        content = <StatusLine tone="error">{tr.error(response.message)}</StatusLine>;
         break;
     }
   }

@@ -1,4 +1,8 @@
 "use client";
+import { useFormatters } from "@/lib/i18n/formatters";
+
+import { useT } from "@/lib/i18n/provider";
+
 
 /** Record a contribution, withdrawal, opening balance or return. Cash amounts and market values are distinct; infer only a missing quantity, price or amount. */
 
@@ -24,13 +28,7 @@ import {
   type TransactionKind,
   type TrioField,
 } from "@/modules/portfolio/domain/position-transactions";
-import {
-  formatBrl,
-  formatMonthCompact,
-  formatPriceBrl,
-  parseLocaleNumber,
-  normalizeLocaleNumberInput,
-} from "@/modules/portfolio/presentation/portfolio-format";
+import { formatMonthCompact, parseLocaleNumber, normalizeLocaleNumberInput } from "@/modules/portfolio/presentation/portfolio-format";
 import {
   backdropClass,
   Field,
@@ -105,6 +103,8 @@ export function PositionTransactionDialog({
   month: TransactionMonth;
   onSaved: (result: EditActionResult) => void;
 }) {
+
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -139,6 +139,10 @@ function TransactionForm({
   month: TransactionMonth;
   onSaved: (result: EditActionResult) => void;
 }) {
+ const { formatPriceBrl, formatBrl } = useFormatters();
+
+ const tr = useT();
+
   const quoted = target.quoteSymbol !== null;
   const dollars = target.quoteSymbol === "USD";
   const opening = edit?.kind === "OPENING";
@@ -246,16 +250,16 @@ function TransactionForm({
       <header className="flex items-start gap-4 border-b border-border/70 px-5 pt-5 pb-4 sm:px-6">
         <div className="min-w-0">
           <Dialog.Title className="truncate text-base font-semibold tracking-[-0.02em]">
-            {edit ? "Edit Transaction" : `Transactions ${target.assetName}`}
+            {edit ? tr("Edit Transaction") : tr("Transactions {0}", {"0": String(target.assetName)})}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-xs leading-5 text-muted-foreground">
             {edit ? `${target.assetName} · ` : ""}
-            {englishLabel(month.label)}
-            {quoted && target.unitPriceBrl ? ` · monthly quote ${formatPriceBrl(target.unitPriceBrl)}` : ""}
+            {tr(englishLabel(month.label))}
+            {quoted && target.unitPriceBrl ? tr(" · monthly quote {0}", {"0": String(formatPriceBrl(target.unitPriceBrl))}) : ""}
           </Dialog.Description>
         </div>
         <Dialog.Close
-          aria-label="Close"
+          aria-label={tr("Close")}
           className="ml-auto grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           <XIcon aria-hidden="true" size={14} weight="bold" />
@@ -265,36 +269,36 @@ function TransactionForm({
       <FlowSteps steps={edit ? ["Values", "Review"] : ["Transaction", "Values", "Review"]} current={edit ? step - 1 : step} />
       <div className="min-h-[min(20rem,42dvh)] flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
         {step === 0 ? <>
-          <FlowHeading title={edit ? "Which transaction would you like to correct?" : "What happened to this position?"} description="Choose the transaction. The next step adapts to your selection." />
-          {opening ? <p className="text-sm text-foreground">Opening balance correction</p> : <Field label="Transaction">
+          <FlowHeading title={edit ? "Which transaction would you like to correct?" : "What happened to this position?"} description={tr("Choose the transaction. The next step adapts to your selection.")} />
+          {opening ? <p className="text-sm text-foreground">{tr("Opening balance correction")}</p> : <Field label={tr("Transaction")}>
             <Picker
-              aria-label="Transaction type"
+              aria-label={tr("Transaction type")}
               options={TRANSACTION_KINDS.filter((option) => !(target.autoIncome && option === "INCOME" && edit?.kind !== "INCOME")).map((option) => ({ value: option, label: TRANSACTION_LABELS[option], hint: KIND_HINTS[option] }))}
               value={kindSelected ? kind : null}
               onValueChange={(next) => { setKind(next as TransactionKind); setKindSelected(true); }}
-              placeholder="Choose the transaction"
+              placeholder={tr("Choose the transaction")}
             />
           </Field>}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4 text-xs text-muted-foreground"><span>Balance before the transaction</span><span className="font-mono text-foreground">{formatBrl(marketBefore)}{quoted ? ` · ${formatNumber(before.quantity, 8)} ${unit}` : ""}</span></div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4 text-xs text-muted-foreground"><span>{tr("Balance before the transaction")}</span><span className="font-mono text-foreground">{formatBrl(marketBefore)}{quoted ? ` · ${formatNumber(before.quantity, 8)} ${unit}` : ""}</span></div>
         </> : step === 1 ? <>
-          <FlowHeading title={`Enter the values ${kind === "WITHDRAWAL" ? "for the withdrawal" : kind === "INCOME" ? "for the return" : opening ? "for the opening balance" : "for the purchase"}`} description={edit?.fixedIncomePurchase ? "Review the purchase and contract details." : "Enter the details you have. The application calculates the rest and highlights any mismatch."} />
-          {edit ? null : <Field label="How would you like to enter this?">
+          <FlowHeading title={tr("Enter the values {0}", {"0": String(kind === "WITHDRAWAL" ? "for the withdrawal" : kind === "INCOME" ? "for the return" : opening ? "for the opening balance" : "for the purchase")})} description={edit?.fixedIncomePurchase ? "Review the purchase and contract details." : "Enter the details you have. The application calculates the rest and highlights any mismatch."} />
+          {edit ? null : <Field label={tr("How would you like to enter this?")}>
             <Picker
-              aria-label="Entry method"
+              aria-label={tr("Entry method")}
               options={MODE_OPTIONS}
               value={modeSelected ? mode : null}
               onValueChange={(next) => { setMode(next as MovementMode); setModeSelected(true); }}
-              placeholder="Choose how to enter values"
+              placeholder={tr("Choose how to enter values")}
             />
           </Field>}
-          {edit ? <p className="mt-3 text-sm font-medium">{quoted && kind === "CONTRIBUTION" ? "Buy" : quoted && kind === "WITHDRAWAL" ? "Sell" : kind === "INCOME" ? "Income / Dividend" : TRANSACTION_LABELS[kind]}</p> : null}
+          {edit ? <p className="mt-3 text-sm font-medium">{quoted && kind === "CONTRIBUTION" ? tr("Buy") : quoted && kind === "WITHDRAWAL" ? tr("Sell") : kind === "INCOME" ? tr("Income / Dividend") : TRANSACTION_LABELS[kind]}</p> : null}
           {modeSelected ? <div className="mt-5 space-y-4">
         {mode === "total" ? (
           <div className="space-y-2">
             {quoted ? (
-              <Field label="New total in">
+              <Field label={tr("New total in")}>
                 <Picker
-                  aria-label="New total in"
+                  aria-label={tr("New total in")}
                   options={[
                     { value: "quantity", label: dollars ? "US dollars" : "Quantity" },
                     { value: "marketValue", label: "Market value (BRL)" },
@@ -316,7 +320,7 @@ function TransactionForm({
               }
             >
               <NumberInput
-                label="New position total"
+                label={tr("New position total")}
                 value={texts.total}
                 onChange={(text) => setTexts((current) => ({ ...current, total: text }))}
               />
@@ -367,7 +371,7 @@ function TransactionForm({
                 onChange={(text) => type("amount", text)}
               />
             ) : (
-              <ReadOnlyValue label="Transaction amount" value={plan.amount ? formatBrl(plan.amount) : "—"} badge="Calculated" />
+              <ReadOnlyValue label={tr("Transaction amount")} value={plan.amount ? formatBrl(plan.amount) : "—"} badge="Calculated" />
             )}
           </div>
         ) : mode === "operation" ? (
@@ -382,38 +386,37 @@ function TransactionForm({
                     : edit?.fixedIncomePurchase ? "Total Invested (BRL)" : "Contribution amount (BRL)"
             }
           >
-            <NumberInput label="Transaction amount" value={texts.amount} onChange={(text) => type("amount", text)} />
+            <NumberInput label={tr("Transaction amount")} value={texts.amount} onChange={(text) => type("amount", text)} />
           </Field>
         ) : null}
 
         {contract ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Quantity Purchased"><NumberInput label="Quantity Purchased" value={purchaseQuantity} onChange={setPurchaseQuantity} /></Field>
-            <Field label="Product"><Picker aria-label="Product" value={contract.product} options={BRAZILIAN_DEBT_PRODUCTS.map(value => ({value, label: value}))} onValueChange={value => setContract({...contract, product: value as BrazilianFixedIncome["product"]})} /></Field>
-            <Field label="Issuer"><input aria-label="Issuer" className={inputClass} maxLength={40} value={contract.issuer} onChange={event => setContract({...contract, issuer: event.target.value})} /></Field>
-            <Field label="Purchase Date"><DatePicker aria-label="Purchase Date" value={day} min="2000-01-01" max={today} onChange={setDay} /></Field>
-            <Field label="Maturity Date"><DatePicker aria-label="Maturity Date" value={maturity} min={day} onChange={setMaturity} /></Field>
-            <Field label="Return Type"><Picker aria-label="Return Type" value={contract.indexer} options={[{value:"CDI",label:"Floating Rate · CDI"},{value:"PRE",label:"Fixed Rate"},{value:"IPCA",label:"Inflation-Linked · IPCA"}]} onValueChange={value => setContract({...contract, indexer: value as BrazilianFixedIncome["indexer"], rate: ""})} /></Field>
-            <Field label={contract.indexer === "CDI" ? "Percentage of CDI (%)" : contract.indexer === "IPCA" ? "Annual Yield Above IPCA (%)" : "Annual Yield (%)"}><NumberInput label="Contracted Rate" value={contract.rate} onChange={rate => setContract({...contract, rate})} /></Field>
+            <Field label={tr("Quantity Purchased")}><NumberInput label={tr("Quantity Purchased")} value={purchaseQuantity} onChange={setPurchaseQuantity} /></Field>
+            <Field label={tr("Product")}><Picker aria-label={tr("Product")} value={contract.product} options={BRAZILIAN_DEBT_PRODUCTS.map(value => ({value, label: value}))} onValueChange={value => setContract({...contract, product: value as BrazilianFixedIncome["product"]})} /></Field>
+            <Field label={tr("Issuer")}><input aria-label={tr("Issuer")} className={inputClass} maxLength={40} value={contract.issuer} onChange={event => setContract({...contract, issuer: event.target.value})} /></Field>
+            <Field label={tr("Purchase Date")}><DatePicker aria-label={tr("Purchase Date")} value={day} min="2000-01-01" max={today} onChange={setDay} /></Field>
+            <Field label={tr("Maturity Date")}><DatePicker aria-label={tr("Maturity Date")} value={maturity} min={day} onChange={setMaturity} /></Field>
+            <Field label={tr("Return Type")}><Picker aria-label={tr("Return Type")} value={contract.indexer} options={[{value:"CDI",label:"Floating Rate · CDI"},{value:"PRE",label:"Fixed Rate"},{value:"IPCA",label:"Inflation-Linked · IPCA"}]} onValueChange={value => setContract({...contract, indexer: value as BrazilianFixedIncome["indexer"], rate: ""})} /></Field>
+            <Field label={contract.indexer === "CDI" ? "Percentage of CDI (%)" : contract.indexer === "IPCA" ? "Annual Yield Above IPCA (%)" : "Annual Yield (%)"}><NumberInput label={tr("Contracted Rate")} value={contract.rate} onChange={rate => setContract({...contract, rate})} /></Field>
           </div>
         ) : null}
 
         {quoted && plan.kind === "INCOME" && mode === "operation" ? (
-          <p className="text-[11px] leading-5 text-muted-foreground">Without a quantity, the return is cash received, such as dividends: it is recorded without creating units.
-          </p>
+          <p className="text-[11px] leading-5 text-muted-foreground">{tr("Without a quantity, the return is cash received, such as dividends: it is recorded without creating units.")}</p>
         ) : null}
 
 
-            {plan.kind !== kind ? <p className="text-xs leading-5 text-warning-foreground">The new total is {plan.kind === "WITHDRAWAL" ? "lower" : "higher"}than the current balance. This transaction will be recorded as {TRANSACTION_LABELS[plan.kind].toLocaleLowerCase("en-GB")}.</p> : null}
+            {plan.kind !== kind ? <p className="text-xs leading-5 text-warning-foreground">{tr("The new total is") + " "}{plan.kind === "WITHDRAWAL" ? tr("lower") : tr("higher")}{tr("than the current balance. This transaction will be recorded as") + " "}{TRANSACTION_LABELS[plan.kind].toLocaleLowerCase("en-GB")}.</p> : null}
           </div> : null}
         </> : <>
-          <FlowHeading title="Review the transaction" description="Cash movements and market value are shown separately. You can go back to adjust values before recording." />
+          <FlowHeading title={tr("Review the transaction")} description={tr("Cash movements and market value are shown separately. You can go back to adjust values before recording.")} />
         <section
-          aria-label="Preview"
+          aria-label={tr("Preview")}
           data-testid="transaction-preview"
           className="grid gap-4 border-y border-border/60 py-5 sm:grid-cols-3"
         >
-          {edit ? null : <PreviewCell title="Before" lines={[quoted ? `${formatNumber(before.quantity, 8)} ${unit}` : null, formatBrl(marketBefore)]} />}
+          {edit ? null : <PreviewCell title={tr("Before")} lines={[quoted ? `${formatNumber(before.quantity, 8)} ${unit}` : null, formatBrl(marketBefore)]} />}
           <PreviewCell
             title={TRANSACTION_LABELS[plan.kind]}
             tone={plan.kind === "WITHDRAWAL" ? "down" : "up"}
@@ -428,29 +431,29 @@ function TransactionForm({
             ]}
           />
           {edit ? null : <PreviewCell
-            title="After"
+            title={tr("After")}
             lines={[quoted ? `${formatNumber(Math.max(plan.after, 0), 8)} ${unit}` : null, formatBrl(Math.max(marketAfter, 0))]}
             note={quoted ? "using the monthly quote" : undefined}
           />}
         </section>
 
-          {contract ? <p className="mt-5 text-xs text-muted-foreground">{contract.product} · {contract.issuer} · {contract.rate}% {contract.indexer === "CDI" ? "of CDI" : contract.indexer === "IPCA" ? "above IPCA" : "per year"} · {purchaseQuantity} units<br />Purchase Date {day.split("-").reverse().join("/")} · Maturity Date {maturity.split("-").reverse().join("/")}</p> : <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <Field label="Transaction date"><DatePicker aria-label="Transaction date" value={day} min={month.firstDay} max={month.lastDay} onChange={setDay} /></Field>
+          {contract ? <p className="mt-5 text-xs text-muted-foreground">{contract.product} · {contract.issuer} · {contract.rate}% {contract.indexer === "CDI" ? tr("of CDI") : contract.indexer === "IPCA" ? tr("above IPCA") : tr("per year")} · {purchaseQuantity} {" " + tr("units")}<br />{tr("Purchase Date") + " "}{day.split("-").reverse().join("/")} {" " + tr("· Maturity Date") + " "}{maturity.split("-").reverse().join("/")}</p> : <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <Field label={tr("Transaction date")}><DatePicker aria-label={tr("Transaction date")} value={day} min={month.firstDay} max={month.lastDay} onChange={setDay} /></Field>
           </div>}
         </>}
         {step === 1 && showIssue ? <p role="status" data-testid="transaction-issue" className="mt-4 text-xs leading-5 text-warning-foreground">{plan.issue}</p> : null}
-        {error ? <p role="alert" className="mt-4 text-xs text-destructive">{error}</p> : null}
+        {error ? <p role="alert" className="mt-4 text-xs text-destructive">{tr.error(error)}</p> : null}
       </div>
 
       <footer className="flex items-center gap-2 border-t border-border/70 bg-background/30 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
-        <span className="hidden text-[11px] text-muted-foreground sm:inline">Step {edit ? step : step + 1} of {edit ? 2 : 3}</span>
+        <span className="hidden text-[11px] text-muted-foreground sm:inline">{tr("Step") + " "}{edit ? step : step + 1} {" " + tr("of") + " "}{edit ? 2 : 3}</span>
 
         <div className="ml-auto flex items-center gap-2">
-          {step === 0 || (edit && step === 1) ? <Dialog.Close className={secondaryButtonClass}>Cancel</Dialog.Close> : <button type="button" onClick={() => setStep(step - 1)} disabled={isSaving} className={secondaryButtonClass}>Back</button>}
+          {step === 0 || (edit && step === 1) ? <Dialog.Close className={secondaryButtonClass}>{tr("Cancel")}</Dialog.Close> : <button type="button" onClick={() => setStep(step - 1)} disabled={isSaving} className={secondaryButtonClass}>{tr("Back")}</button>}
           {step < 2 ? <button type="button" onClick={() => setStep(step + 1)} disabled={step === 0 ? !kindSelected && !opening : !modeSelected || !canSave} className={primaryButtonClass}>
-            {step === 1 ? "Review transaction" : "Continue"}
+            {step === 1 ? tr("Review transaction") : tr("Continue")}
           </button> : <button type="button" onClick={save} disabled={!canSave} className={primaryButtonClass}>
-            {isSaving ? "Saving…" : edit ? "Save Changes" : `Record ${TRANSACTION_LABELS[plan.kind].toLocaleLowerCase("en-GB")}`}
+            {isSaving ? tr("Saving…") : edit ? tr("Save Changes") : tr("Record {0}", {"0": String(TRANSACTION_LABELS[plan.kind].toLocaleLowerCase("en-GB"))})}
           </button>}
         </div>
       </footer>
@@ -471,18 +474,22 @@ function TrioInput({
   badge: string | null;
   onChange: (text: string) => void;
 }) {
+ const tr = useT();
+
   return (
-    <LabeledValue label={englishLabel(label)} badge={badge}>
+    <LabeledValue label={tr(englishLabel(label))} badge={badge}>
       <NumberInput label={aria} value={value} onChange={onChange} computed={badge !== null} />
     </LabeledValue>
   );
 }
 
 function ReadOnlyValue({ label, value, badge }: { label: string; value: string; badge: string }) {
+ const tr = useT();
+
   return (
-    <LabeledValue label={englishLabel(label)} badge={badge}>
+    <LabeledValue label={tr(englishLabel(label))} badge={badge}>
       <p
-        aria-label={englishLabel(label)}
+        aria-label={tr(englishLabel(label))}
         className="flex h-9 items-center justify-end rounded-lg border border-dashed border-border px-2.5 font-mono text-xs text-muted-foreground"
       >
         {value}
@@ -492,10 +499,12 @@ function ReadOnlyValue({ label, value, badge }: { label: string; value: string; 
 }
 
 function LabeledValue({ label, badge, children }: { label: string; badge: string | null; children: ReactNode }) {
+ const tr = useT();
+
   return (
     <div>
       <span className="mb-1 flex items-center justify-between gap-2 text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
-        <span className="truncate">{englishLabel(label)}</span>
+        <span className="truncate">{tr(englishLabel(label))}</span>
         {badge ? (
           <span className="shrink-0 rounded-full bg-primary/10 px-1.5 text-[9px] tracking-normal text-primary normal-case">
             {badge}
@@ -518,12 +527,14 @@ function NumberInput({
   onChange: (text: string) => void;
   computed?: boolean;
 }) {
+ const tr = useT();
+
   const invalid = value.trim() !== "" && parseLocaleNumber(value) === null;
 
   return (
     <input
       inputMode="decimal"
-      aria-label={englishLabel(label)}
+      aria-label={tr(englishLabel(label))}
       aria-invalid={invalid}
       value={value}
       onChange={(event) => onChange(event.target.value)}
@@ -548,6 +559,8 @@ function PreviewCell({
   tone?: "up" | "down";
   note?: string;
 }) {
+ const tr = useT();
+
   return (
     <div className="min-w-0">
       <p
@@ -556,7 +569,7 @@ function PreviewCell({
           tone === "down" ? "text-chart-down" : tone === "up" ? "text-chart-up" : "text-muted-foreground",
         )}
       >
-        {title}
+        {tr(title)}
       </p>
       {lines
         .filter((line): line is string => line !== null)

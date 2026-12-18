@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "@/lib/i18n/provider";
+
 
 import { englishLabel } from "@/lib/english-labels";
 
@@ -39,6 +41,8 @@ export function RefreshRunHistory({
   month: string;
   monthLabel: string;
 }) {
+ const tr = useT();
+
   const [initialPage, setInitialPage] = useState(initial);
   const [extra, setExtra] = useState<QuoteRunHistoryEntry[]>([]);
   const [cursor, setCursor] = useState(initial?.nextCursor ?? null);
@@ -73,16 +77,15 @@ export function RefreshRunHistory({
     <section className="premium-panel mt-6 overflow-hidden rounded-[24px]" aria-labelledby="run-history-title">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/60 px-5 py-4 sm:px-6">
         <ListChecksIcon aria-hidden="true" className="text-primary" size={17} weight="duotone" />
-        <h2 id="run-history-title" className="text-sm font-semibold text-foreground">Update History
-        </h2>
+        <h2 id="run-history-title" className="text-sm font-semibold text-foreground">{tr("Update History")}</h2>
         <span data-testid="run-history-count" className="text-[11px] text-muted-foreground">
-          {total} {total === 1 ? "update" : "updates"} in {monthLabel}
+          {total} {total === 1 ? tr("update") : tr("updates")} {" " + tr("in") + " "}{monthLabel}
         </span>
       </div>
 
       {runs.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-muted-foreground sm:px-6">
-          {initial ? `No quote updates in ${monthLabel}.` : "Could not load the update history."}
+          {initial ? tr("No quote updates in {0}.", {"0": String(monthLabel)}) : tr("Could not load the update history.")}
         </p>
       ) : (
         <ol className="divide-y divide-border/55">
@@ -94,7 +97,7 @@ export function RefreshRunHistory({
 
       {cursor ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 px-5 py-3 sm:px-6">
-          <p className="text-[11px] text-muted-foreground">Showing {runs.length} of {total}.
+          <p className="text-[11px] text-muted-foreground">{tr("Showing") + " "}{runs.length} {" " + tr("of") + " "}{total}.
           </p>
           <button
             type="button"
@@ -102,7 +105,7 @@ export function RefreshRunHistory({
             disabled={isLoading}
             className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
           >
-            {isLoading ? "Loading…" : "Show More"}
+            {isLoading ? tr("Loading…") : tr("Show More")}
           </button>
         </div>
       ) : null}
@@ -111,6 +114,8 @@ export function RefreshRunHistory({
 }
 
 function RunRow({ run }: { run: QuoteRunHistoryEntry }) {
+ const tr = useT();
+
   const [open, setOpen] = useState(false);
   const status = STATUS[run.status];
   const expandable = run.failures.length > 0;
@@ -131,7 +136,7 @@ function RunRow({ run }: { run: QuoteRunHistoryEntry }) {
           status.className,
         )}
       >
-        {englishLabel(status.label)}
+        {tr(englishLabel(status.label))}
       </span>
       {expandable ? (
         <CaretDownIcon

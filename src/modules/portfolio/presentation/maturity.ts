@@ -39,8 +39,8 @@ export function maturityHint(maturityDate: string) {
   return `Matures ${formatMonthCompact(parseDay(maturityDate))}`;
 }
 
-export function formatDay(date: Date) {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC" }).format(date);
+export function formatDay(date: Date, locale = "en-GB") {
+  return new Intl.DateTimeFormat(locale, { timeZone: "UTC" }).format(date);
 }
 
 function parseDay(value: string) {

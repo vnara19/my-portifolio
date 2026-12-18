@@ -1,3 +1,4 @@
+import { getServerT } from "@/lib/i18n/server";
 import type { Metadata } from "next";
 
 import { AppShell } from "@/components/product/app-shell";
@@ -10,9 +11,9 @@ import { QuotesWorkspace } from "@/modules/quotes/ui/quotes-workspace";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Quotes",
-};
+export async function generateMetadata(): Promise<Metadata> { const tr=await getServerT(); return {
+  title: tr("Quotes"),
+}; }
 
 export default async function QuotesPage({
   searchParams,

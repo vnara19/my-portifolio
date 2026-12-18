@@ -6,22 +6,6 @@ export type Competence = string;
 
 const KEY = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
-const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const LONG_MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 export function isCompetence(value: string): value is Competence {
   const match = KEY.exec(value);
   return match !== null && Number(match[1]) >= 2000 && Number(match[1]) <= 2100;
@@ -47,31 +31,30 @@ export function currentCompetence(now = new Date()): Competence {
 }
 
 /** "Oct/26". */
-export function formatCompetence(competence: Competence) {
-  const [year, month] = competence.split("-");
-  return `${SHORT_MONTHS[Number(month) - 1]}/${year.slice(2)}`;
+export function formatCompetence(competence: Competence, locale = "en-GB") {
+  const [year] = competence.split("-");
+  return `${formatCompetenceMonth(competence, locale)}/${year.slice(2)}`;
 }
 
 /** "October 2026". */
-export function formatCompetenceLong(competence: Competence) {
-  const [year, month] = competence.split("-");
-  return `${LONG_MONTHS[Number(month) - 1]} ${year}`;
+export function formatCompetenceLong(competence: Competence, locale = "en-GB") {
+  return new Intl.DateTimeFormat(locale, {month:"long", year:"numeric", timeZone:"UTC"}).format(competenceDate(competence));
 }
 
 
-export function formatCompetenceMonth(competence: Competence) {
-  return SHORT_MONTHS[Number(competence.split("-")[1]) - 1];
+export function formatCompetenceMonth(competence: Competence, locale = "en-GB") {
+  return new Intl.DateTimeFormat(locale, {month:"short", timeZone:"UTC"}).format(competenceDate(competence)).replace(/\.$/, "");
 }
 
 
-export function summarizeCompetences(selected: readonly string[]) {
+export function summarizeCompetences(selected: readonly string[], locale = "en-GB") {
   const months = [...new Set(selected)].sort();
 
   if (months.length === 0) return "";
   if (months.length === 12 && months.every((month) => month.slice(0, 4) === months[0].slice(0, 4))) {
-    return `${months[0].slice(0, 4)} inteiro`;
+    return `${months[0].slice(0, 4)}${locale === "pt-BR" ? " inteiro" : " full year"}`;
   }
-  if (months.length <= 3) return months.map(formatCompetence).join(", ");
+  if (months.length <= 3) return months.map(month=>formatCompetence(month, locale)).join(", ");
 
-  return `${months.length} months`;
+  return `${months.length} ${locale === "pt-BR" ? "meses" : "months"}`;
 }
