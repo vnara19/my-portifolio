@@ -239,7 +239,7 @@ export async function fixedIncomePurchaseFx(day: string) {
   throw new MonthEditError("The USD/BRL reference for the purchase date is unavailable. Try again after quotes update.");
 }
 
-export async function addPosition(input: { monthId: string; addition: PositionAddition }) {
+export async function addPosition(input: { monthId: string; addition: PositionAddition; request?: { id: string; hash: string } }) {
   const newAsset = input.addition.newAsset;
   if (newAsset?.kind === "savings") throw new MonthEditError("Use the Savings form to register a Savings investment.");
   const cash = newAsset && isCashKind(newAsset.kind) ? newAsset : null;
@@ -553,7 +553,7 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
     }
 
     return hasCreated(batch.created) ? { created: batch.created } : undefined;
-  }, { carryForward: true });
+  }, { carryForward: true, request: input.request });
 }
 
 
@@ -1569,7 +1569,7 @@ export async function withUndo(
     transaction: Transaction,
     month: { id: string; referenceDate: Date },
   ) => Promise<{ created?: CreatedEntities; assets?: AssetState[] } | void>,
-  options: { carryForward?: boolean; linkedMonths?: boolean } = {},
+  options: { carryForward?: boolean; linkedMonths?: boolean; request?: { id: string; hash: string } } = {},
 ) {
   const prisma = await requirePrisma();
   const userId = await currentUserId();
@@ -1580,6 +1580,15 @@ export async function withUndo(
         // Serialize edits so simultaneous trades cannot spend the same units twice.
         await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}), hashtext(${"portfolio-edits"}))`;
         const month = await assertEditable(transaction, monthId);
+        const request = options.request;
+        if (request && (!/^[0-9a-f-]{36}$/i.test(request.id) || !/^[0-9a-f]{64}$/.test(request.hash))) throw new MonthEditError("Invalid trade request.");
+        if (request) {
+          const prior = await transaction.positionTransaction.findFirst({ where: { id: request.id }, select: { note: true } });
+          if (prior) {
+            if (!prior.note?.endsWith(`[MCP:${request.hash}]`)) throw new MonthEditError("This trade request has already been used or edited. Review the existing trade before sending another request.");
+            return { referenceDate: month.referenceDate, undoToken: "" };
+          }
+        }
         if (await cashSchemaAvailable(transaction) && !await cashEnabled(transaction) && !await transaction.positionTransaction.findFirst({ select: { id: true } })) {
           await createCashBook(transaction);
         }
@@ -1589,6 +1598,11 @@ export async function withUndo(
         const later = (options.carryForward || options.linkedMonths) ? await transaction.portfolioMonth.findMany({ where: { referenceDate: { gt: month.referenceDate } }, orderBy: { referenceDate: "asc" }, select: { id: true, referenceDate: true } }) : [];
         const previous = await readSnapshots(transaction, later);
         const extras = await mutate(transaction, month);
+        if (request) {
+          const created = await transaction.positionTransaction.findMany({ where: { id: { notIn: [...previousCashIds] } }, select: { id: true, note: true } });
+          if (created.length !== 1) throw new MonthEditError("A trade request must create exactly one investment transaction.");
+          await transaction.positionTransaction.update({ where: { id: created[0].id }, data: { id: request.id, note: `${created[0].note ?? ""} [MCP:${request.hash}]` } });
+        }
         await validateInvestmentCash(transaction, previousCashIds);
         const after = await readSnapshot(transaction, month);
         if (options.carryForward) {

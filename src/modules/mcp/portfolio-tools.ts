@@ -1,3 +1,4 @@
+import { registerMcpTradeTools } from "./trade-tools";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/server";
 import { getUserDb } from "@/lib/user-db";
@@ -24,7 +25,7 @@ async function latestContext(userId: string, currency?: typeof CASH_CURRENCIES[n
 }
 /** Financial tools reuse the site's existing calculations. They never roll over
  * months, refresh providers, create funding or write investment/cash records. */
-export function portfolioMcpServer(userId: string) {
+export function portfolioMcpServer(userId: string, canWrite = false, invalidate: () => void = () => {}) {
   const server = new McpServer({ name: "My Portfolio", version: "1.0.0" });
   server.registerTool("portfolio_overview", { description: "Read portfolio value, gains, received dividends and native cash in a chosen reporting currency. Missing financial data remains null. Values use existing stored quotes; this does not refresh markets.", inputSchema: z.object({ currency: z.enum(CASH_CURRENCIES).optional() }), annotations }, async ({ currency }) => safeRead(async () => {
     const ctx = await latestContext(userId,currency);
@@ -53,5 +54,10 @@ export function portfolioMcpServer(userId: string) {
     const assets = new Map((await db.asset.findMany({ where:{id:{in:rows.flatMap(row=>row.assetId?[row.assetId]:[])}},select:{id:true,name:true,ticker:true} })).map(row=>[row.id,row]));
     return result({ received:rows.slice(0,200).map(row=>({type:row.kind,asset:row.assetId?assets.get(row.assetId)?.name:null,date:row.occurredOn.toISOString().slice(0,10),currency:row.currency,netAmount:row.amount.toFixed()})),truncated:rows.length>200,pendingBondReceipts:await pendingCashReceipts(db,new Date().toISOString().slice(0,10)) });
   }));
+  server.registerTool("portfolio_trade_requirements", { description:"List owned assets and the exact fields required to record a purchase or sale. Read only; never records an investment.", inputSchema:z.object({}), annotations }, async () => safeRead(async () => {
+    const db=(await getUserDb())!;
+    return result({ required:["requestId (new UUID per trade; reuse only for identical retries)","assetId OR market + ticker","side (BUY/SELL)","date (YYYY-MM-DD)","currency (USD/EUR/BRL)","quantity","price (native per unit)","commission (native, 0 if none)"], optional:"funding: exact cash shortfall, only after the user agrees to record a deposit", supportedMarkets:["crypto","us-market","eu-market","br-market"], contractProducts:"Use the application form for bonds, CDBs and savings.", assets:await db.asset.findMany({where:{cashAccount:false},select:{id:true,name:true,ticker:true,assetType:true,baseCurrency:true}}) });
+  }));
+  if (canWrite) registerMcpTradeTools(server, invalidate);
   return server;
 }

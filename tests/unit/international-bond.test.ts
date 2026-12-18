@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newInternationalBondSchema, internationalBondSchema, bondValue, validBondIdentifier, bondAllocation, readInternationalBond } from "@/modules/portfolio/domain/international-bond";
+import { newInternationalBondSchema, internationalBondSchema, bondValue, validBondIdentifier, bondAllocation, readInternationalBond, scheduledBondCoupons } from "@/modules/portfolio/domain/international-bond";
 import { readFixedIncomeContract } from "@/modules/portfolio/domain/brazilian-fixed-income";
 const bond = internationalBondSchema.parse({ type: "international-bond", identifier: "US105756BK57", issuer: "Federative Republic of Brazil", issuerCountry: "Brazil", currency: "USD", family: "Sovereign", structure: "Fixed", faceAmount: "10000", totalPaid: "9803", settlementDate: "2026-01-15", maturityDate: "2037-01-20", quotes: [{ date: "2026-10-01", marketValue: "10500", source: "IBKR" }] });
 test("bond identifiers validate ISIN/CUSIP checksums without inferring issuer nationality", () => {
@@ -144,4 +144,11 @@ test("new bond purchases reject market valuation and receipt contracts while leg
  assert.equal(newInternationalBondSchema.safeParse({...bond,valuationMode:"Cost",quotes:[]}).success,true);
  assert.equal(newInternationalBondSchema.safeParse({...bond,valuationMode:"Cost",quotes:[],costEvents:[{date:"2026-02-01",coupon:"5",redeemedFace:"0"}]}).success,false);
  assert.ok(readInternationalBond(bond));
+});
+
+test('explicit broker payment estimates use only supplied dates and scale to the face held without extrapolation',()=>{
+ const terms = {annualRate:'4.3',frequency:2 as const,anchorDate:'2026-12-18',dayCount:'Manual' as const,paymentSchedule:[{date:'2026-12-31',amountPer1000:'20.155'},{date:'2027-06-30',amountPer1000:'20.155'}]};
+ assert.deepEqual(scheduledBondCoupons(terms,'2025-06-23','2030-06-20','10000'),[{date:'2026-12-31',amount:'201.55'},{date:'2027-06-30',amount:'201.55'}]);
+ assert.deepEqual(scheduledBondCoupons(terms,'2026-12-31','2030-06-20','5000'),[{date:'2027-06-30',amount:'100.775'}]);
+ assert.deepEqual(scheduledBondCoupons(terms,'2027-07-01','2030-06-20','10000'),[]);
 });

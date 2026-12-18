@@ -15,13 +15,19 @@ export function dividendUserNote(note: string | null) {
 }
 export type DividendPayment = { kind: string; day: string; currency: CashCurrency; amount: string; fxBrl: string; usdRateBrl: string | null; eurRateBrl: string | null };
 /** Income is valued once at receipt FX. Later cash FX belongs to cash P&L. */
+export function dividendReceivedAmount(payment: DividendPayment, target: CashCurrency) {
+  if (payment.kind !== "DIVIDEND") return cashDecimal("0");
+  if (payment.currency === target) return cashDecimal(payment.amount);
+  const divisor = target === "BRL" ? "1" : target === "USD" ? payment.usdRateBrl : payment.eurRateBrl;
+  if (!divisor || !cashDecimal(divisor).gt(0) || !cashDecimal(payment.fxBrl).gt(0)) return null;
+  return cashDecimal(payment.amount).mul(payment.fxBrl).div(divisor);
+}
 export function dividendIncomeTotal(payments: DividendPayment[], on: string, target: CashCurrency): number | null {
   let sum = cashDecimal("0");
   for (const payment of payments) if (payment.kind === "DIVIDEND" && payment.day <= on) {
-    if (payment.currency === target) { sum = sum.plus(payment.amount); continue; }
-    const divisor = target === "BRL" ? "1" : target === "USD" ? payment.usdRateBrl : payment.eurRateBrl;
-    if (!divisor || !cashDecimal(divisor).gt(0) || !cashDecimal(payment.fxBrl).gt(0)) return null;
-    sum = sum.plus(cashDecimal(payment.amount).mul(payment.fxBrl).div(divisor));
+    const amount = dividendReceivedAmount(payment, target);
+    if (amount === null) return null;
+    sum = sum.plus(amount);
   }
   return sum.toNumber();
 }

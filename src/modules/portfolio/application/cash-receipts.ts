@@ -1,3 +1,4 @@
+import { fixedIncomeCashLabel } from "../domain/cash-funding-note";
 import { SCOPED_USER } from "@/lib/user-db";
 import { withUndo } from "./month-editing";
 import { cashEnabled, cashRate, cashReferenceRates } from "./cash";
@@ -30,7 +31,7 @@ export async function pendingCashReceipts(tx: Prisma.TransactionClient, through:
     const currency: CashCurrency = bond?.currency ?? (asset.baseCurrency === "EUR" ? "EUR" : asset.baseCurrency === "USD" ? "USD" : "BRL");
     const add = (kind: PendingCashReceipt["kind"], scheduledOn: string, expectedAmount: string | null) => {
       const key = `${kind}:${asset.id}:${accountId}:${scheduledOn}`;
-      if (scheduledOn <= through && !received.has(key)) result.push({ key, kind, assetId: asset.id, accountId, name: asset.name, currency, scheduledOn, expectedAmount });
+      if (scheduledOn <= through && !received.has(key)) result.push({ key, kind, assetId: asset.id, accountId, name: fixedIncomeCashLabel(asset), currency, scheduledOn, expectedAmount });
     };
     if (bond?.treasuryMarket) {
       for (const on of treasuryDistributionDates(bond, through)) {

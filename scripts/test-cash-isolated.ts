@@ -1,3 +1,5 @@
+import { reconcileConfirmedCoupons } from "../src/modules/portfolio/application/reconcile-confirmed-coupons";
+import { recordMcpTrade } from "../src/modules/mcp/trade-tools";
 /** Financial writes are confined to a disposable schema. Never reset shared data. */
 import "dotenv/config";
 import assert from "node:assert/strict";
@@ -36,6 +38,7 @@ import { timeWeightedReturns } from "../src/modules/portfolio/domain/time-weight
 import { dailyMovers } from "../src/modules/portfolio/presentation/daily-movers";
 
 async function main() {
+  if (process.argv.includes("--corrections-only")) process.argv.push("--declared-only", "--receipts-only");
   assert.ok(process.env.DATABASE_URL, "Database unavailable.");
   const original = process.env.DATABASE_URL;
   const direct = new URL(original);
@@ -282,7 +285,7 @@ async function main() {
       const account = await db.account.create({ data: { userId: receiver.id, institutionId: institution.id, name: "Main" } });
       const month = await db.portfolioMonth.create({ data: { userId: receiver.id, referenceDate: new Date("2026-07-01") } });
       const august = await db.portfolioMonth.create({ data: { userId: receiver.id, referenceDate: new Date("2026-08-01") } });
-      const bond = internationalBondSchema.parse({ type: "international-bond", identifier: "US105756BK57", issuer: "Test issuer", issuerCountry: "Brazil", currency: "USD", family: "Sovereign", structure: "Fixed", faceAmount: "100", totalPaid: "101", accruedInterestPaid: "1", settlementDate: "2026-01-01", maturityDate: "2026-07-01", valuationMode: "Cost", quotes: [], fixedCoupon: { annualRate: "4", frequency: 2, anchorDate: "2026-07-01", dayCount: "30/360 US" } });
+      const bond = internationalBondSchema.parse({ type: "international-bond", identifier: "US105756BK57", issuer: "Test issuer", issuerCountry: "Brazil", currency: "USD", family: "Sovereign", structure: "Fixed", faceAmount: "100", totalPaid: "101", accruedInterestPaid: "1", settlementDate: "2026-01-01", maturityDate: "2026-07-01", valuationMode: "Cost", quotes: [], fixedCoupon: { annualRate: "4", frequency: 2, anchorDate: "2026-07-01", dayCount: "30/360 US", paymentSchedule: [{ date: "2026-07-01", amountPer1000: "20" }] } });
       const asset = await db.asset.create({ data: { userId: receiver.id, name: "Test bond", normalizedKey: "receipt-test", assetType: "international-bond", baseCurrency: "USD", maturityDate: new Date("2026-07-01"), fixedIncomeContract: bond } });
       const position = await db.position.create({ data: { userId: receiver.id, accountId: account.id, assetId: asset.id, portfolioMonthId: month.id, quantity: 100, totalBrl: 505 } });
       const carried = await db.position.create({ data: { userId: receiver.id, accountId: account.id, assetId: asset.id, portfolioMonthId: august.id, quantity: 100, openingQuantity: 100, totalBrl: 505 } });
@@ -320,6 +323,8 @@ async function main() {
       await runAsUser(other.id, async () => {
         await restoreBackup(backup, { trustedSharedQuotes: true });
         const clone = (await getUserDb())!;
+        const restoredBond = await clone.asset.findFirstOrThrow({ where: { assetType: "international-bond" } });
+        assert.deepEqual(internationalBondSchema.parse(restoredBond.fixedIncomeContract).fixedCoupon?.paymentSchedule, bond.fixedCoupon?.paymentSchedule, "Explicit broker estimates survive backup and restore.");
         assert.equal((await pendingCashReceipts(clone, "2026-07-03")).length, 0, "Remapped receipt identities must remain confirmed.");
         assert.equal(replayCash((await readCashLedger(clone)).legs).balances.get("USD")?.toFixed(), "100.5");
       });
@@ -372,8 +377,64 @@ async function main() {
           close(timeWeightedReturns(histories.portfolio).at(-1)?.percent,1.05,`${currency} portfolio TWR`);
           close(timeWeightedReturns(histories.assets[asset.id]).at(-1)?.percent,1.05,`${currency} asset TWR feeds drawdown/risk/volatility`);
         }
+        const requestId = randomUUID();
+        const trade = {requestId,assetId:asset.id,side:"BUY" as const,date:"2026-12-17",currency:"USD" as const,quantity:"0.01",price:"100",commission:"0"};
+        const beforeTrades = await db.positionTransaction.count();
+        const beforeMoney = await db.cashMovement.count();
+        await Promise.all([recordMcpTrade(trade),recordMcpTrade(trade)]);
+        assert.equal(await db.positionTransaction.count(),beforeTrades+1,"Concurrent MCP retries create one trade.");
+        assert.equal(await db.cashMovement.count(),beforeMoney,"A funded trade adds no external deposit.");
+        assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(),"1.1");
+        await assert.rejects(recordMcpTrade({...trade,price:"99"}),/request.*used|request.*edited/);
+        await assert.rejects(recordMcpTrade({...trade,requestId:randomUUID(),assetId:randomUUID()}),/asset from your portfolio/);
+        const short = {...trade,requestId:randomUUID(),quantity:"1"};
+        await assert.rejects(recordMcpTrade(short),/Insufficient USD cash/);
+        assert.equal(await db.positionTransaction.count(),beforeTrades+1,"Insufficient cash rolls back the trade.");
+        await assert.rejects(recordMcpTrade({...short,funding:{day:short.date,currency:"USD",amount:"0.1"}}),/cash|deposit|funding/i);
+        assert.equal(await db.cashMovement.count(),beforeMoney,"Failed funding rolls back both records.");
+        await recordMcpTrade({...short,funding:{day:short.date,currency:"USD",amount:"98.9"}});
+        assert.equal(await db.positionTransaction.count(),beforeTrades+2);
+        assert.equal(await db.cashMovement.count(),beforeMoney+1);
+        assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(),"0");
+        await recordMcpTrade({...trade,requestId:randomUUID(),side:"SELL"});
+        assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(),"1");
+        console.log("PASS: MCP owned trades, concurrent retry idempotency, changed-request rejection, ownership, cash shortfall rollback, explicit atomic funding and sale proceeds.");
       });
       console.log("PASS: declared dividend entitlement, pending-only forecasts, net confirmation, duplicate protection, Positions, daily movers, Holdings Performance, NAV and shared portfolio/asset TWR in USD/EUR/BRL.");
+    }
+    if (process.argv.includes("--corrections-only")) {
+      const owner=await isolated.user.create({data:{name:"Coupon correction",email:`coupon-correction-${randomUUID()}@example.invalid`,enabledCurrencies:["USD","EUR","BRL"]}});
+      await runAsUser(owner.id,async()=>{
+        const db=(await getUserDb())!;
+        const institution=await db.institution.create({data:{userId:owner.id,name:"Portfolio",normalizedName:"portfolio"}});
+        const account=await db.account.create({data:{userId:owner.id,institutionId:institution.id,name:"Main"}});
+        const month=await db.portfolioMonth.create({data:{userId:owner.id,referenceDate:new Date("2026-07-01")}});
+        const contract=internationalBondSchema.parse({type:"international-bond",identifier:"US105756BK57",issuer:"Isolated issuer",issuerCountry:"Brazil",currency:"USD",family:"Sovereign",structure:"Fixed",faceAmount:"100",totalPaid:"101",accruedInterestPaid:"5",settlementDate:"2026-01-01",maturityDate:"2030-07-01",valuationMode:"Cost",quotes:[],fixedCoupon:{annualRate:"4",frequency:2,anchorDate:"2026-07-01",dayCount:"Manual"},costEvents:[{date:"2026-07-01",coupon:"2",redeemedFace:"0"}]});
+        const bond=await db.asset.create({data:{userId:owner.id,name:"Isolated bond",normalizedKey:"correction-bond",assetType:"international-bond",baseCurrency:"USD",maturityDate:new Date("2030-07-01"),fixedIncomeContract:contract}});
+        const bondPosition=await db.position.create({data:{userId:owner.id,assetId:bond.id,accountId:account.id,portfolioMonthId:month.id,quantity:100,totalBrl:495}});
+        const original=await db.positionTransaction.create({data:{userId:owner.id,positionId:bondPosition.id,kind:"CONTRIBUTION",occurredOn:new Date("2026-01-01"),quantity:100,amountBrl:505,note:"Bond acquisition: USD 101 total paid including accrued interest and fees; FX 5 BRL/USD."}});
+        const source=await db.positionTransaction.create({data:{userId:owner.id,positionId:bondPosition.id,kind:"INCOME",occurredOn:new Date("2026-07-01"),quantity:0,amountBrl:10,note:"Bond coupon: USD 2; Confirmed receipt for 2026-07-01; FX 5 BRL/USD."}});
+        const stock=await db.asset.create({data:{userId:owner.id,name:"Test stock",normalizedKey:"correction-stock",assetType:"us-stock",baseCurrency:"USD",ticker:"TEST",quoteSymbol:"TEST"}});
+        const position=await db.position.create({data:{userId:owner.id,assetId:stock.id,accountId:account.id,portfolioMonthId:month.id,quantity:"0.02",totalBrl:10,unitPriceBrl:500}});
+        await db.positionTransaction.create({data:{userId:owner.id,positionId:position.id,kind:"CONTRIBUTION",occurredOn:new Date("2026-07-03"),quantity:"0.02",unitPriceBrl:500,amountBrl:10,note:"Purchase: 0.02 × USD 100; commission USD 0; FX 5 BRL/USD."}});
+        await db.cashBook.create({data:{userId:owner.id}});
+        await db.cashMovement.create({data:{userId:owner.id,kind:"DEPOSIT",sourceKey:`migration:funding:${original.id}`,occurredOn:new Date("2026-01-01"),currency:"USD",amount:101,fxBrl:5,usdRateBrl:5,eurRateBrl:6}});
+        const receipt=await db.cashMovement.create({data:{userId:owner.id,kind:"COUPON",sourceTransactionId:source.id,assetId:bond.id,accountId:account.id,sourceKey:`COUPON:${bond.id}:${account.id}:2026-07-01`,scheduledOn:new Date("2026-07-01"),occurredOn:new Date("2026-07-01"),currency:"USD",amount:2,fxBrl:5,usdRateBrl:5,eurRateBrl:6}});
+        for(const [date,usd,eur] of [["2026-01-01",5,6],["2026-07-01",5,6],["2026-07-02",6,7],["2026-07-03",5,6]] as const)for(const [symbol,value] of [["USD",usd],["EUR",eur]] as const)await db.dailyQuote.upsert({where:{symbol_quoteDate:{symbol,quoteDate:new Date(date)}},create:{symbol,quoteDate:new Date(date),instrumentType:"FIAT",baseCurrency:symbol,valueBrl:value,provider:"isolated-test",fetchedAt:new Date()},update:{valueBrl:value}});
+        await db.marketQuote.upsert({where:{referenceDate_symbol:{referenceDate:month.referenceDate,symbol:"USD"}},create:{referenceDate:month.referenceDate,symbol:"USD",instrumentType:"FIAT",baseCurrency:"USD",valueBrl:5,quoteDate:new Date("2026-07-31")},update:{valueBrl:5}});
+        const correction={id:receipt.id,expectedDate:"2026-07-01",expectedAmount:"2",date:"2026-07-02",amount:"1.5"};
+        const result=await withCashLock(tx=>reconcileConfirmedCoupons(tx,[correction]));
+        assert.equal(result.migrationDeposits,2);
+        assert.equal((await pendingCashReceipts(db,"2026-07-03")).filter(row=>row.kind==="COUPON").length,0,"Correcting a bank credit date preserves the original entitlement identity.");
+        assert.equal((await db.positionTransaction.findFirstOrThrow({where:{id:source.id}})).amountBrl.toFixed(),"9","Corrected income uses actual receipt-date FX.");
+        assert.equal((await db.position.findFirstOrThrow({where:{id:bondPosition.id}})).totalBrl.toFixed(),"497.5","Acquired-interest recovery follows the corrected actual coupon.");
+        assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(),"0");
+        const deposit=await db.cashMovement.findFirstOrThrow({where:{kind:"DEPOSIT",amount:"0.5"}});assert.equal(deposit.note,"TEST");
+        const count=await db.cashMovement.count();await withCashLock(tx=>reconcileConfirmedCoupons(tx,[correction]));assert.equal(await db.cashMovement.count(),count,"An identical correction is idempotent.");
+        await assert.rejects(withCashLock(tx=>reconcileConfirmedCoupons(tx,[{...correction,amount:"1.4"}])));
+        assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(),"0");
+      });
+      console.log("PASS: historical coupon correction, actual-date FX, acquired-interest recovery, linked purchase integrity, migration funding, zero native cash, idempotency and stale-plan rollback.");
     }
   } finally {
     await getPrismaClient()?.$disconnect();

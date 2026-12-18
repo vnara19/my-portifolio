@@ -1,0 +1,26 @@
+"use client";
+import { useMemo, useState } from "react";
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CHART_PERIODS, type ChartPeriod } from "../domain/chart-period";
+import { dividendHistorySeries } from "../domain/dividend-history-series";
+import type { DividendPayment } from "../domain/dividends";
+import { useReportingCurrency } from "./reporting-currency-context";
+import { formatCurrency } from "../presentation/portfolio-format";
+import { formatChartDay } from "../presentation/chart-date";
+import { useTouchTooltip } from "./use-touch-tooltip";
+export function DividendHistoryChart({ payments, asOf, historyStart }: { payments: DividendPayment[]; asOf: string; historyStart?: string }) {
+  const [period,setPeriod]=useState<ChartPeriod>("all"),currency=useReportingCurrency(),touch=useTouchTooltip();
+  const rows=useMemo(()=>dividendHistorySeries(payments,asOf,currency,period,historyStart),[payments,asOf,currency,period,historyStart]);
+  const high=Math.max(1,...rows.flatMap(row=>row.value===null?[]:[row.value]));
+  return <section aria-label="Dividends" className="premium-panel mt-6 min-w-0 rounded-[24px] p-5 sm:p-7">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">Dividends</h2><div className="flex flex-wrap" aria-label="Dividends period">{CHART_PERIODS.map(item=><button key={item.key} type="button" aria-pressed={period===item.key} onClick={()=>setPeriod(item.key)} className={`rounded-full px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${period===item.key?"bg-primary/15 text-primary":"text-muted-foreground hover:text-foreground"}`}>{item.label}</button>)}</div></div>
+    <div className="h-[320px] min-w-0" {...touch.containerProps}><ResponsiveContainer width="100%" height="100%"><LineChart data={rows} margin={{left:0,right:12,top:10,bottom:0}}>
+      <CartesianGrid vertical={false} strokeDasharray="3 5" stroke="var(--border)"/>
+      <XAxis dataKey="day" minTickGap={45} tick={{fontSize:11}} tickFormatter={day=>new Intl.DateTimeFormat("en-GB",{month:"short",year:"2-digit",timeZone:"UTC"}).format(new Date(day))}/>
+      <YAxis domain={[0,high]} tickCount={10} width={70} tick={{fontSize:11}} tickFormatter={value=>new Intl.NumberFormat("en-GB",{style:"currency",currency,notation:"compact",maximumFractionDigits:1}).format(value)}/>
+      <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1.5}/>
+      <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="rounded-xl border border-border bg-card px-3 py-2 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p><p className="flex items-center gap-4"><span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-1.5 rounded-full bg-primary"/>Total Dividends</span><span className="font-mono">{typeof payload[0].value==="number"?formatCurrency(payload[0].value,currency):"—"}</span></p></div>}/>
+      <Line dataKey="value" name="Total Dividends" type="stepAfter" connectNulls={false} stroke="var(--primary)" strokeWidth={2} dot={false} isAnimationActive={false}/>
+    </LineChart></ResponsiveContainer></div>
+  </section>;
+}

@@ -1,4 +1,5 @@
 "use client";
+import { AssetIcon } from "./asset-icon";
 import { useCurrencySettings } from "./currency-settings-context";
 import { CashBalances } from "./cash-panel";
 import { AddMenu } from "./add-menu";
@@ -450,7 +451,7 @@ export function PositionsWorkspace({
                       {sortedPositions.length} of {positions.length} Positions
                     </span>
                     {enabledCurrencies.map(code => <FooterValue key={code} label={`Total ${code}`} value={portfolioEquivalent(filteredTotal, code, month.usdRate, month.eurRate ?? null)} />)}
-                    <FooterValue label="Allocation" value={formatSharePercent(month.totalBrl === 0 ? 0 : (filteredTotal / month.totalBrl) * 100)} />
+                    <FooterValue label="Weight" value={formatSharePercent(month.totalBrl === 0 ? 0 : (filteredTotal / month.totalBrl) * 100)} />
                   </div>
                 </td>
               </tr>
@@ -548,7 +549,7 @@ function PositionRow({
             }}
             className="rounded-sm text-sm font-medium text-foreground/90 underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <AssetClassDot position={position} className="mr-2 align-middle" />{positionTitle(position.assetName, position.ticker, position.bondIssuer)}
+            <span className="mr-2 inline-flex align-middle"><AssetIcon compact symbol={position.ticker ?? position.assetName} name={position.assetName} assetType={position.assetType} quoteSymbol={position.quoteSymbol}/></span>{positionTitle(position.assetName, position.ticker, position.bondIssuer)}
           </Link>
           {position.fixedIncomeEstimate ? <span className="ml-2 text-[10px] text-muted-foreground">Published IPCA</span> : null}
           {position.liquidated ? (
@@ -559,7 +560,7 @@ function PositionRow({
             </span>
           ) : null}
           <p className="mt-1 flex flex-wrap items-center gap-x-1 font-sans text-[10px] text-muted-foreground">
-            {[position.assetType !== "international-bond" && showPositionTicker(position.assetName, position.ticker) && position.ticker !== position.valueCurrency ? position.ticker : null,
+            <AssetClassDot position={position} className="mr-1" />{[position.assetType !== "international-bond" && showPositionTicker(position.assetName, position.ticker) && position.ticker !== position.valueCurrency ? position.ticker : null,
               typeOf(position)?.toLowerCase() !== positionTitle(position.assetName, position.ticker, position.bondIssuer).toLowerCase() ? typeOf(position) || "Review Product Type" : null,
               marketOf(position) !== "Other Markets" ? marketOf(position) : null,
               position.valueCurrency].filter(Boolean).join(" · ")}

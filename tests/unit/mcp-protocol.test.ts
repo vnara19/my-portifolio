@@ -1,3 +1,4 @@
+import { hasMcpWriteAccess } from "@/modules/mcp/config";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createMcpHandler, PROTOCOL_VERSION_META_KEY, CLIENT_CAPABILITIES_META_KEY } from "@modelcontextprotocol/server";
@@ -8,7 +9,23 @@ test("read-only MCP tools support modern and stateless legacy clients without a 
   const handler=createMcpHandler(()=>portfolioMcpServer('no-auth-context'),{legacy:'stateless'});
   const response=await handler.fetch(new Request('http://localhost:3000/api/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream','MCP-Protocol-Version':version,'MCP-Method':'tools/list'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list',params:version==='2026-07-28'?{_meta:{[PROTOCOL_VERSION_META_KEY]:version,[CLIENT_CAPABILITIES_META_KEY]:{}}}:{}})}));
   assert.equal(response.status,200,await response.clone().text());const payload=await decode(response);
-  assert.equal(payload.result.tools.length,4);assert.ok(payload.result.tools.every((tool:{annotations:{readOnlyHint:boolean;destructiveHint:boolean}})=>tool.annotations.readOnlyHint && !tool.annotations.destructiveHint));
+  assert.equal(payload.result.tools.length,5);assert.ok(payload.result.tools.every((tool:{annotations:{readOnlyHint:boolean;destructiveHint:boolean}})=>tool.annotations.readOnlyHint && !tool.annotations.destructiveHint));
   await handler.close();
  }
+});
+
+test("trade tools require an explicitly writable MCP server",async()=>{
+ const handler=createMcpHandler(()=>portfolioMcpServer('no-auth-context',true),{legacy:'stateless'});
+ const response=await handler.fetch(new Request('http://localhost:3000/api/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-11-25','MCP-Method':'tools/list'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list',params:{}})}));
+ const payload=await decode(response);
+ const writes=payload.result.tools.filter((tool:{annotations:{readOnlyHint:boolean}})=>!tool.annotations.readOnlyHint);
+ assert.equal(writes.length,1);assert.equal(writes[0].name,'portfolio_record_trade');assert.equal(writes[0].annotations.idempotentHint,true);
+ await handler.close();
+});
+
+test("write authorization requires both signed token scope and current consent",()=>{
+ assert.equal(hasMcpWriteAccess('portfolio:read portfolio:write',['portfolio:read','portfolio:write']),true);
+ assert.equal(hasMcpWriteAccess('portfolio:read',['portfolio:read','portfolio:write']),false);
+ assert.equal(hasMcpWriteAccess('portfolio:read portfolio:write',['portfolio:read']),false);
+ assert.equal(hasMcpWriteAccess(undefined,['portfolio:read','portfolio:write']),false);
 });

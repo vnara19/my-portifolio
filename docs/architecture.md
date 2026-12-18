@@ -1844,3 +1844,72 @@ router actions during initialization or after navigation/HMR disposal.
 Cached dividend snapshots older than 24 hours are treated as unavailable until
 successfully refreshed, preventing an indefinite stale-cache success after a
 provider outage. They cannot produce new receipt suggestions while stale.
+
+### Payment presentation and authorized MCP trades — 18 December 2026
+
+Upcoming Payments uses filter-specific columns: coupon and maturity views omit
+per-share amounts and dividend yield. Coverage lists only dividend-eligible
+stocks/funds, excluding reviewed accumulating share classes and physical metals;
+non-dividend asset types never enter that list. Sold holdings and successful empty
+calendars without a positive dividend yield are omitted from Coverage without
+being classified as permanent non-payers. Unknown stock/fund coverage remains
+visible as Unavailable. Calendar Available means a successful calendar lookup,
+not a promise of future distributions. Holdings have compact asset icons with
+category colors retained in their subtitle, and the portfolio share is Weight.
+Notification names use the same fixed-income name/maturity label as Transactions.
+
+MCP adds a separate `portfolio:write` scope for explicitly authorized quoted-asset
+purchases and sales. Existing read-only consents/tokens retain no mutation tools.
+The consent screen and connection list identify Read & Trade grants. Broker money
+is never moved: tools record portfolio transactions through the existing dated
+purchase engine. Missing trade inputs are requested rather than guessed, including
+screenshot/OCR values. New market listings require the same signed verification
+as the application; unsupported contract products retain their application forms.
+A cash shortfall rolls back the financial operation and returns the exact native
+amount; a retry may add funding only after the user explicitly authorizes it.
+Currency activation is never implicit. Server-side ownership and cash solvency
+checks remain mandatory, with all financial writes tested in isolated schemas.
+
+Quoted MCP trades use an explicit request UUID as their investment transaction ID
+and a canonical input hash appended to the internal purchase/sale note. The
+portfolio edit lock checks that identity before writing; identical concurrent
+retries create one trade, and altered/edited requests are rejected. The marker is
+preserved in backups alongside the transaction; after deliberately deleting a
+trade, clients must not reuse its old request ID. Trade access does not expose
+arbitrary SQL, backups, user management, broker execution, withdrawals or transfers.
+The route marks affected financial pages for revalidation after a successful write.
+
+Fixed-coupon contracts can retain an explicit finite `paymentSchedule` of broker
+estimates, expressed per 1,000 face value in the native bond currency. It replaces
+recurrence for projections only, uses the quantity held for that date, and never
+extrapolates beyond supplied dates. It does not change contractual rate, purchase
+cost, acquired interest, confirmed cost events, historical income or cash balances.
+The owner-provided future calendar is distinct from verified broker credits.
+`scripts/update-broker-coupon-estimates.ts` defaults to a dry run, pins the verified
+development endpoint, saves a private backup, and fingerprints all cash/trade
+history around its locked update. Historical receipt dates/amounts require actual
+broker history; future estimates cannot establish historical credits. Existing
+version-7 backup/restore preserves this additive contract metadata.
+
+Owner-supplied historical broker credits can be corrected separately from future
+estimates. The development-only `scripts/correct-historical-coupons.ts` reads a
+private explicit plan, saves a backup and defaults to a rolled-back simulation.
+The shared locked reconciliation corrects existing zero-unit income and matching
+cash rows, captures actual receipt-date FX, and retains the original scheduled
+entitlement identity to prevent duplicate suggestions. Acquired-interest recovery
+and affected cost-valued bond snapshots are recalculated. Only migration funding
+is rebalanced to the corrected chronology; original purchases/sales, unrelated
+cash, quantities and receipt counts are fingerprinted and preserved. Every dated
+native cash balance must remain solvent and end at zero. Stale plans roll back;
+identical already-applied corrections are idempotent. Future broker estimates do
+not overwrite the contractual rate or establish any past net amount.
+
+Analysis has Dividends immediately after Cash with the shared period controls.
+It accumulates confirmed DIVIDEND receipts within the selected period, starting
+at a zero baseline; coupons and forecasts are excluded. USD/EUR/BRL conversion
+uses captured receipt-date references through the same Decimal helper as the
+Overview total. A linear daily replay avoids repeated full-history summation.
+Missing required conversion data produces gaps rather than zero or current-FX
+substitution. There is no benchmark, projection or negative scale. Tooltips show
+cumulative Total Dividends from the period start through the hovered day. With
+no receipts the recorded portfolio history remains a zero line.

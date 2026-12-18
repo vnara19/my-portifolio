@@ -1,4 +1,4 @@
-# Read-only portfolio MCP
+# Portfolio MCP
 
 Settings → MCP Connections is a standalone card after Data Backup and before
 Account Settings. It provides the endpoint, enable/disable control,
@@ -12,7 +12,7 @@ Disable MCP revokes every connection for that account.
 1. Start the normal local application with `./scripts/start-local.sh`.
 2. In Settings → MCP Connections, enable MCP and copy `http://localhost:3000/api/mcp`.
 3. Add that URL to a local MCP client that supports HTTP OAuth, then sign in and
-   approve read-only access. The app displays the client identifier and callback
+   approve the requested read-only or Read & Trade access. The app displays the client identifier and callback
    destination; client-supplied names are not verification badges.
 4. Check Authorized connections and last use. Revoke the connection when finished.
 
@@ -29,11 +29,11 @@ trusted-host configuration; never put access tokens in URLs.
 
 ## Data and limits
 
-The four read-only tools expose portfolio value/gains/native cash, current
+The read-only tools expose portfolio value/gains/native cash, current
 positions, bounded transaction history, and actual income versus pending bond
 receipts. They reuse the existing USD/EUR/BRL calculations and stored quotations;
-MCP calls do not refresh market providers, roll over months or create trades,
-dividends, deposits, conversions or confirmations. Missing financial data remains
+Read-only calls do not refresh market providers, roll over months or create trades,
+dividends, deposits, conversions or confirmations. Optional trade access is described below. Missing financial data remains
 null. A result includes its reporting currency/valuation date or retrieval time;
 retrieval time does not mean every market quote is real-time. Histories are bounded
 to 200 records; narrow the date range when the result says it is truncated.
@@ -51,7 +51,7 @@ The MCP route verifies signature, issuer, audience, expiry and `portfolio:read`,
 then checks the account flag and the exact still-existing user/client consent on
 every request. JWTs contain their consent ID, so reconnecting does not reactivate
 an older revoked grant. All tools run in the verified user's scope; they accept no
-user-ID input and expose no financial mutation tools. The route rejects untrusted
+user-ID input. Financial mutation tools require an additional write scope. The route rejects untrusted
 origins/hosts, bounds streamed request bodies, rate-limits reads and returns private
 no-store responses. Modern stateless MCP and stateless 2025 compatibility use the
 official SDK; no persistent transport/session service or polling worker is added.
@@ -66,3 +66,28 @@ this public link for later cloud-client setup; local OAuth, grants and enablemen
 remain scoped to the local resource. The production endpoint becomes usable only
 after the reviewed release (including its production migrations) and resumption
 of the Vercel project. Merely resuming the older deployment does not install MCP.
+
+## Optional trade authorization
+
+New clients may request `portfolio:read portfolio:write offline_access`. The
+consent screen explicitly displays Read & Trade access. Existing read-only
+connections do not gain that scope automatically; reconnect and authorize the
+additional scope to use `portfolio_record_trade`. Settings shows each connection's
+permission and permits revocation of either kind. Read-only clients additionally
+have `portfolio_trade_requirements`, which lists exact required execution inputs
+and owned asset IDs without recording anything.
+
+The mutation tool records buys/sells of owned or newly verified quoted securities
+and cryptocurrency. It does not execute broker orders. Bonds, CDBs and savings
+continue to require their contract-specific app forms. The chatbot must ask for
+missing or unclear screenshot values, not substitute a current quote for the
+execution price. Native currency, exact quantity/price/commission and actual date
+use the same purchase engine as the site. Insufficient cash returns a structured
+shortfall with no trade/deposit committed. A user-approved retry can include the
+explicit funding date, currency and amount. Disabled currencies require Settings;
+the tool does not silently enable currencies or perform a currency exchange.
+
+Each logical trade has a new UUID; retries of that exact trade reuse it. Concurrent
+retries are serialized and deduplicated. An ID already used for a changed/edited
+trade is rejected. After deleting a trade deliberately, never resend its old
+request; read the current history and use a new ID only for a new instruction.

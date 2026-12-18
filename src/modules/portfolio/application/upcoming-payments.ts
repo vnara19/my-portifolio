@@ -1,3 +1,4 @@
+import { dividendCoverageApplies } from "../domain/dividend-eligibility";
 import { cache } from "react";
 import { getUserDb } from "@/lib/user-db";
 import { Prisma } from "@/generated/prisma/client";
@@ -22,24 +23,24 @@ const paymentSnapshot = cache(async (asOf: string, calendarReader: typeof getDiv
   const book = await db.cashBook.findFirst({ select: { createdAt: true } });
   const receiptsStart = ["2026-12-17", book?.createdAt.toISOString().slice(0, 10) ?? asOf].sort().at(-1)!;
   let unavailable = 0;
-  const dividendIds = new Set(assets.map(asset => asset.id));
-  const coverage: UpcomingPayments["coverage"] = held.filter(asset => !dividendIds.has(asset.id)).map(asset => ({ name: asset.name, status: "not-applicable" }));
+  const coverage: UpcomingPayments["coverage"] = [];
   // Three workers bound provider concurrency; public snapshots are cached for six hours.
-  const queue = [...assets];
+  const queue = assets.filter(dividendCoverageApplies);
   await Promise.all(Array.from({ length: Math.min(3, queue.length) }, async () => {
     for (let asset = queue.shift(); asset; asset = queue.shift()) {
-      if (!asset.quoteSymbol) { unavailable++; coverage.push({ name: asset.name, status: "unavailable" }); continue; }
+      const currentlyHeld = sources.filter(row => row.position.assetId === asset!.id).reduce((sum,row) => sum.plus(row.kind === "WITHDRAWAL" || row.amountBrl.lt(0) ? row.quantity.neg() : row.quantity), new Prisma.Decimal(0)).gt(0);
+      if (!asset.quoteSymbol) { if (currentlyHeld) { unavailable++; coverage.push({ name: asset.name, status: "unavailable" }); } continue; }
       try {
         const calendar = await calendarReader(asset.quoteSymbol, asset.currency, null);
         const retrieved = Date.parse(calendar.retrievedAt);
         if (!Number.isFinite(retrieved) || Date.now()-retrieved > 24*60*60*1000) throw new Error("Dividend calendar is stale.");
-        coverage.push({ name: asset.name, status: "covered", announced: calendar.dividends.filter(row => row.paymentDate > asOf).length });
+        if (currentlyHeld && (calendar.dividends.length > 0 || (calendar.yieldPercent ?? 0) > 0)) coverage.push({ name: asset.name, status: "covered", announced: calendar.dividends.filter(row => row.paymentDate > asOf).length });
         for (const payment of calendar.dividends.filter(row => row.paymentDate >= receiptsStart && row.paymentDate <= through)) {
           const units = sources.filter(row => row.position.assetId === asset.id && row.occurredOn.toISOString().slice(0, 10) < payment.exDate).reduce((sum, row) => sum.plus(row.kind === "WITHDRAWAL" || row.amountBrl.lt(0) ? row.quantity.neg() : row.quantity), new Prisma.Decimal(0));
           if (units.lte(0)) continue;
           rows.push({ id: `dividend:${asset.id}:${payment.id}`, kind: "DIVIDEND", assetId: asset.id, name: asset.name, symbol: asset.symbol, assetType: asset.assetType, quoteSymbol: asset.quoteSymbol, day: payment.paymentDate, currency: payment.currency, amount: units.mul(payment.amount).toFixed(), perShare: payment.amount, yieldPercent: calendar.yieldPercent, source: calendar.source });
         }
-      } catch { unavailable++; coverage.push({ name: asset.name, status: "unavailable" }); }
+      } catch { if (currentlyHeld) { unavailable++; coverage.push({ name: asset.name, status: "unavailable" }); } }
     }
   }));
   return { rows: rows.sort((a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id)), unavailable, coverage: coverage.sort((a, b) => a.name.localeCompare(b.name)) };

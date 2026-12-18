@@ -26,6 +26,7 @@ export const fixedBondCouponSchema = z.object({
   anchorDate: bondDay,
   dayCount: z.enum(["30/360 US", "Manual"]),
   accrualStartDate: bondTermDay.optional(),
+  paymentSchedule: z.array(z.object({ date: bondDay, amountPer1000: amount })).max(1000).refine(rows => new Set(rows.map(row => row.date)).size === rows.length, "Each estimated payment date must be unique.").optional(),
 });
 export type FixedBondCoupon = z.infer<typeof fixedBondCouponSchema>;
 export const internationalBondSchema = z.object({
@@ -161,6 +162,7 @@ export function regularCouponMaturity(terms: FixedBondCoupon, maturity: string) 
 }
 /** Contractual dates, without guessing broker credit dates or holiday adjustments. */
 export function scheduledBondCoupons(terms: FixedBondCoupon, after: string, maturity: string, faceHeld: string) {
+  if (terms.paymentSchedule) return terms.paymentSchedule.filter(row => row.date > after && row.date <= maturity).sort((a,b) => a.date.localeCompare(b.date)).map(row => ({ date: row.date, amount: new Prisma.Decimal(faceHeld).mul(row.amountPer1000).div(1000).toDecimalPlaces(8).toFixed() }));
   if (terms.anchorDate > maturity) throw new Error("The next coupon date must be on or before maturity.");
   const result: { date: string; amount: string }[] = [];
   const amount = new Prisma.Decimal(faceHeld).mul(terms.annualRate).div(100).div(terms.frequency).toDecimalPlaces(8).toFixed();

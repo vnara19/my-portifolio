@@ -10,7 +10,7 @@ export type HoldingColumn={id:string;label:string;format:'money'|'percent'|'numb
 const metric=(id:string,label:string,field:keyof HoldingAnalytics,format:HoldingColumn['format']='money',description?:string):HoldingColumn=>({id,label,format,get:(_p,m)=>typeof m?.[field]==='number'||typeof m?.[field]==='string'?m[field] as number|string:null,description});
 export const POSITION_COLUMNS:HoldingColumn[]=[
  {id:'assetClass',label:'Asset Class',format:'text',get:p=>englishLabel(primaryClassOf(p))},
- {id:'share',label:'Allocation',format:'percent',get:p=>p.share},
+ {id:'share',label:'Weight',format:'percent',get:p=>p.share},
  {id:'quantity',label:'Quantity',format:'number',get:p=>p.securityQuantity===null?null:Number(p.securityQuantity)},
  metric('average','Average Price','average'),
  {id:'last',label:'Last Price',format:'money',get:(p,m)=>p.bondAtCost?null:p.liquidated?m?.last??null:p.unitPriceNative??null},

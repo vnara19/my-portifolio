@@ -11,7 +11,7 @@ import { jwt } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
-import { mcpResource, PORTFOLIO_READ_SCOPE } from "@/modules/mcp/config";
+import { mcpResource, PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE } from "@/modules/mcp/config";
 import { nextCookies } from "better-auth/next-js";
 
 import { consumeRateLimit } from "@/lib/rate-limit";
@@ -132,11 +132,11 @@ function createAuth() {
       jwt({ disableSettingJwtHeader: true }),
       mcp({
         loginPage: "/entrar", consentPage: "/mcp/authorize", resource: mcpResource(),
-        scopes: [PORTFOLIO_READ_SCOPE, "offline_access"],
-        resources: [{ identifier: mcpResource(), name: "My Portfolio", allowedScopes: [PORTFOLIO_READ_SCOPE], accessTokenTtl: 900 }],
+        scopes: [PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE, "offline_access"],
+        resources: [{ identifier: mcpResource(), name: "My Portfolio", allowedScopes: [PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE], accessTokenTtl: 900 }],
         grantTypes: ["authorization_code", "refresh_token"],
         allowDynamicClientRegistration: true, allowUnauthenticatedClientRegistration: true,
-        clientRegistrationDefaultApplicationType: "infer", clientRegistrationDefaultScopes: [PORTFOLIO_READ_SCOPE, "offline_access"],
+        clientRegistrationDefaultApplicationType: "infer", clientRegistrationDefaultScopes: [PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE, "offline_access"],
         clientPrivileges: () => false, resourcePrivileges: () => false,
         extensions: [{ claims: { accessToken: async ({ user, client }) => {
           if (!user?.id) throw new APIError("FORBIDDEN", { message: "A portfolio user is required." });
