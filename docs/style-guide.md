@@ -51,7 +51,7 @@ Keep database category keys separate from translated labels and free-form user n
 
 Overview summary cards share the same content bounds as the heading, reference
 strip and charts, including ultrawide monitors. Do not add viewport-width breakout
-wrappers around individual sections. Summary cards use two compact columns on phones, two columns from 640px and four
+wrappers around individual sections. Summary cards use one readable column on phones, two columns from 640px and four
 columns from 960px to preserve the desktop row for as long as readable. Values wrap
 rather than shrinking abruptly on wider monitors. Below 360px the header quote
 status is hidden so all three navigation tabs and the account control fit. Full
@@ -59,11 +59,11 @@ quote status remains available on the Quotes screen. Verify loaded content, not
 loading placeholders, at phone and desktop widths when changing layout.
 
 Overview phone layouts use a three-by-two market strip, single-row chart view controls,
-three-by-two period controls with compact USD amounts, and compact distribution
+full-width six-option analysis period controls with compact currency amounts, and compact distribution
 records with a full-width name and three labeled metrics. Desktop styles are unchanged.
 
 Phone navigation is centered on the viewport, with the profile control on the right;
-quote status is available on Quotes. Chart mode buttons use intrinsic widths without
+Quotes is also available in the phone profile menu. Chart mode buttons use intrinsic widths without
 stretching. Risk gauges share equal compact row heights. Holdings use a three-column
 metric grid (two below 360px), retaining the selected columns. Holding rows open the asset detail page; inline
 expansion is not offered. Asset Class is an optional Position column alongside valuation and maturity.
@@ -89,3 +89,13 @@ retain sentence capitalization. Preserve acronyms, proper asset names, tickers a
 user-entered notes. The Portuguese catalogue and English label overrides store
 reviewed display copy; do not apply CSS capitalization or runtime title casing to
 arbitrary text, identifiers or interpolated financial data.
+
+Analysis comparison tables retain one row per investment on phones, with a pinned
+label column and horizontally scrollable periods. Monthly-return view controls
+use three equal compact segments; desktop keeps the full labels. Coverage uses
+a collision-aware portaled popover that dismisses on outside interaction or Escape.
+Use stable data attributes rather than translated accessible labels as CSS hooks.
+Transaction summaries separate trades, cash and dividends. Phone transaction rows
+place edit/delete actions beside the date with 40px touch targets, preserving all
+financial fields in the compact two-column record grid. These are presentation
+changes only; no transaction, cash or performance calculation changes.

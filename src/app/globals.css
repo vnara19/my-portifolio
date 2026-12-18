@@ -555,12 +555,12 @@ table.sr-only {
   .holdings-toolbar [role="tab"] {
     min-height: 40px;
   }
-  .holdings-toolbar [aria-label="Position currency"] {
+  .holdings-toolbar [data-position-currency] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
-  .holdings-toolbar [aria-label="Position currency"] > button {
+  .holdings-toolbar [data-position-currency] > button {
     min-height: 36px;
   }
   .holdings-secondary-controls {
@@ -600,4 +600,36 @@ table.sr-only {
     display: flex;
     align-items: flex-end;
   }
+}
+
+/* Phone refinements keep all existing desktop layout rules intact. */
+@media (max-width: 639px) {
+  .overview-summary { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 10px; }
+  .overview-summary > article { min-height: 120px; padding: 16px; }
+  .overview-summary > article > div > p { font-size: 11px; }
+  .overview-summary [data-testid] { font-size: 22px; overflow-wrap: normal; }
+  .overview-summary > article > p:last-child { font-size: 12px; }
+  .analysis-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .analysis-control-heading { width: 100%; justify-content: space-between; gap: 10px; }
+  .analysis-control-heading > div:first-child { min-width: 0; }
+  .analysis-periods { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; margin-left: 0; }
+  .analysis-periods > button { padding: 8px 2px; min-height: 36px; font-size: 11px; white-space: nowrap; }
+  .monthly-view-controls > button { min-height: 40px; padding: 6px 2px; text-align: center; font-size: 11px; }
+  .portfolio-risk-grid { grid-auto-rows: auto; gap: 14px; }
+  .portfolio-risk-grid > article { height: 140px; display: flex; flex-direction: column; }
+  .portfolio-risk-grid > article > div:first-child { min-height: 28px; }
+  .portfolio-risk-grid .risk-gauge { height: 100px; flex: none; margin-top: 8px; padding-top: 40px; padding-bottom: 36px; }
+  .holdings-toolbar [data-position-currency] { border-radius: 12px; gap: 4px; padding: 4px; }
+  .holdings-toolbar [data-position-currency] > button { min-height: 40px; text-align: center; }
+  .holdings-sort-controls > select { min-height: 40px; }
+  .transaction-record-table > tbody > tr { gap: 10px 12px; padding: 14px 16px; }
+  .transaction-record-table > tbody > tr > :first-child { min-height: 36px; display: flex; align-items: center; padding-right: 88px; }
+  .transaction-record-table [data-record-actions] { position: absolute; right: 12px; top: 10px; width: auto; }
+  .transaction-record-table [data-record-actions] button { min-width: 40px; min-height: 40px; touch-action: manipulation; }
+  .transaction-record-table [data-record-heading] { padding-bottom: 2px; }
+  .transaction-record-table [data-label]::before { margin-bottom: 3px; }
+}
+
+@media (max-width: 639px) {
+  .holdings-toolbar [role="tab"] { min-width: 0; padding-inline: 2px; font-size: clamp(9px, 2.7vw, 11px); }
 }

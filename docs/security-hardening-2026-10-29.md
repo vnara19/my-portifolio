@@ -8,7 +8,7 @@ The full installed production and development dependency audit reports zero advi
 
 ## Authentication and permissions
 
-- Existing password policy, salted scrypt, current-password confirmation and immediate session revocation remain. The authentication secret must be at least 32 bytes. Session lifetime is one day with hourly refresh; cookies are explicitly HttpOnly, SameSite=Lax and Secure in production.
+- Existing password policy, salted scrypt, current-password confirmation and immediate session revocation remain. The authentication secret must be at least 32 bytes. As updated on 18 December 2026 for standalone iPhone use, browser session lifetime is 90 days with daily rolling renewal; cookies are explicitly HttpOnly, SameSite=Lax and Secure in production.
 - Login limits combine Better Auth's IP controls with a normalized-account bucket. Anonymous self-signup is disabled, including for an allowlisted address: without email verification a public signup must not claim a permitted identity. Administrator CLI provisioning remains available.
 - Authenticated API and mutation limits use atomic PostgreSQL counters and separate operation budgets. A parallel-request test confirms exactly the allowed requests succeed and another user retains a separate budget. Storage failure fails closed.
 - Database access remains user-scoped; composite foreign keys additionally enforce ownership of positions/accounts/assets/months. Ownership changes are rejected at the scoped database boundary. No changes bypass those relations.

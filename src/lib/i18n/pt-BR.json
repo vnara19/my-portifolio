@@ -1834,7 +1834,7 @@
   "Volatility at Period End:": "Volatilidade ao Fim do Período:",
   "Volatility series": "Séries de Volatilidade",
   "Volatility {0}": "Volatilidade {0}",
-  "Vs. Benchmark": "Comparação com a referência",
+  "Vs. Benchmark": "Comparação com a Referência",
   "Wallis & Futuna": "Wallis e Futuna",
   "Weight": "Peso",
   "Weights add up to {0}%. The total must be 100%.": "Os pesos somam {0}%. O total deve ser 100%.",
@@ -1976,5 +1976,13 @@
   "· monthly quote {0}": "· cotação mensal de {0}",
   "· when adding the position": "· ao adicionar a posição",
   "· {0} unavailable": "· {0} indisponível",
-  "Åland Islands": "Ilhas Aland"
+  "Åland Islands": "Ilhas Aland",
+  "Reference": "Referência",
+  "Comparison": "Comparação",
+  "Risk": "Risco",
+  "3Y": "3A",
+  "5Y": "5A",
+  "10Y": "10A",
+  "Unrealized Gain %": "Resultado Não Realizado %",
+  "Daily Gain %": "Resultado do Dia %"
 }

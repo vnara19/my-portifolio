@@ -114,8 +114,8 @@ function createAuth() {
     } },
     session: {
       modelName: "session",
-      expiresIn: 24 * 60 * 60,
-      updateAge: 60 * 60,
+      expiresIn: 90 * 24 * 60 * 60,
+      updateAge: 24 * 60 * 60,
 
 
       cookieCache: { enabled: false },

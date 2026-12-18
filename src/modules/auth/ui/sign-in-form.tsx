@@ -43,7 +43,7 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
     try {
       const result = registering
         ? await authClient.signUp.email({ email, password, name, ...(preferences.success ? preferences.data : {}) })
-        : await authClient.signIn.email({ email, password });
+        : await authClient.signIn.email({ email, password, rememberMe: true });
       if (result.error) {
         setError(result.error.status === 429
           ? "Too many attempts. Wait a moment and try again."

@@ -12,7 +12,8 @@ export type SessionUser = { id: string; name: string; email: string; locale?: st
 
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   try {
-    const session = await getAuth().api.getSession({ headers: await headers() });
+    // Browser checks renew both the database session and its HttpOnly cookie together.
+    const session = await getAuth().api.getSession({ headers: await headers(), query: { disableRefresh: true } });
     return session ? { id: session.user.id, name: session.user.name, email: session.user.email, locale: session.user.locale ?? "en" } : null;
   } catch (error) {
     console.error("Could not read the session", { name: error instanceof Error ? error.name : "Unknown" });

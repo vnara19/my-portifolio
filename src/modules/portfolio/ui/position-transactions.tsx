@@ -129,7 +129,7 @@ export function PositionTransactions({
         <p className="mt-4 rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-[11px] text-muted-foreground">{tr("No transactions recorded.")}</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
-          <table className="mobile-record-table w-full min-w-[560px] border-collapse text-left text-xs" data-testid="position-transactions">
+          <table className="mobile-record-table transaction-record-table w-full min-w-[560px] border-collapse text-left text-xs" data-testid="position-transactions">
             <thead>
               <tr className="text-[9px] font-semibold tracking-[0.13em] text-muted-foreground uppercase">
                 <th className="py-2 pr-3">{tr("Day")}</th>
@@ -180,7 +180,7 @@ export function PositionTransactions({
                       {negative ? "−" : ""}
                       {entry.moneyUnavailable ? "—" : formatBrl(Math.abs(entry.amountBrl))}
                     </td>
-                    <td className="py-2.5 text-right">
+                    <td data-record-actions className="py-2.5 text-right">
                       {editable ? (
                         <span className="flex justify-end gap-0.5">
                           {entry.transferId ? null : (

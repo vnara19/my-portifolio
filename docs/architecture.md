@@ -1938,3 +1938,16 @@ The language integration check uses a disposable development schema, verifies
 registration/defaults/session updates and rejects invalid preferences without
 creating financial records. Production requires the reviewed additive language
 migration during a separately authorized release.
+
+
+Browser sessions use a persistent HttpOnly cookie and a renewable 90-day lifetime,
+with database renewal due once per day. Sign-in explicitly requests persistence.
+The authenticated profile mounts an event-driven session check on visible return
+or pageshow, throttled to once daily per tab, so iPhone standalone reopening can
+renew the browser cookie as well as the database expiry. This does not poll while
+hidden or store tokens in JavaScript storage; only a retry timestamp is stored.
+Temporary failures retry on a subsequent visible return after an hour. Manual
+sign-out, password-change revocation and server-side session validation remain
+unchanged. Expired/revoked sessions are never resurrected. Browser deletion of
+cookies or 90 days without activity still requires sign-in. Existing OAuth/MCP
+access-token and refresh-token policies are separate and unchanged.
