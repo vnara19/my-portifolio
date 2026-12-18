@@ -1,4 +1,6 @@
 import { PT_BR } from "./pt-BR";
+import englishLabels from "./en-labels.json";
+const englishTitles = new Map(Object.entries(englishLabels).map(([key, value]) => [key.toLocaleLowerCase("en"), value]));
 import type { AppLocale } from "./locale";
 const insensitive = new Map(Object.entries(PT_BR).map(([key,value]) => [key.toLocaleLowerCase("en"),value]));
 export type MessageValues = Record<string, string | number | null | undefined>;
@@ -10,7 +12,7 @@ const patterns = Object.entries(PT_BR).filter(([key]) => /\{\d+\}/.test(key)).ma
 /** Only declared UI copy is translated; callers must preserve free-form names and notes. */
 export function translate(locale: AppLocale, message: string | null | undefined, values: MessageValues = {}): string {
   if (message == null) return "";
-  let output=message;
+  let output=locale === "en" ? englishTitles.get(message.toLocaleLowerCase("en")) ?? message : message;
   if(locale === "pt-BR"){
     output=PT_BR[message] ?? insensitive.get(message.toLocaleLowerCase("en")) ?? message;
     if(output === message && !Object.hasOwn(PT_BR,message))for(const pattern of patterns){

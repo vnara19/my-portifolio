@@ -37,7 +37,7 @@ behavior, horizontal overflow within bounded panels, and readable mobile metric 
 
 Preserve keyboard navigation, visible focus, semantic labels, reduced motion and
 browser zoom. Respect safe-area insets and small viewports. Calendar/month labels,
-forms and validation must be English. Tap targets and mobile sheets must remain
+forms and validation follow the account language (English or Brazilian Portuguese). Tap targets and mobile sheets must remain
 usable. Chart touch tooltips disappear when touch ends; charts do not switch months.
 
 ## Language and contracts
@@ -76,3 +76,16 @@ On phones, Holdings controls use full-width ordered rows: view tabs, Position
 currency, sold/columns controls, then sorting. Quick class filters form two columns;
 metric labels reserve equal height so money values share baselines. Desktop keeps
 its existing flex toolbar.
+
+## Label capitalization
+
+Use title capitalization consistently in both languages for headings, tabs, buttons,
+field labels, table columns and compact metric-card details. Capitalize meaningful
+words while keeping internal articles, conjunctions and prepositions lowercase:
+Asset Classes / Classes de Ativos, Fixed Income Sectors / Setores da Renda Fixa,
+Unrealized Gain / Resultado Não Realizado, Total Dividends / Total de Dividendos,
+and Last Day / Último Dia. Complete explanations, validation and status sentences
+retain sentence capitalization. Preserve acronyms, proper asset names, tickers and
+user-entered notes. The Portuguese catalogue and English label overrides store
+reviewed display copy; do not apply CSS capitalization or runtime title casing to
+arbitrary text, identifiers or interpolated financial data.
