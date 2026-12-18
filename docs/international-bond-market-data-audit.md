@@ -122,3 +122,114 @@ New financial adapters require isolated calculation and backup-compatibility tes
 Do not retrofit today's quote into past dates or silently convert existing holdings.
 Show the verified price/date/source for confirmation before enabling market mode;
 unsupported securities remain clearly identified purchase-cost entries.
+
+## Expanded user sample and independent controls — 18 December 2026
+
+The user supplied 18 further identifiers and confirmed that partial automatic
+coverage is acceptable only if it covers the large majority, without new purchase
+fields or a manual-market-pricing workflow. The following are lookup results,
+**not permission or a decision to activate portfolio valuation**.
+
+| Identifier | Instrument | Public API result |
+| --- | --- | --- |
+| US900123AY60 | Türkiye 2036, USD | Dated price; clean basis flagged confirmed; accrual uses conventions |
+| XS1837994794 | Romania 2048, USD | Dated price; clean basis explicitly sourced to exchange |
+| US91086QBE70 | Mexico 2045, USD | Dated price; clean basis flagged verified; accrual uses conventions |
+| US105756BB58 | Brazil 2034, USD | Dated price; clean basis flagged confirmed; accrual uses conventions |
+| US912810RK60 | US Treasury 2045, USD | Dated price; also independently found in the existing official Treasury feed |
+| FR001400XJJ3 | France 2056, EUR | Dated price; clean/dirty basis unconfirmed |
+| XS2259191430 | Hungary 2050, EUR | Dated price; clean/dirty basis unconfirmed |
+| US68389XCE31 | Oracle 2031, USD | Price and clean-basis flag; universe-date provenance requires verification |
+| US345370CS72 | Ford 2046, USD | Price and clean-basis flag; universe-date provenance requires verification |
+| US458140CM03 | Intel 2054, USD | Price and clean-basis flag; universe-date provenance requires verification |
+| US94974BGT17 | Wells Fargo 2046, USD | Price and clean-basis flag; universe-date provenance requires verification |
+| US38141GVS01 | Goldman Sachs 2045, USD | Price and clean-basis flag; universe-date provenance requires verification |
+| US06051GFC87 | Bank of America 2044, USD | Price and clean-basis flag; universe-date provenance requires verification |
+| US931142CM31 | Walmart 2038, USD | Price and clean-basis flag; universe-date provenance requires verification |
+| XS2760775549 | Rentenbank 2031, USD | Dated price; clean basis explicitly sourced to exchange |
+| XS2152932542 | Deutsche Bahn 2027, EUR | Dated price; clean-basis reconciliation; accrual uses conventions |
+| EU000A3K4DS6 | European Union 2027, EUR | Dated price; clean basis explicitly sourced to exchange |
+| IE00BV8C9B83 | Ireland 2037, EUR | Dated price; clean/dirty basis unconfirmed |
+| US61768UU475 | Morgan Stanley Private Bank 2030, USD | HTTP 404; no current public API price found |
+| US61690D6W39 | Morgan Stanley Bank 2030, USD | HTTP 404; no current public API price found |
+
+All 18 additional user securities returned a price dated 17 December 2026.
+Fifteen of the 20 instruments including the Morgan controls had a known-basis
+flag; three had an unconfirmed basis and two were absent. This is not a statement
+that 15 are ready for financial integration.
+
+Independent exchange pages for
+[France](https://www.borsaitaliana.it/borsa/obbligazioni/mot/euro-obbligazioni/scheda/FR001400XJJ3-MOTX.html?lang=en),
+[Hungary](https://www.borsaitaliana.it/borsa/obbligazioni/mot/euro-obbligazioni/scheda/XS2259191430-MOTX.html?lang=en),
+[Ireland](https://www.borsaitaliana.it/borsa/obbligazioni/mot/euro-obbligazioni/scheda/IE00BV8C9B83-MOTX.html?lang=en),
+[Romania](https://www.borsaitaliana.it/borsa/obbligazioni/mot/euro-obbligazioni/scheda/XS1837994794-MOTX.html),
+[Rentenbank](https://www.borsaitaliana.it/borsa/obbligazioni/mot/euro-obbligazioni/scheda/XS2760775549-MOTX.html?lang=en)
+and the [European Union](https://www.borsaitaliana.it/borsa/obbligazioni/mot/euro-obbligazioni/scheda/EU000A3K4DS6-MOTX.html?lang=en)
+show clean quotation conventions and separate accrued-interest information.
+This verifies the existence of an alternative information source, not a match
+between every aggregator observation and that venue's price. Last trade, official
+close and reference price have separate dates; settlement-date accrued interest
+can differ from valuation-date accrued interest. They must not be mixed silently.
+The [Borsa Italiana disclaimer](https://www.borsaitaliana.it/varie/disclaimer/disclaimer.htm)
+restricts systematic downloads, network storage and commercial reuse; it is not
+an established free scheduled backend feed for this product.
+
+### Wider sample
+
+An additional 16 independent securities were tested via the public API:
+
+```text
+US822582BQ44 XS2049616894 XS1955187932 DE000A1UDWN5
+AT0000A2VB47 AT0000A269M8 PTOTE5OE0007 NL0000102234
+NL0015031501 BE0000291972 BE0000352618 FI4000527551
+US00206RLJ94 US023135BT22 US30231GBG64 US10373QBL32
+```
+
+These add Shell, Siemens, Austria, Portugal, the Netherlands, Belgium, Finland,
+AT&T, Amazon, Exxon Mobil and BP. All 16 returned dated observations; nine had
+a known price-basis flag and seven did not. Zero-coupon securities are included
+as controls: a zero coupon must be verified, not inferred from a missing field.
+
+Deduplicating the original 30-security sample, the 20-security user sample and
+the additional 16 gives **63 distinct instruments**: 61 with a returned price,
+60 with a 17 December date, 35 with a confirmed/verified price-basis flag and
+26 with an unconfirmed basis. The remaining two are the Morgan instruments.
+The expired Microsoft control retains an old observation and is not current
+coverage. These are convenience-sample results, not a statistical guarantee of
+coverage for all bonds. No API snapshots or user holdings have been committed.
+
+The live existing `readUsTreasuryPrices` adapter separately returned the exact
+`912810RK6` contract, 2.5% coupon, 15 February 2045 maturity and an official
+18 December 2026 reference date. No user position was created or converted.
+
+### IBKR route for the two current holdings
+
+The [IBKR bond-data FAQ](https://www.interactivebrokers.com/support/faq/content/market-data-package-need-see-35796995)
+says US/EU bond quotes are fee-waived on most accounts, subject to permissions.
+However, [IBKR distinguishes on-platform from API data](https://www.interactivebrokers.com/docs/market-data/tws-data-vs-api-data):
+free data displayed in the trading application is not automatically licensed for
+API use. Neither free API access nor availability of these exact two quotes has
+been verified in the user's authenticated account. No paid subscription was added.
+
+The strongest account-specific candidate is a reporting integration:
+[Flex Open Positions](https://www.ibkrguides.com/reportingreference/reportguide/open%20positionsfq.htm)
+documents ISIN/CUSIP, currency, report date, quantity, multiplier, mark price,
+position value and accrued interest. This is closing/report data, not a public
+live feed for arbitrary bonds or other users' holdings.
+[Flex Web Service](https://www.ibkrguides.com/orgportal/performanceandstatements/flex-web-service.htm)
+can retrieve a saved reporting query using a revocable token. It does not need
+order-placement access. No connection or token has been created in this audit.
+
+For a read-only validation export, select Activity Flex Query, Open Positions,
+Summary detail, native currency, report date, ISIN, CUSIP, Conid, description,
+quantity, multiplier, mark price, position value and accrued interest. Exclude
+cash movements, trades, tax records and unrelated report sections. If the portal
+supports filtering, restrict the report to the two identifiers. An actual report
+is needed to validate nominal units and whether accrued interest is already in
+the position value; adding it twice would misstate NAV. Keep exported reports
+and tokens in ignored local storage, never chat output or version control.
+
+Pending validation of the account-specific data and a deployable public source,
+no new automatic market valuation, background download or manual pricing field
+has been enabled. The generic entry form and all financial records are unchanged
+by this expanded research.
