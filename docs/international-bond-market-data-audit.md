@@ -233,3 +233,111 @@ Pending validation of the account-specific data and a deployable public source,
 no new automatic market valuation, background download or manual pricing field
 has been enabled. The generic entry form and all financial records are unchanged
 by this expanded research.
+
+## Additional sources and reproducible checks
+
+The subsequent requirement is complete supported-instrument coverage, not a
+partially activated valuation feature. No new runtime adapter is enabled while
+that acceptance condition remains unmet. Brokerage access is optional and is
+not a prerequisite for evaluating public data providers.
+
+### Eulerpool: advertised routes versus actual service
+
+The [fixed-income landing page](https://eulerpool.com/financial-data-api/fixed-income-data)
+advertises per-ISIN bond prices. The live public OpenAPI specification at
+`https://api.eulerpool.com/api/1/documentation/yaml` lists bond search and yield
+curves but no individual bond-price route. The advertised
+`/api/1/bonds/{isin}/price` returned a route-level HTTP 404. The official Go SDK's
+`/bonds/prices/{isin}`, `/bonds/profile/{isin}` and `/bonds/ticks/{isin}` paths also
+returned route-level 404 responses. This does **not** establish that the specific
+Morgan ISIN is missing: the routes themselves were not available. The documented
+bond-list route returned 401 without a key. No account or API key was created;
+no paid tier was purchased. This source is not confirmed as a pricing solution.
+
+### SQX, Leeway and other newly reviewed candidates
+
+- [SQX Pricing API](https://www.sqx.com/developers/guides/pricing/) documents
+  ISIN/CUSIP pricing, including CDs. Anonymous requests for the exact Morgan
+  identifiers were refused at the access gateway (403), so security-level
+  coverage remains untested. No key or registered source address was available;
+  API terms/pricing do not establish perpetual free access. Public website
+  availability is not authenticated API entitlement.
+- [Leeway's bond endpoint](https://leeway.tech/data-api/anleihen) documents
+  `/api/v1/public/bond/{isin}` and advertises 50 free queries per day. A provider
+  token is required. Its published example has a price but null observation and
+  update dates and an unavailable maturity. Therefore the example alone does not
+  establish a usable dated quote; actual responses must be tested. No token was
+  available during this audit. Do not treat government-tenor yield series as
+  prices for individual sovereign issues.
+- [London Strategic Edge corporate bonds](https://www.londonstrategicedge.com/docs/corporate-bonds/)
+  documents a free reference collection with 192 series, with the displayed
+  archive ending 20 November 2026. This is not demonstrated universal daily ISIN
+  coverage. Access requires a key and no authenticated sample was obtained.
+- [Oanor Bond Pricing](https://www.oanor.com/api/bond-api) computes a model price
+  from user-supplied yield and contract inputs; it is not an observed market feed.
+- [Finnhub's pricing table](https://www.finnhub.io/pricing) places global bond
+  profiles, prices and ticks outside the free-plan coverage. No subscription was
+  purchased and no authenticated entitlement was tested.
+- [Bigdata.com terms](https://bigdata.com/terms-and-conditions) require a separate
+  enterprise agreement to power a product. Initial credits do not establish an
+  ongoing free portfolio-data licence. No account or paid agreement was created.
+
+### Direct regulatory trade files
+
+The [MarketAxess public download instructions](https://www.marketaxess.com/pdf/Post-trade-data-download-instructions.pdf)
+document anonymous dated CSV downloads for TRAX_APA, TRNL_APA, MA_MTF and MANL.
+All four 17 December 2026 files downloaded successfully in bounded requests:
+54,481, 70,053, 4,483 and 3,623 CSV records respectively. Exact-ISIN matching
+against the 63-instrument sample found 107 records across 36 instruments; each of
+those 36 had at least one same-day execution in the files. Neither Morgan matched.
+
+These are execution records, not a complete daily evaluated-price service. Some
+records were published days or weeks after execution. The matching records use
+98 PERC, five MONE and four BAPO price notations: a basis-point spread is not a
+percent-of-par price. Publication time must never replace execution time. Price
+conventions, cancellations/amendments, settlement and the relevant reuse terms
+must be checked before using a trade. No application job downloads these files.
+This evidence does not establish that the missing securities never trade.
+
+[Euronext](https://www.euronext.com/en/data/pricing-specs-agreements/mifid-ii-compliant-data)
+also documents free delayed trade downloads with a limited publication window.
+They cover that venue's published activity, not every international bond or a
+guaranteed daily mark for an inactive security.
+
+### Direct fund holdings
+
+The official [AGG holdings download](https://www.ishares.com/us/products/239458/ishares-core-u-s-aggregate-bond-etf/latest-holdings.csv)
+returned a 17 December dated file of approximately 3.7 MB. It matched 19 sample
+ISINs and neither Morgan. Its header contains market value, par value and FX but
+no individual Price column or standalone accrued-interest amount. The fund page
+also explains that vendor-price dates can differ from the displayed holdings
+date. A ratio inferred from that file is not accepted as a dated, verified clean
+price. ETF share prices are never used as bond-price substitutes.
+
+### Read-only audit runner
+
+`scripts/audit-bond-market-sources.ts` supports explicit live checks against
+Atlantis or Leeway and offline provider-response inspection. It has no database
+client, no position mutations and no valuation activation. Live runs are limited
+to 20 checksum-valid ISINs, sequential single-attempt bounded requests, and stop
+on authentication or rate-limit errors. Without `--live`, it makes no requests.
+It never prints authenticated URLs, credentials or provider error bodies.
+
+```sh
+node --import tsx scripts/audit-bond-market-sources.ts
+node --import tsx scripts/audit-bond-market-sources.ts --live --provider leeway US912810RK60
+node --import tsx scripts/audit-bond-market-sources.ts --offline /private/tmp/bond-fixtures.json --as-of 2026-12-18
+```
+
+Leeway reads `LEEWAY_API_TOKEN` only from the process environment or the ignored
+`.env.local` file. No credential should be sent in chat or committed. Offline
+fixtures are arrays of `{identifier, provider, payload}` records, maximum 100;
+provider payloads remain private local research artifacts.
+
+Eleven synthetic offline cases checked exact identity, boolean/missing price,
+future/stale/impossible dates, ambiguous price basis, inconsistent clean/dirty
+interest, universe-date provenance, assumed accrual and update-only timestamps.
+All rejected cases were flagged and every case retained valuation activation
+disabled. The 63 cached live responses were also inspected without more network
+requests or financial writes. An issue-free inspection is not financial-adapter
+approval: contractual verification and source licensing remain separate checks.
