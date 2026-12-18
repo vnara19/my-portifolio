@@ -16,8 +16,8 @@ export default async function McpAuthorizePage({ searchParams }: { searchParams:
   if (!user) redirect(`/entrar?para=${encodeURIComponent(`/mcp/authorize?${signed}`)}`);
   const clientId=params.get("client_id"),target=params.get("redirect_uri"),resources=params.getAll("resource"),scope=(params.get("scope")??"").split(" ");
   const db=getPrismaClient()!;
-  const [client,owner]=await Promise.all([db.oauthClient.findUnique({where:{clientId:clientId??""},select:{name:true,disabled:true,redirectUris:true}}),db.user.findUniqueOrThrow({where:{id:user.id},select:{mcpEnabled:true}})]);
+  const client=await db.oauthClient.findUnique({where:{clientId:clientId??""},select:{name:true,disabled:true,redirectUris:true}});
   if (!client || client.disabled || !target || resources.length !== 1 || !resources.includes(mcpResource()) || !scope.includes(PORTFOLIO_READ_SCOPE) || scope.some(value=>value && ![PORTFOLIO_READ_SCOPE,PORTFOLIO_WRITE_SCOPE,"offline_access"].includes(value))) return <main className="grid min-h-dvh place-items-center p-6"><p className="text-sm text-destructive">{tr("This client or permission request is not supported.")}</p></main>;
   const url=new URL(target),destination=url.host||target;
-  return <main className="app-canvas grid min-h-dvh place-items-center px-5 py-10"><McpConsentForm clientName={client.name||"MCP client"} clientId={clientId!} destination={destination} enabled={owner.mcpEnabled} canWrite={scope.includes(PORTFOLIO_WRITE_SCOPE)}/></main>;
+  return <main className="app-canvas grid min-h-dvh place-items-center px-5 py-10"><McpConsentForm clientName={client.name||"MCP client"} clientId={clientId!} destination={destination} canWrite={scope.includes(PORTFOLIO_WRITE_SCOPE)}/></main>;
 }

@@ -141,7 +141,7 @@ function createAuth() {
         clientPrivileges: () => false, resourcePrivileges: () => false,
         extensions: [{ claims: { accessToken: async ({ user, client }) => {
           if (!user?.id) throw new APIError("FORBIDDEN", { message: "A portfolio user is required." });
-          const consent = await prisma.oauthConsent.findFirst({ where: { userId: user.id, clientId: client.clientId, scopes: { has: PORTFOLIO_READ_SCOPE }, resources: { has: mcpResource() }, userRelation: { mcpEnabled: true } }, select: { id: true } });
+          const consent = await prisma.oauthConsent.findFirst({ where: { userId: user.id, clientId: client.clientId, scopes: { has: PORTFOLIO_READ_SCOPE }, resources: { has: mcpResource() } }, select: { id: true } });
           if (!consent) throw new APIError("FORBIDDEN", { message: "Portfolio access has not been authorized or was revoked." });
           return { portfolio_grant: consent.id };
         } } }],

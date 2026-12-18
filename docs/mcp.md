@@ -1,16 +1,16 @@
 # Portfolio MCP
 
 Settings → MCP Connections is a standalone card after Data Backup and before
-Account Settings. It provides the endpoint, enable/disable control,
-authorized clients and last use. Access starts disabled. Enabling MCP does not
-share data by itself: each chatbot must complete OAuth sign-in and explicit consent.
-Revoke removes that client's consent and revokes its refresh/access records;
-Disable MCP revokes every connection for that account.
+Account Settings. It provides the endpoint, authorized clients and last use.
+The endpoint is always available without an enable/disable step. Each chatbot
+must still complete OAuth sign-in and explicit consent before accessing data.
+Revoke removes that client's consent and revokes its refresh/access records.
 
 ## Connect
 
 1. Start the normal local application with `./scripts/start-local.sh`.
-2. In Settings → MCP Connections, enable MCP and copy `http://localhost:3000/api/mcp`.
+2. Copy the production link from Settings → MCP Connections for a cloud client.
+   For a local MCP client, use `http://localhost:3000/api/mcp`.
 3. Add that URL to a local MCP client that supports HTTP OAuth, then sign in and
    approve the requested read-only or Read & Trade access. The app displays the client identifier and callback
    destination; client-supplied names are not verification badges.
@@ -48,7 +48,7 @@ rate limit. Resource/client admin endpoints are denied; only authorization-code
 and refresh grants are enabled. JWT browser-session minting is disabled.
 
 The MCP route verifies signature, issuer, audience, expiry and `portfolio:read`,
-then checks the account flag and the exact still-existing user/client consent on
+then checks the exact still-existing user/client consent on
 every request. JWTs contain their consent ID, so reconnecting does not reactivate
 an older revoked grant. All tools run in the verified user's scope; they accept no
 user-ID input. Financial mutation tools require an additional write scope. The route rejects untrusted
@@ -62,7 +62,7 @@ still requires explicit approval.
 
 The verified stable production connector URL is
 `https://my-portifolio-eight-ruddy.vercel.app/api/mcp`. Local Settings displays
-this public link for later cloud-client setup; local OAuth, grants and enablement
+this public link for later cloud-client setup; local OAuth and grants
 remain scoped to the local resource. The production endpoint becomes usable only
 after the reviewed release (including its production migrations) and resumption
 of the Vercel project. Merely resuming the older deployment does not install MCP.
@@ -91,3 +91,7 @@ Each logical trade has a new UUID; retries of that exact trade reuse it. Concurr
 retries are serialized and deduplicated. An ID already used for a changed/edited
 trade is rejected. After deleting a trade deliberately, never resend its old
 request; read the current history and use a new ID only for a new instruction.
+
+The retired `users.mcp_enabled` field remains stored for schema compatibility but
+is not consulted or changed. Removing the global switch requires no migration,
+financial write or automatic upgrade of existing read-only grants.

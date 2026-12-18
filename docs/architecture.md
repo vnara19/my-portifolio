@@ -1769,11 +1769,13 @@ The All transaction summary keeps Trades and Cash on separate full-width rows at
 all sizes, with responsive cash totals that wrap instead of overlapping. The
 Overview caption is Total Dividends.
 
-Read-only MCP is available in Account Settings, disabled by default, with endpoint
-copy, authorized clients, last use and revocation. See [MCP](mcp.md). No financial
-mutation tools, external connection, tunnel or production deployment are created
-implicitly. Its additive auth migration was applied only to the independently
-verified Neon development endpoint after a private backup.
+MCP is available in its dedicated Settings card without a global activation step.
+Copying the endpoint grants no access: each client requires explicit OAuth consent.
+Connections can request reading or Read & Trade access, and each can be revoked
+individually. Existing read-only grants never gain write permission automatically.
+The legacy `users.mcp_enabled` column is retained but ignored; no schema or user-data
+migration is required. See [MCP](mcp.md). No external connection, tunnel or
+production deployment is created implicitly.
 
 Automatic stock/fund dividend notifications remain deferred. The existing public
 price feed does not establish a uniform, reliable payment-date/calendar contract
@@ -1783,8 +1785,8 @@ available, while contractual bond coupon forecasts keep the existing confirmatio
 flow. Forecasting never credits spendable cash without user confirmation.
 
 MCP Connections now has its own Settings card, directly after Data Backup and
-before Account Settings. Its authorization, read-only tools and revocation behavior
-are unchanged. Consent screens link directly to the MCP card.
+before Account Settings. The card displays each connection's actual read-only or
+Read & Trade permission, last use and revocation control.
 
 Historical coupon reconciliation is an explicit, one-time owner-approved operation,
 not automatic receipt confirmation. `scripts/audit-pending-cash.ts` simulates receipt

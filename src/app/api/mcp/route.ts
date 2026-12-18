@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   if (new URL(request.url).host !== expected.host || request.headers.get("host") && request.headers.get("host") !== expected.host || origin && !allowedOrigins.has(origin)) return Response.json({ error:"Origin or host not allowed." },{status:403});
   const handler = requireMcpAuth(getAuth(), async (req,claims) => {
     const identity = await authorizeMcpClaims(claims);
-    if (!identity) return Response.json({ error:"Portfolio access is disabled or this connection was revoked." },{status:403});
+    if (!identity) return Response.json({ error:"Portfolio access has not been authorized or this connection was revoked." },{status:403});
     const limit = await consumeRateLimit(`${identity.userId}:${identity.clientId}`,"mcp-read",60);
     if (!limit.allowed) return Response.json({error:"Too many requests."},{status:429,headers:{"Retry-After":String(limit.retryAfter)}});
     try {
