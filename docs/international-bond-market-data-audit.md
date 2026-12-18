@@ -341,3 +341,31 @@ All rejected cases were flagged and every case retained valuation activation
 disabled. The 63 cached live responses were also inspected without more network
 requests or financial writes. An issue-free inspection is not financial-adapter
 approval: contractual verification and source licensing remain separate checks.
+
+### Follow-up: public access versus integration access
+
+Further review on 18 December did not establish a free universal integration:
+
+- [SQX Bonds](https://www.sqx.com/bonds/) advertises free website reference data
+  and evaluated price updates. Its documented [pricing API](https://www.sqx.com/developers/guides/pricing/)
+  explicitly requires an issued API key. The public website offer does not prove
+  a free API entitlement or permission to redistribute its prices. Neither Morgan
+  has been validated through an authenticated SQX response.
+- [FINRA's developer documentation](https://developer.finra.org/docs), under
+  TRACE, explicitly separates TRACE access from the general API platform. Public
+  aggregate datasets are not a replacement for individual-security prices.
+- [fairCT's published roadmap](https://www.fairct.org/) targets 24 March 2027 for
+  go-live. Released API specifications and UAT are not evidence of a production
+  price feed available on the audit date.
+- [Leeway's pricing page](https://leeway.tech/payment/plans?data=api) separates
+  the free DAX-40 website package (no API access) from paid data API packages.
+  Its free-call documentation does not resolve that entitlement discrepancy.
+  The user rejected narrow coverage and low quotas; Leeway is not the selected
+  integration and no signup or key is required to continue other research.
+
+Exact ISIN and CUSIP searches for both Morgan instruments again found dated
+municipal holdings reports, rather than a verified current public quote feed.
+Their absence from those searches is not proof that no vendor covers them.
+No website HTML, old holdings report, assumed accrued interest or marketing
+coverage claim has been promoted into application valuation. No user portfolio
+records were changed by this follow-up.
