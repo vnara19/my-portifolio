@@ -15,7 +15,7 @@ import type {Sp500Benchmark} from '@/modules/quotes/application/sp500-benchmark'
 import {useReportingCurrency} from './reporting-currency-context';
 import {useTouchTooltip} from './use-touch-tooltip';
 import {AnalysisChartControls,AnalysisSummaryTable,type AnalysisView} from './analysis-chart-controls';
-import {AnalysisSeriesLegend,useAnalysisSeriesSelection,ANALYSIS_BASE_SERIES} from './analysis-series-legend';
+import {AnalysisSeriesLegend,useAnalysisSeriesSelection,useAnalysisBaseSeries} from './analysis-series-legend';
 const pct=(value:number|null)=>value===null?'—':`${(Math.abs(value)<1e-8?0:value).toFixed(2)}%`;
 export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observations:TwrObservation[];benchmark:Sp500Benchmark;asOf:string;assets?:AssetDrawdownSeries[]}){
  const { formatChartDay } = useFormatters();
@@ -23,6 +23,7 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
  const intl = useIntlLocale();
 
  const tr = useT();
+ const ANALYSIS_BASE_SERIES=useAnalysisBaseSeries();
 
  const currency=useReportingCurrency(),touch=useTouchTooltip(),selection=useAnalysisSeriesSelection();
  const {visible,detailId}=selection;
@@ -51,7 +52,7 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
    ...ANALYSIS_BASE_SERIES.map(entry=>({id:entry.id,label:entry.name,color:entry.color,values:base.map(result=>result[entry.id as 'portfolio'|'benchmark'])})),
    ...assets.map(asset=>({id:asset.id,label:asset.name,color:asset.color,values:DRAWDOWN_PERIODS.map(option=>dailyVolatilityForPeriod(assetDaily.get(asset.id)??[],asOf,option).portfolio)})),
   ];
- },[view,daily,asOf,assets,assetDaily]);
+ },[ANALYSIS_BASE_SERIES,view,daily,asOf,assets,assetDaily]);
  const available=new Set(active.filter(entry=>points.some(point=>typeof point[entry.id as keyof typeof point]==='number')).map(entry=>entry.id));
  const hasData=available.size>0;
  const inspected=useMemo(()=>{
@@ -64,7 +65,7 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
   const key=asset?'portfolio':detailId as 'portfolio'|'benchmark';
   const history=dailyRollingVolatility(returns,asOf,period);
   return {...entry,current:history.at(-1)?.[key]??null,periodValue:dailyVolatilityForPeriod(returns,asOf,period)[key]};
- },[view,detailId,assets,visible,assetDaily,daily,asOf,period]);
+ },[ANALYSIS_BASE_SERIES,view,detailId,assets,visible,assetDaily,daily,asOf,period]);
  return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label={tr("Volatility")}>
   <AnalysisChartControls title={tr("Volatility")} help="Annualized volatility in your reporting currency. Lines use 21 market-session TWR returns; the table uses all sessions in each full period. Click a legend item to show or hide its line." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Volatility period"/>
   <p className="mt-2 text-xs text-muted-foreground">{tr("TWR ·") + " "}{currency}</p>
@@ -82,6 +83,6 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
     <p className="font-medium" style={{color:inspected.color}}>{inspected.id === "portfolio" || inspected.id === "benchmark" ? tr(inspected.name) : inspected.name}</p>
     {inspected.current===null&&inspected.periodValue===null?<p className="text-muted-foreground">{tr("Not enough data for this period.")}</p>:<div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-muted-foreground"><p>{tr("Volatility at Period End:") + " "}<span className="font-mono">{pct(inspected.current)}</span></p><p>{tr("Period Volatility:") + " "}<span className="font-mono">{pct(inspected.periodValue)}</span></p></div>}
    </div>:null}
-  </> : <AnalysisSummaryTable caption={`Annualized daily volatility in ${currency} for each full calendar period. Includes Portfolio, S&P 500 and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
+  </> : <AnalysisSummaryTable caption={`Annualized daily volatility in ${currency} for each full calendar period. Includes Portfolio, the selected benchmark and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
  </section>;
 }

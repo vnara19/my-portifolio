@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cashGains, cashValue, cashValuationFx, portfolioWithCash, type CashFx } from "@/modules/portfolio/domain/cash-reporting";
+import { realizedHistoryWithCash, cashGains, cashValue, cashValuationFx, portfolioWithCash, type CashFx } from "@/modules/portfolio/domain/cash-reporting";
 import { timeWeightedReturns } from "@/modules/portfolio/domain/time-weighted-return";
 import type { CashLeg } from "@/modules/portfolio/domain/cash-ledger";
 const leg = (id: string, day: string, amount: string, external = false, currency: CashLeg["currency"] = "USD", order = 0): CashLeg => ({ id, day, amount, external, currency, order });
@@ -72,3 +72,15 @@ test("three native cash balances enter NAV once in every reporting currency whil
   assert.equal(cashGains(legs, "2026-01-02", "USD", fx)?.total, 50);
   assert.equal(JSON.stringify(legs), original, "Changing reporting currency never rewrites cash units or transactions.");
 });
+
+ test("realized profit history includes cash FX on spending day without changing investment realization", () => {
+ const legs: CashLeg[] = [
+ {id:"deposit",day:"2026-01-01",currency:"EUR",amount:"10",external:true,order:0},
+ {id:"trade",day:"2026-01-02",currency:"EUR",amount:"-4",external:false,order:1},
+ ];
+ const rates: CashFx = (from,to,day) => from===to?1:day==="2026-01-01"?2:2.5;
+ assert.deepEqual(realizedHistoryWithCash([{day:"2026-01-03",value:7}],legs,"2026-01-03","USD",rates),[
+ {day:"2026-01-01",value:0},{day:"2026-01-02",value:2},{day:"2026-01-03",value:9},
+ ]);
+ assert.deepEqual(realizedHistoryWithCash([],legs,"2026-01-03","USD",()=>null),[]);
+ });

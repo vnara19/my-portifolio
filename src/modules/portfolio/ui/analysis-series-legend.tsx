@@ -1,9 +1,10 @@
 "use client";
 import { useT } from "@/lib/i18n/provider";
 
-import {useState} from 'react';
-import {PORTFOLIO_BENCHMARK_LABEL} from '../domain/return-comparison';
-export const ANALYSIS_BASE_SERIES=[{id:'portfolio',name:'Portfolio',color:'#12b5a5'},{id:'benchmark',name:PORTFOLIO_BENCHMARK_LABEL,color:'#a1a1aa'}];
+import {useMemo,useState} from 'react';
+import {useBenchmarkLabel} from "./benchmark-context";
+export const ANALYSIS_BASE_SERIES=[{id:'portfolio',name:'Portfolio',color:'#12b5a5'},{id:'benchmark',name:"S&P 500",color:'#a1a1aa'}];
+export function useAnalysisBaseSeries(){const label=useBenchmarkLabel();return useMemo(()=>ANALYSIS_BASE_SERIES.map(entry=>entry.id==="benchmark"?{...entry,name:label}:entry),[label]);}
 export type AnalysisSeriesEntry={id:string;name:string;color:string};
 /** Shared line visibility, pinned asset details and temporary baseline previews. */
 export function useAnalysisSeriesSelection(){

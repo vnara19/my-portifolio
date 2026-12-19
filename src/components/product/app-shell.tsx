@@ -1,3 +1,5 @@
+import { getBenchmarkPreference } from "@/modules/portfolio/application/benchmark-preference";
+import { BenchmarkProvider } from "@/modules/portfolio/ui/benchmark-context";
 import { getServerT } from "@/lib/i18n/server";
 import { getCurrencySettings, getEnabledCurrencySettings } from "@/modules/portfolio/application/currency-settings";
 import { CurrencySettingsProvider } from "@/modules/portfolio/ui/currency-settings-context";
@@ -42,10 +44,10 @@ export async function AppShell({ active, months, selectedMonth, context, perform
  const tr = await getServerT();
 
   const user = await getSessionUser();
-  const [reportingCurrency, currencySettings] = await Promise.all([getReportingCurrency(), active === "settings" ? getCurrencySettings() : getEnabledCurrencySettings()]);
+  const [reportingCurrency, currencySettings, benchmark] = await Promise.all([getReportingCurrency(), active === "settings" ? getCurrencySettings() : getEnabledCurrencySettings(), getBenchmarkPreference()]);
   const returnCacheKey = user ? `${user.id}:${reportingCurrency}` : undefined;
   return (
-    <ReportingCurrencyProvider currency={reportingCurrency}><CurrencySettingsProvider settings={currencySettings}><AppFrame
+    <BenchmarkProvider value={benchmark}><ReportingCurrencyProvider currency={reportingCurrency}><CurrencySettingsProvider settings={currencySettings}><AppFrame
       area="investments"
       header={(menu) => (
         <header className="sticky top-0 z-30 border-b border-border/70 bg-background/88 backdrop-blur-xl">
@@ -100,7 +102,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
       {children}
       <CashFundingDialog />
       <CurrencyActivationDialog />
-    </AppFrame></CurrencySettingsProvider></ReportingCurrencyProvider>
+    </AppFrame></CurrencySettingsProvider></ReportingCurrencyProvider></BenchmarkProvider>
   );
 }
 

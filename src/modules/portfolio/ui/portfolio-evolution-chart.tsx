@@ -1,4 +1,5 @@
 "use client";
+import { useBenchmarkLabel } from "./benchmark-context";
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
@@ -16,7 +17,6 @@ import { CHART_PERIODS, type ChartPeriod } from "../domain/chart-period";
 import { returnBaselineDay, timeWeightedReturns, type TwrObservation } from "../domain/time-weighted-return";
 import { chartPeriodChange, portfolioPeriodStart } from "../domain/period-performance";
 
-import { PORTFOLIO_BENCHMARK_LABEL } from "../domain/return-comparison";
 import type { Sp500Benchmark } from "@/modules/quotes/application/sp500-benchmark";
 import { useTouchTooltip } from "./use-touch-tooltip";
 
@@ -40,6 +40,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
  const intl = useIntlLocale();
 
  const tr = useT();
+ const benchmarkLabel=useBenchmarkLabel();
 
   const currency = useReportingCurrency();
   const [, startTransition] = useTransition();
@@ -91,7 +92,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
     </div>
     {isPerformance ? <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
       <span title={tr("Portfolio TWR is measured in the selected portfolio currency and includes exchange-rate changes. Monetary values use that currency.")}><span className="mr-2 inline-block size-2 rounded-full" style={{backgroundColor:TEAL}}/>{tr("Portfolio · TWR")}</span>
-      <span title={benchmark.source}><span className="mr-2 inline-block size-2 rounded-full bg-neutral-400"/>{PORTFOLIO_BENCHMARK_LABEL}</span>
+      <span title={benchmark.source}><span className="mr-2 inline-block size-2 rounded-full bg-neutral-400"/>{tr(benchmarkLabel)}</span>
     </div> : null}
     <div className="h-[310px] w-full sm:h-[360px]" {...touch.containerProps}>
       <ResponsiveContainer width="100%" height="100%">
@@ -111,7 +112,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
             return <div className="rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur"><p className="mb-2 text-xs text-muted-foreground">{formatChartDay(point.day)}</p>{payload.filter(p=>typeof p.value==="number").map(p=><p key={String(p.dataKey)} className="flex gap-4 text-xs"><span style={{color:isPerformance&&p.dataKey==="portfolio"?(Number(p.value)<0?"var(--destructive)":TEAL):isLine?p.color:stackColor(String(p.dataKey))}}>{tr(englishLabel(String(p.name)))}</span><span className="ml-auto font-mono">{format(Number(p.value))}</span></p>)}</div>;
           }}/>
           {isLine ? <Area type="linear" dataKey={isPerformance?"portfolio":"total"} name={tr("Portfolio")} stroke={isPerformance?"url(#portfolio-performance-sign)":PURPLE} fill={isPerformance?"url(#portfolio-performance-sign)":"url(#portfolio-value-fill)"} fillOpacity={isPerformance?0.12:1} strokeWidth={2.2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/> : series.map(key=><Bar key={key} dataKey={key} name={key==="total"?"Portfolio":englishLabel(key)} stackId="portfolio" fill={stackColor(key)} maxBarSize={65} isAnimationActive={false}>{data.map(row=><Cell key={row.month} fill={key==="total"?"var(--primary)":stackColor(key)} fillOpacity={row.month===selectedMonth?1:0.72}/>)}</Bar>)}
-          {isPerformance ? <Line type="linear" dataKey="spx" name={PORTFOLIO_BENCHMARK_LABEL} stroke="#9ca3af" strokeDasharray="3 3" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/> : null}
+          {isPerformance ? <Line type="linear" dataKey="spx" name={tr(benchmarkLabel)} stroke="#9ca3af" strokeDasharray="3 3" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/> : null}
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -124,6 +125,6 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
       })}
     </div>
     {unavailable ? <p role="status" className="mt-2 text-xs text-muted-foreground">{tr("Portfolio TWR requires complete valuations on transaction dates. Missing periods are not estimated.")}</p> : null}
-    {isPerformance&&!benchmark.available ? <p role="status" className="mt-2 text-xs text-muted-foreground">{tr("S&P 500 history is temporarily unavailable.")}</p> : null}
+    {isPerformance&&!benchmark.available ? <p role="status" className="mt-2 text-xs text-muted-foreground">{tr("Benchmark history is temporarily unavailable.")}</p> : null}
   </div>;
 }

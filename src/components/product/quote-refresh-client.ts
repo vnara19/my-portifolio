@@ -152,6 +152,7 @@ async function execute(onDataChanged: () => void) {
     showAppToast({
       id: "quotes-unreachable",
       tone: "error",
+      timeout: 10_000,
       title: "Could not check the quotes",
       description: timedOut
         ? "The quote check exceeded its time limit. Existing values are kept; it will retry on the next check."
@@ -183,7 +184,7 @@ function noteSummary(summary: QuoteRefreshSummary) {
 /** Month creation is automatic and silent; only an actual failure needs attention. */
 function announceRollover(outcome: MonthRolloverOutcome) {
   if (outcome.state === "unavailable") {
-    showAppToast({ tone: "error", title: "Could not update the reporting month", description: outcome.message });
+    showAppToast({ tone: "error", timeout: 10_000, title: "Could not update the reporting month", description: outcome.message });
   }
 }
 
@@ -206,6 +207,7 @@ function announceRun(run: QuoteRefreshRunView) {
     showAppToast({
       id: RUN_NOTICE_ID,
       tone: "error",
+      timeout: 10_000,
       title:
         run.failures.length === 1
           ? `Quote for ${first.symbol} not updated`
@@ -229,6 +231,7 @@ function announceRun(run: QuoteRefreshRunView) {
     showAppToast({
       id: RUN_NOTICE_ID,
       tone: "error",
+      timeout: 10_000,
       title: "Could not update quotes",
       description: run.errorMessage ?? "The update failed before contacting providers.",
     });

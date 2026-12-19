@@ -1,4 +1,5 @@
 "use client";
+import { useBenchmarkLabel } from "./benchmark-context";
 import { useIntlLocale, useT } from "@/lib/i18n/provider";
 
 import { useMemo, useState } from 'react';
@@ -6,7 +7,6 @@ import { quantitativeMetrics, QUANTITATIVE_PERIODS, type QuantitativePeriod } fr
 import type { MonthlyProfitability } from '../domain/overview-analytics';
 import type { TwrObservation } from '../domain/time-weighted-return';
 import type { Sp500Benchmark } from '@/modules/quotes/application/sp500-benchmark';
-import { PORTFOLIO_BENCHMARK_LABEL } from '../domain/return-comparison';
 import { useReportingCurrency } from './reporting-currency-context';
 import { RiskHelp } from './risk-help';
 
@@ -36,6 +36,7 @@ function MetricValue({value,definition}:{value:number|null;definition:typeof def
 }
 export function QuantitativeMetricsTable({rows,observations,benchmark,rate}:{rows:MonthlyProfitability[];observations:TwrObservation[];benchmark:Sp500Benchmark;rate:number|null}){
  const tr = useT();
+ const benchmarkLabel=useBenchmarkLabel();
 
  const currency=useReportingCurrency();
  const [period,setPeriod]=useState<QuantitativePeriod>('All');
@@ -45,7 +46,7 @@ export function QuantitativeMetricsTable({rows,observations,benchmark,rate}:{row
   <p className="mt-2 text-xs leading-5 text-muted-foreground">{tr("TWR ·") + " "}{currency}</p>
   <div className="mt-5 max-w-full overflow-x-auto rounded-xl border border-border" role="region" aria-label={tr("Quantitative metrics comparison table")} tabIndex={0}>
    <table className="w-full min-w-[280px] table-fixed border-collapse"><colgroup><col className="w-[48%]"/><col className="w-[26%]"/><col className="w-[26%]"/></colgroup><caption className="sr-only">{tr("Completed monthly returns for both series. Annualized risk ratios and volatility. Daily maximum drawdown. A dash means insufficient history or an undefined metric.")}</caption>
-    <thead className="bg-muted/40 text-muted-foreground"><tr><th scope="col" className="px-2 py-3 text-left text-[11px] font-medium sm:px-3 sm:text-xs">{tr("Metric")}</th><th scope="col" className="px-2 py-3 text-right text-[11px] font-medium sm:px-3 sm:text-xs">{tr("My Portfolio")}</th><th scope="col" className="px-2 py-3 text-right text-[11px] font-medium sm:px-3 sm:text-xs">{tr(PORTFOLIO_BENCHMARK_LABEL)}</th></tr></thead>
+    <thead className="bg-muted/40 text-muted-foreground"><tr><th scope="col" className="px-2 py-3 text-left text-[11px] font-medium sm:px-3 sm:text-xs">{tr("Metric")}</th><th scope="col" className="px-2 py-3 text-right text-[11px] font-medium sm:px-3 sm:text-xs">{tr("My Portfolio")}</th><th scope="col" className="px-2 py-3 text-right text-[11px] font-medium sm:px-3 sm:text-xs">{tr(benchmarkLabel)}</th></tr></thead>
     <tbody>{result.metrics.filter(metric=>!['beta','sharpe','sortino'].includes(metric.key)).map(metric=>{const definition=definitions[metric.key];return <tr key={metric.key}><th scope="row" className="border-b border-border/50 px-2 py-2 text-left text-[11px] font-medium sm:px-3 sm:text-xs"><div className="flex items-center gap-1.5 sm:gap-2"><span className="min-w-0 break-words">{tr(definition.name)}</span><RiskHelp name={tr(definition.name)}>{tr(definition.help)}</RiskHelp></div></th><MetricValue value={metric.portfolio} definition={definition}/><MetricValue value={metric.benchmark} definition={definition}/></tr>;})}</tbody>
    </table>
   </div>

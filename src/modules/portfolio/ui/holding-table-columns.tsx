@@ -29,7 +29,8 @@ export const VIEW_COLUMNS:Record<HoldingView,HoldingColumn[]>={
  performance:[['1w','1 Week'],['1m','1 Month'],['3m','3 Months'],['ytd','Year to Date'],['1y','1 Year'],['5y','5 Years'],['all','All Time']].map(([key,label])=>({id:`perf-${key}`,label,format:'percent',get:(_p,m)=>m?.performance[key]??null})),
  risk:[...[1,3,5].map(y=>({id:`beta-${y}`,label:`Beta (${y} ${y===1?"Year":"Years"})`,format:'number' as const,get:(_p:MonthPosition,m:HoldingAnalytics|undefined)=>m?.beta[String(y)]??null,description:`${y} years of completed monthly returns against S&P 500 in the same currency.`})),...[['1d','1 Day'],['1w','1 Week'],['1m','1 Month']].map(([key,label])=>({id:`vol-${key}`,label:`Volatility ${label}`,format:'percent' as const,get:(_p:MonthPosition,m:HoldingAnalytics|undefined)=>m?.volatility[key]??null,description:key==='1d'?'Daily true range divided by the low.':'Average daily high–low range divided by the low, over this period.'}))],
 };
-export function holdingMetricDescription(column: HoldingColumn, position: MonthPosition, value: number | string | null, analytics?: HoldingAnalytics) {
+export function holdingMetricDescription(column: HoldingColumn, position: MonthPosition, value: number | string | null, analytics?: HoldingAnalytics, benchmarkLabel="S&P 500") {
+ if(column.id.startsWith("beta-")) return `${column.id.slice(5)} years of completed monthly returns against ${benchmarkLabel} in the same currency.`;
  if (["daily", "dailyPercent"].includes(column.id) && analytics?.dailyDate) {
   return `Gross accrual on ${new Intl.DateTimeFormat("en-GB", {timeZone:"UTC"}).format(new Date(analytics.dailyDate))}.`;
  }

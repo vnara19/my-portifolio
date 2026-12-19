@@ -62,7 +62,7 @@ export function portfolioWithCash(observations: TwrObservation[], legs: CashLeg[
 /** Cash FX attribution uses average cost, so converting/spending cash releases
  * its historical basis. Explicit FX fees are expenses, never another contribution.
  */
-export function cashGains(legs: CashLeg[], on: string, target: CashCurrency, fx: CashFx) {
+export function cashGains(legs: CashLeg[], on: string, target: CashCurrency, fx: CashFx, onRealized?: (day: string, value: number) => void) {
   const states = new Map<CashCurrency, { units: InstanceType<typeof Prisma.Decimal>; cost: InstanceType<typeof Prisma.Decimal> }>();
   let realized = cashDecimal("0");
   for (const leg of orderedCashLegs(legs).filter(row => row.day <= on)) {
@@ -83,10 +83,25 @@ export function cashGains(legs: CashLeg[], on: string, target: CashCurrency, fx:
       state.units = state.units.minus(spent); state.cost = state.cost.minus(released);
     }
     states.set(leg.currency, state);
+    onRealized?.(leg.day, realized.toNumber());
   }
   const value = cashValue(legs, on, target, fx);
   if (value === null) return null;
   const cost = [...states.values()].reduce((sum, state) => sum.plus(state.cost), cashDecimal("0"));
   const unrealized = cashDecimal(String(value)).minus(cost);
   return { realized: realized.toNumber(), unrealized: unrealized.toNumber(), total: realized.plus(unrealized).toNumber(), remainingCost: cost.toNumber() };
+}
+
+/** Combine cumulative investment realization with cash FX realization on its event date. */
+export function realizedHistoryWithCash(history: { day: string; value: number }[], legs: CashLeg[], on: string, target: CashCurrency, fx: CashFx) {
+  const cashByDay = new Map<string, number>();
+  if (!cashGains(legs, on, target, fx, (day, value) => cashByDay.set(day, value))) return [];
+  const days = [...new Set([...history.map(row => row.day), ...cashByDay.keys()])].filter(day => day <= on).sort();
+  const investments = [...history].sort((a, b) => a.day.localeCompare(b.day));
+  let cursor = 0, investment = 0, cash = 0;
+  return days.map(day => {
+    while (cursor < investments.length && investments[cursor].day <= day) investment = investments[cursor++].value;
+    cash = cashByDay.get(day) ?? cash;
+    return { day, value: investment + cash };
+  });
 }

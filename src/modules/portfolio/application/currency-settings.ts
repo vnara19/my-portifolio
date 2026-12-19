@@ -38,6 +38,8 @@ export async function changeEnabledCurrencies(input: unknown, addOnly = false) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}), hashtext(${"portfolio-edits"}))`;
     const current = await readCurrencySettings(tx, id);
     const next = addOnly ? CASH_CURRENCIES.filter(code => current.enabled.includes(code) || selected.includes(code)) : selected;
+    const user = await tx.user.findUniqueOrThrow({ where: { id }, select: { benchmark: true } });
+    if (user.benchmark === "CDI" && !next.includes("BRL")) throw new Error("Choose another benchmark before disabling BRL.");
     validateCurrencySelection(next, current.locked);
     await tx.user.update({ where: { id }, data: { enabledCurrencies: next } });
   }, { maxWait: 10_000, timeout: 60_000 });

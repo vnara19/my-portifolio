@@ -1960,3 +1960,16 @@ sign-out, password-change revocation and server-side session validation remain
 unchanged. Expired/revoked sessions are never resurrected. Browser deletion of
 cookies or 90 days without activity still requires sign-in. Existing OAuth/MCP
 access-token and refresh-token policies are separate and unchanged.
+
+## Configurable portfolio benchmark (19 December 2026)
+
+`User.benchmark` defaults to `SP500`; `CDI` and `USD` are additional references.
+The preference uses the portfolio edit lock, enforces CDI/BRL eligibility and
+never changes holdings, trade FX or cash. Overview, Analysis and native-position
+beta share the selected source. Dated level conversion supports USD/EUR/BRL;
+unavailable history is not substituted with another reference. Public CDI/FX
+requests are cached independently of private portfolio data. Market quote strips
+remain market quotes, rather than changing identity with the benchmark.
+
+Quote-refresh failure toasts expire after ten seconds. Details remain on Quotes;
+visible-page five-minute checks and their freshness policy are unchanged.

@@ -15,7 +15,7 @@ import { overviewAssetLabel } from "@/modules/portfolio/presentation/position-di
 import { getRiskFreeRate } from "@/modules/portfolio/application/risk-free-rate";
 import { getPortfolioLedger } from "@/modules/portfolio/application/get-portfolio-ledger";
 import { getOverviewPerformanceWithAssets } from "@/modules/portfolio/application/get-overview-performance";
-import { getSp500Benchmark } from "@/modules/quotes/application/sp500-benchmark";
+import { getPortfolioBenchmark } from "@/modules/quotes/application/portfolio-benchmark";
 import { getOverviewBenchmark } from "@/modules/portfolio/application/get-overview-benchmark";
 import { AppShell } from "@/components/product/app-shell";
 import { getMonthContext } from "@/modules/portfolio/application/get-month-context";
@@ -36,7 +36,7 @@ export default async function AnalysisPage({
   const { mes } = await searchParams;
   const currency = await getReportingCurrency();
   const { months, selected } = await getMonthContext(mes);
-  const [overview, ledger, benchmark] = await Promise.all([getOverviewData(selected?.referenceDate, currency), getPortfolioLedger(months), getSp500Benchmark()]);
+  const [overview, ledger, benchmark] = await Promise.all([getOverviewData(selected?.referenceDate, currency), getPortfolioLedger(months), getPortfolioBenchmark()]);
   const [histories, riskFreeRate] = await Promise.all([
     getOverviewPerformanceWithAssets(overview, ledger, currency),
     getRiskFreeRate(),

@@ -1,4 +1,5 @@
 "use client";
+import {useBenchmarkLabel} from "./benchmark-context";
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
@@ -505,6 +506,7 @@ function PositionRow({
  const { formatDay } = useFormatters();
 
  const tr = useT();
+ const benchmarkLabel=useBenchmarkLabel();
 
 
 
@@ -571,7 +573,7 @@ function PositionRow({
           </p>
           {position.maturityDate ? <p className={cn("mt-1.5 font-mono text-[10px] text-muted-foreground", position.assetType !== "international-bond" && !["CDB", "LCI", "LCA"].includes(typeOf(position) ?? "") && "xl:hidden")}>{formatDay(parseDay(position.maturityDate))}</p> : null}
         </Cell>
-        {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['priceGain','fxGain','unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={tr(column.label)} title={currency && ["daily","dailyPercent"].includes(column.id) ? tr("Change in {0} between the latest two available valuations. {1}", {"0": String(currency==="USD"?`${analytics?.positionMoney?.USD.currency??"USD"}, including FX`:"asset currency"), "1": String(analytics?.positionMoney?.[currency].dailyDate??"")}) : tr(holdingMetricDescription(column,position,value,analytics))} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{currency ? positionCellText(column,position,analytics,currency,intl) : tr(holdingCellText(column,position,analytics,intl))}</td>;})}
+        {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['priceGain','fxGain','unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={tr(column.label)} title={currency && ["daily","dailyPercent"].includes(column.id) ? tr("Change in {0} between the latest two available valuations. {1}", {"0": String(currency==="USD"?`${analytics?.positionMoney?.USD.currency??"USD"}, including FX`:"asset currency"), "1": String(analytics?.positionMoney?.[currency].dailyDate??"")}) : tr(holdingMetricDescription(column,position,value,analytics,tr(benchmarkLabel)))} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{currency ? positionCellText(column,position,analytics,currency,intl) : tr(holdingCellText(column,position,analytics,intl))}</td>;})}
       </tr>
     </>
   );

@@ -1,6 +1,7 @@
 "use client";
 import { useT } from "@/lib/i18n/provider";
 
+import { BenchmarkEditor } from "./benchmark-editor";
 import { LanguageEditor } from "./language-editor";
 import {useReportingCurrency} from "./reporting-currency-context";
 import { CurrencySettingsEditor } from "./currency-settings-editor";
@@ -50,6 +51,7 @@ export function RiskFreeRateEditor({ rate, children }: { rate: number; children?
     <LanguageEditor />
     <ReportingCurrencyEditor />
     <CurrencySettingsEditor />
+    <BenchmarkEditor />
     <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-6" aria-label={tr("Risk-Free Rate")}>
       <h2 className="text-base font-semibold tracking-[-0.025em]">{tr("Risk-Free Rate")}</h2>
       <p className="mt-2 text-xs leading-5 text-muted-foreground">{tr("Annual reference rate for Alpha, Sharpe Ratio and Sortino Ratio in") + " "}{currency}{tr(". Review this rate when changing portfolio currency. Changing it does not change your gains.")}</p>

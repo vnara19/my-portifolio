@@ -15,13 +15,22 @@ export function benchmarkInEur(points: { day: string; value: number }[], usd: Fx
 }
 
 /** Reference observations must be comparable; stale, future or mixed-source crosses stay unavailable. */
-export function benchmarkInReference(points: {day:string;value:number}[], currency:'USD'|'EUR'|'BRL', usd:(FxPoint & {provider:string})[], eur:(FxPoint & {provider:string})[]) {
-  if(currency==='USD')return points.map(point=>({...point}));
-  if(currency==='BRL')return benchmarkInEur(points,usd,points.map(point=>({day:point.day,rate:1})));
+export function benchmarkInReference(points: {day:string;value:number}[], currency:'USD'|'EUR'|'BRL', usd:(FxPoint & {provider:string})[], eur:(FxPoint & {provider:string})[], native:'USD'|'EUR'|'BRL'='USD') {
+  if(currency===native)return points.map(point=>({...point}));
+  if(native==='BRL'){
+    const rates=currency==='USD'?usd:eur;
+    const converted=[];
+    for(const point of points){const fx=datedFx(point.day,null,currency,rates,new Map());if(!fx)return null;converted.push({day:point.day,value:point.value/fx.rate});}
+    return converted;
+  }
+  if(currency==='BRL'){
+    const rates=native==='USD'?usd:eur;
+    return benchmarkInEur(points,rates,points.map(point=>({day:point.day,rate:1})));
+  }
   const euros=new Map(eur.map(point=>[`${point.day}:${point.provider}`,point]));
   const matched=usd.flatMap(point=>{
     const euro=euros.get(`${point.day}:${point.provider}`);
     return euro?[{usd:point,eur:euro}]:[];
   });
-  return benchmarkInEur(points,matched.map(point=>point.usd),matched.map(point=>point.eur));
+  return benchmarkInEur(points,matched.map(point=>native==='USD'?point.usd:point.eur),matched.map(point=>currency==='EUR'?point.eur:point.usd));
 }

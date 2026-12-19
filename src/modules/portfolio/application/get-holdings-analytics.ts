@@ -1,3 +1,5 @@
+import { getPortfolioBenchmark } from "@/modules/quotes/application/portfolio-benchmark";
+import { getOverviewBenchmark } from "./get-overview-benchmark";
 import { readInternationalBond } from "../domain/international-bond";
 import { treasuryMarketValue, treasuryDistributionDates, treasuryCouponAmount, treasuryDailyWindowCovered } from "../domain/us-treasury-market";
 import { isCashKind } from "../domain/asset-kinds";
@@ -113,15 +115,14 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
  for (const points of treasuryHistory.values()) points.sort((a, b) => a.day.localeCompare(b.day));
  const symbols=[...new Set(positions.flatMap(p=>p.quoteSymbol&&!isCashKind(p.assetType)&&!p.quoteSymbol.startsWith("TD:")?[symbolFor(p)!]:[]))];
  const results=new Map<string,Listing|null>();
- const publicSymbols = [...new Set([...symbols, "^GSPC", "EURUSD=X", "BRL=X"])];
+ const publicSymbols = [...new Set([...symbols])];
  for (let index = 0; index < publicSymbols.length; index += 4) {
   await Promise.all(publicSymbols.slice(index, index + 4).map(async symbol => {
    results.set(symbol, await listingReader(symbol));
   }));
  }
- const benchmark = results.get("^GSPC");
- const eurUsd = results.get("EURUSD=X");
- const usdBrl = results.get("BRL=X");
+ const benchmark=await getPortfolioBenchmark();
+ const benchmarkByCurrency=new Map(await Promise.all((["USD","EUR","BRL"] as const).filter(code=>positions.some(p=>p.valueCurrency===code)).map(async code=>[code,(await getOverviewBenchmark(benchmark,benchmark.points[0]?.day,asOf,code)).points] as const)));
  const treasuryBook = await treasuryOrigins;
  const rateAt=(rows:MarketPoint[],day:string)=>{let lo=0,hi=rows.length-1,index=-1;while(lo<=hi){const mid=(lo+hi)>>>1;if(rows[mid].day<=day){index=mid;lo=mid+1;}else hi=mid-1;}const p=rows[index];return p&&Date.parse(day)-Date.parse(p.day)<=7*86400000?p.value:null;};
  const [{ holdingCompositions, nativeHoldingCompositions, byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fundedCosts, nativeFundedCosts, fxHistory, reportingMovements }, accrualInputs] = await Promise.all([reportingGains, accrualRates]);
@@ -139,7 +140,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
    : source?.currency===p.valueCurrency?source.points.filter(point=>point.day<=asOf):[];
   // Reuse the app's current native quote, so price changes and held value share one terminal price.
   if(!usBond&&!cash&&!treasury&&!p.liquidated&&p.unitPriceNative!=null&&history.length){const index=history.length-1;history[index]={...history[index],value:p.unitPriceNative};}
-  const nativeBenchmark=(benchmark?.points??[]).flatMap(point=>{const u=rateAt(usdBrl?.points??[],point.day),e=rateAt(eurUsd?.points??[],point.day);const factor=p.valueCurrency==='USD'?1:p.valueCurrency==='BRL'?u:e?1/e:null;return factor?[{day:point.day,value:point.value*factor}]:[];});
+  const nativeBenchmark=benchmarkByCurrency.get(p.valueCurrency as ReportingCurrency)??[];
   const market=holdingMarketMetrics(history,asOf,nativeBenchmark,treasury || usBond ? "close" : "range");
   if(usBond){
     let index=1;

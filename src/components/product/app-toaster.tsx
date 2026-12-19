@@ -46,12 +46,14 @@ export function showAppToast({
   title,
   description,
   data,
+  timeout,
 }: {
   id?: string;
   tone: AppToastTone;
   title: string;
   description?: string;
   data?: AppToastData;
+  timeout?: number;
 }) {
   return appToasts.add({
     id,
@@ -59,7 +61,7 @@ export function showAppToast({
     title,
     description,
     data,
-    timeout: TIMEOUTS[tone],
+    timeout: timeout ?? TIMEOUTS[tone],
 
 
     priority: "low",

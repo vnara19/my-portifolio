@@ -1,4 +1,5 @@
 "use client";
+import { useBenchmarkLabel } from "./benchmark-context";
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
@@ -11,16 +12,17 @@ import {drawdownHistory,wealthDrawdownHistory,maximumDrawdown,maximumSeriesDrawd
 import type {AssetDrawdownSeries} from '../domain/asset-drawdown';
 import type {TwrObservation} from '../domain/time-weighted-return';
 import type {Sp500Benchmark} from '@/modules/quotes/application/sp500-benchmark';
-import {PORTFOLIO_BENCHMARK_LABEL} from '../domain/return-comparison';
 import {useReportingCurrency} from './reporting-currency-context';
 import {useTouchTooltip} from './use-touch-tooltip';
-import {AnalysisSeriesLegend,useAnalysisSeriesSelection,ANALYSIS_BASE_SERIES as baseSeries} from './analysis-series-legend';
+import {AnalysisSeriesLegend,useAnalysisSeriesSelection,useAnalysisBaseSeries} from './analysis-series-legend';
 export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observations:TwrObservation[];benchmark:Sp500Benchmark;asOf:string;assets?:AssetDrawdownSeries[]}){
  const { formatChartDay } = useFormatters();
 
  const intl = useIntlLocale();
 
  const tr = useT();
+ const baseSeries=useAnalysisBaseSeries();
+ const benchmarkLabel=useBenchmarkLabel();
 
  const currency=useReportingCurrency(),touch=useTouchTooltip();
  const [period,setPeriod]=useState<DrawdownPeriod>('All');
@@ -47,10 +49,10 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
   const base=DRAWDOWN_PERIODS.map(option=>maximumDrawdown(drawdownHistory(observations,benchmark.points,asOf,option)));
   return [
    {id:'portfolio',label:'Portfolio',color:baseSeries[0].color,values:base.map(row=>row.portfolio)},
-   {id:'benchmark',label:PORTFOLIO_BENCHMARK_LABEL,color:baseSeries[1].color,values:base.map(row=>row.benchmark)},
+   {id:'benchmark',label:benchmarkLabel,color:baseSeries[1].color,values:base.map(row=>row.benchmark)},
    ...assets.map(asset=>({id:asset.id,label:asset.name,color:asset.color,values:DRAWDOWN_PERIODS.map(option=>maximumSeriesDrawdown(wealthDrawdownHistory(asset.levels,asOf,option).map(point=>point.drawdown)))})),
   ];
- },[observations,benchmark.points,asOf,assets,view]);
+ },[baseSeries,benchmarkLabel,observations,benchmark.points,asOf,assets,view]);
  const available=new Set(active.filter(entry=>points.some(point=>typeof point[entry.id as keyof typeof point]==='number')).map(entry=>entry.id));
  const hasData=available.size>0;
  const inspected=useMemo(()=>{
@@ -62,7 +64,7 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
   const values=asset?wealthDrawdownHistory(asset.levels,asOf,period).map(point=>point.drawdown)
    :drawdownHistory(observations,benchmark.points,asOf,period).map(point=>point[detailId as 'portfolio'|'benchmark']);
   return {...entry,current:values.at(-1)??null,maximum:maximumSeriesDrawdown(values)};
- },[view,detailId,visible,assets,asOf,period,observations,benchmark.points]);
+ },[baseSeries,view,detailId,visible,assets,asOf,period,observations,benchmark.points]);
  const percentage=(value:number|null)=>value===null?'—':`${(Math.abs(value)<1e-8?0:value).toFixed(2)}%`;
  return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label={tr("Drawdown")}>
   <AnalysisChartControls title={tr("Drawdown")} help="Compares falls from previous highs using TWR in your reporting currency. Click a legend item to show or hide its line. Each period resets the peak at its starting point." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Drawdown period"/>
@@ -81,6 +83,6 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
     <p className="font-medium" style={{color:inspected.color}}>{inspected.id === "portfolio" || inspected.id === "benchmark" ? tr(inspected.name) : inspected.name}</p>
     {inspected.maximum===null?<p className="text-muted-foreground">{tr("Not enough data for this period.")}</p>:<div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-muted-foreground"><p>{tr("Drawdown at Period End:") + " "}<span className="font-mono">{percentage(inspected.current)}</span></p><p>{tr("Maximum Drawdown:") + " "}<span className="font-mono">{percentage(inspected.maximum)}</span></p></div>}
    </div>:null}
-  </> : <AnalysisSummaryTable caption={`Maximum drawdown in ${currency} for each full chart period. Includes Portfolio, S&P 500 and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
+  </> : <AnalysisSummaryTable caption={`Maximum drawdown in ${currency} for each full chart period. Includes Portfolio, the selected benchmark and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
  </section>;
 }

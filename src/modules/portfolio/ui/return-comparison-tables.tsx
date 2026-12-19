@@ -1,4 +1,5 @@
 "use client";
+import { useBenchmarkLabel } from "./benchmark-context";
 import { useT, useIntlLocale } from "@/lib/i18n/provider";
 
 import { RiskHelp } from "./risk-help";
@@ -6,7 +7,7 @@ import { useMemo, useState } from 'react';
 import type { TwrObservation } from '../domain/time-weighted-return';
 import type { MonthlyProfitability } from '../domain/overview-analytics';
 import type { Sp500Benchmark } from '@/modules/quotes/application/sp500-benchmark';
-import { monthlyReturnYears, trailingReturns, PORTFOLIO_BENCHMARK_LABEL, type ReturnComparison } from '../domain/return-comparison';
+import { monthlyReturnYears, trailingReturns, type ReturnComparison } from '../domain/return-comparison';
 import { useReportingCurrency } from './reporting-currency-context';
 
 const panel='premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7';
@@ -20,6 +21,7 @@ function ReturnCell({value,heat=false,title}:{value:number|null;heat?:boolean;ti
 }
 export function ReturnComparisonTables({observations,benchmark,rows,asOf}:{observations:TwrObservation[];benchmark:Sp500Benchmark;rows:MonthlyProfitability[];asOf:string}) {
  const tr = useT();
+ const benchmarkLabel=useBenchmarkLabel();
 
  const locale=useIntlLocale();
  const months=Array.from({length:12},(_,month)=>new Intl.DateTimeFormat(locale,{month:"short",timeZone:"UTC"}).format(new Date(Date.UTC(2024,month,1))).replace(/\.$/,""));
@@ -33,9 +35,9 @@ export function ReturnComparisonTables({observations,benchmark,rows,asOf}:{obser
    <div className="flex items-center gap-2"><h2 className="text-base font-semibold">{tr("Trailing Returns")}</h2><RiskHelp name={tr("Trailing Returns")}>{tr("Compares returns over recent periods.")}</RiskHelp></div>
    <p className="mt-1 text-xs leading-5 text-muted-foreground">{tr("TWR ·") + " "}{currency}</p>
    <div className="mt-5 max-w-full overflow-x-auto rounded-xl border border-border" tabIndex={0} role="region" aria-label={tr("Trailing returns comparison table")}>
-    <table className="w-full min-w-[1120px] border-collapse text-sm"><caption className="sr-only">{tr("Portfolio and S&P 500 total returns in") + " "}{currency}{tr(". Differences are percentage points. Multi-year returns are annualized.")}</caption>
+    <table className="w-full min-w-[1120px] border-collapse text-sm"><caption className="sr-only">{tr("Portfolio and benchmark total returns in") + " "}{currency}{tr(". Differences are percentage points. Multi-year returns are annualized.")}</caption>
      <thead className="bg-muted/40 text-muted-foreground"><tr><th scope="col" className="sticky left-0 z-10 min-w-40 bg-card px-3 py-3 text-left text-xs font-medium">{tr("Period")}</th>{trailing.map(row=><th key={row.key} scope="col" className="min-w-24 whitespace-nowrap px-3 py-3 text-right text-xs font-medium">{tr(row.label)}</th>)}</tr></thead>
-     <tbody>{options.map(option=><tr key={option.key}><th scope="row" className="sticky left-0 z-10 border-b border-border/50 bg-card px-3 py-3 text-left text-xs font-medium">{option.key==='portfolio' ? tr("My Portfolio") : option.key==='benchmark' ? tr(PORTFOLIO_BENCHMARK_LABEL) : tr("Vs. Benchmark")}</th>{trailing.map(row=><ReturnCell key={row.key} value={row[option.key]} heat title={tr("{0} to {1}{2}", {"0": String(row.from), "1": String(row.through), "2": String(row[option.key]===null?' · Insufficient history':'')})}/>)}</tr>)}</tbody>
+     <tbody>{options.map(option=><tr key={option.key}><th scope="row" className="sticky left-0 z-10 border-b border-border/50 bg-card px-3 py-3 text-left text-xs font-medium">{option.key==='portfolio' ? tr("My Portfolio") : option.key==='benchmark' ? tr(benchmarkLabel) : tr("Vs. Benchmark")}</th>{trailing.map(row=><ReturnCell key={row.key} value={row[option.key]} heat title={tr("{0} to {1}{2}", {"0": String(row.from), "1": String(row.through), "2": String(row[option.key]===null?' · Insufficient history':'')})}/>)}</tr>)}</tbody>
     </table>
    </div>
   </section>

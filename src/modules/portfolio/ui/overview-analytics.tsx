@@ -1,4 +1,5 @@
 "use client";
+import { useBenchmarkLabel } from "./benchmark-context";
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
@@ -14,7 +15,6 @@ import { RiskReturnVolatility } from "./risk-return-volatility";
 import { DrawdownChart } from "./drawdown-chart";
 import { QuantitativeMetricsTable } from "./quantitative-metrics-table";
 import { ReturnComparisonTables } from "./return-comparison-tables";
-import { PORTFOLIO_BENCHMARK_LABEL } from "../domain/return-comparison";
 import { useReportingCurrency } from "./reporting-currency-context";
 import { useMemo, useState } from "react";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea, type RectangleProps } from "recharts";
@@ -41,6 +41,7 @@ export function OverviewAnalytics({overview,observations,usd,benchmark,rate,labe
  const intl = useIntlLocale();
 
  const tr = useT();
+ const benchmarkLabel=useBenchmarkLabel();
 
  const currency = useReportingCurrency();
  const [profitSeries,setProfitSeries]=useState<"both"|"profit"|"realized">("both");
@@ -71,8 +72,8 @@ export function OverviewAnalytics({overview,observations,usd,benchmark,rate,labe
  const entry=payload?.[0];if(!active||!entry)return null;
  const month=entry.payload?.month;
  const label=typeof month==="string"&&/^\d{4}-\d{2}$/.test(month)?new Intl.DateTimeFormat(intl,{month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(`${month}-01`)):"";
- return <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{tr(label)}</p>{[{key:"portfolio",label:"Portfolio %",color:"#4086ff"},{key:"benchmark",label:`${tr(PORTFOLIO_BENCHMARK_LABEL)} %`,color:"#48c9db"}].map(item=><p key={item.key} className="flex items-center gap-2"><span className="size-2 rounded-full" style={{backgroundColor:item.color}}/>{tr(item.label)}<span className="ml-auto font-mono">{typeof entry.payload?.[item.key]==="number" ? percent(entry.payload[item.key]) : "—"}</span></p>)}</div>;
- }}/><Legend content={()=><div className="mt-2 flex flex-wrap justify-center gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><span className="size-2 bg-[#4086ff]"/>{tr("Portfolio %")}</span><span className="flex items-center gap-1.5"><span className="size-2 bg-[#48c9db]"/>{tr(PORTFOLIO_BENCHMARK_LABEL)} %</span></div>}/><Bar dataKey="portfolio" name={tr("Portfolio %")} fill="#4086ff" activeBar={false} isAnimationActive={false} radius={[3,3,0,0]}/><Bar dataKey="benchmark" name={`${tr(PORTFOLIO_BENCHMARK_LABEL)} %`} fill="#48c9db" activeBar={false} isAnimationActive={false} radius={[3,3,0,0]}/></BarChart></ResponsiveContainer></div>
+ return <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{tr(label)}</p>{[{key:"portfolio",label:"Portfolio %",color:"#4086ff"},{key:"benchmark",label:`${tr(benchmarkLabel)} %`,color:"#48c9db"}].map(item=><p key={item.key} className="flex items-center gap-2"><span className="size-2 rounded-full" style={{backgroundColor:item.color}}/>{tr(item.label)}<span className="ml-auto font-mono">{typeof entry.payload?.[item.key]==="number" ? percent(entry.payload[item.key]) : "—"}</span></p>)}</div>;
+ }}/><Legend content={()=><div className="mt-2 flex flex-wrap justify-center gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><span className="size-2 bg-[#4086ff]"/>{tr("Portfolio %")}</span><span className="flex items-center gap-1.5"><span className="size-2 bg-[#48c9db]"/>{tr(benchmarkLabel)} %</span></div>}/><Bar dataKey="portfolio" name={tr("Portfolio %")} fill="#4086ff" activeBar={false} isAnimationActive={false} radius={[3,3,0,0]}/><Bar dataKey="benchmark" name={`${tr(benchmarkLabel)} %`} fill="#48c9db" activeBar={false} isAnimationActive={false} radius={[3,3,0,0]}/></BarChart></ResponsiveContainer></div>
   </section>
   <section className={panel} aria-label={tr("Profit")}>
    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><h2 className="text-base font-semibold">{tr("Profit")}</h2><RiskHelp name={tr("Profit")}>{tr("Shows your total and realized gains over time.")}</RiskHelp></div><div className="flex flex-wrap" aria-label={tr("Profit period")}>{CHART_PERIODS.map(p=><button key={p.key} type="button" aria-pressed={period===p.key} className={button+(period===p.key?selected:"")} onClick={()=>setPeriod(p.key)}>{tr(p.label)}</button>)}</div></div>
@@ -81,7 +82,7 @@ export function OverviewAnalytics({overview,observations,usd,benchmark,rate,labe
   <CashHistoryChart points={cashHistory} asOf={asOf}/>
   <DividendHistoryChart payments={dividendPayments} asOf={asOf} historyStart={cashHistory[0]?.day ?? observations[0]?.day}/>
   <section className={panel} aria-label={tr("Risks")}><div className="flex items-center gap-2"><h2 className="text-base font-semibold">{tr("Risks")}</h2><RiskHelp name={tr("Risks")}>{tr("Shows how your portfolio responds to investment risk.")}</RiskHelp></div><div className="portfolio-risk-grid mt-5 grid gap-6 md:grid-cols-3">{[
-   {name:"Beta",value:risks.beta,market:1,help:`How strongly your portfolio moves with ${tr(PORTFOLIO_BENCHMARK_LABEL)}. 1 = similar sensitivity; above 1 = larger swings.`},
+   {name:"Beta",value:risks.beta,market:risks.beta===null?null:1,help:`How strongly your portfolio moves with ${tr(benchmarkLabel)}. 1 = similar sensitivity; above 1 = larger swings.`},
    {name:"Sharpe Ratio",value:risks.sharpe,market:risks.benchmarkSharpe,help:"Return above the risk-free rate for the volatility taken. Higher is better."},
    {name:"Sortino Ratio",value:risks.sortino,market:risks.benchmarkSortino,help:"Like Sharpe, but focuses on downside movements. Higher is better."}
   ].map(r=><article key={r.name} className="min-w-0"><div className="flex items-center gap-2"><h3 className="text-sm font-semibold">{tr(r.name)}</h3><RiskHelp name={r.name}>{r.help}</RiskHelp></div><RiskGauge name={r.name} value={r.value} market={r.market}/></article>)}</div><p className="mt-5 text-xs text-muted-foreground">{tr("Risk-Free Rate") + " "}{rate===null ? "—" : `${rate}%`} {" " + tr("Per Year ·") + " "}<a className="text-primary underline" href="/configuracao">{tr("Edit Rate")}</a></p></section>

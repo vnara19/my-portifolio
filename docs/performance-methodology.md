@@ -56,8 +56,20 @@ funding once. Calendar days use a 365-day year; no CAGR of TWR is substituted.
 Ambiguous roots are rejected. It does not require identical intermediate daily
 valuations, only complete funding and ending value.
 
-The benchmark is S&P 500 Total Return with reinvested distributions, converted
-to EUR at each observation date before return calculation. Its initial quote is
+The default benchmark is S&P 500 Total Return with reinvested distributions.
+Settings also offers gross 100% CDI (BCB SGS 12) and unremunerated USD cash.
+CDI requires BRL to remain enabled. Each benchmark level is converted from its
+native currency to the selected USD/EUR/BRL reporting currency at each observation
+date before return calculation. USD cash therefore has zero return in USD and
+a currency return in EUR/BRL. A zero-variance reference has unavailable beta,
+not an invented zero or one. Missing history remains unavailable.
+
+CDI compounds daily percentage factors once per published business session.
+The index value on a date incorporates the previous session’s overnight rate,
+following the B3 DI index convention; weekends do not introduce extra factors.
+Public history is cached for one hour and requests use two bounded five-year
+windows. Historical FX fills missing reference coverage without changing any
+stored trade FX. Benchmark selection does not change portfolio NAV or gains. Its initial quote is
 the closing observation before the first funded day's return, matching the
 portfolio boundary. If this boundary precedes stored acquisition FX, the missing
 reference observations are fetched from the ECB source without replacing stored
@@ -104,7 +116,7 @@ target return percentage.
 
 ## Analysis: individual holding risk and return — 10 December 2026
 
-Risk vs. Return includes Portfolio, S&P 500 and the assets still held in the
+Risk vs. Return includes Portfolio, the selected benchmark and the assets still held in the
 selected reporting month. Multiple accounts for one asset share one point;
 fully sold assets are excluded. Changing Settings reporting currency rebuilds
 asset values and external flows in USD, EUR or BRL using dated valuation FX and
@@ -213,7 +225,7 @@ inception. Missing historical prices/FX propagate as unavailable, and future
 observations are excluded. Table maximum drawdown is the most negative point of
 the corresponding complete chart curve, not its final value.
 
-Only Portfolio/S&P 500 are initially plotted; legend toggles do not affect the
+Only Portfolio/benchmark are initially plotted; legend toggles do not affect the
 table, which includes all currently held assets in every period. Asset colors
 come from the same Risk vs. Return metadata. Normalized wealth curves are reused
 from existing bulk Analysis data rather than issuing per-asset queries. Fourteen
@@ -227,14 +239,14 @@ scrolling or truncated labels. Enabling a legend item shows its name and two
 separate values below: drawdown at the selected period's end and the maximum
 (deepest) drawdown inside that period. These reuse the same curve/max helpers as
 the chart and table, with missing history remaining unavailable. Individual asset details remain pinned while enabled; disabling an asset clears
-its inspection. Portfolio/S&P 500 details are transient mouse/keyboard previews
+its inspection. Portfolio/benchmark details are transient mouse/keyboard previews
 or separately toggled via the touch information buttons. Line visibility and
 baseline detail previews are independent. No performance or FX formulas change.
 
 ## Individual holdings in Volatility — 13 December 2026
 
 Individual asset lines reuse normalized wealth in the current Settings reporting
-currency. Daily returns are sampled on the same actual S&P 500 sessions as the
+currency. Daily returns are sampled on the same actual selected-benchmark sessions as the
 portfolio: weekend moves accumulate into the next common session. Drawdown's
 virtual pre-funding point is excluded so the first actual observation matches
 the established portfolio volatility boundary. The line uses sample standard
@@ -315,3 +327,18 @@ perform exchanges. Recorded conversions retain actual amounts paid/received and
 separate fees; both currency principals are internal flows. FX spread and fees
 remain P&L, not personal funding. Visibility preferences cannot remove a currency
 with assets or history and are validated under the portfolio edit lock.
+
+## Financial audit, 19 December 2026
+
+The independent asset-volatility replay checked 5,244 plotted values per reporting
+currency. RendA+ 2065 on 27 October 2026 reproduces 234.515840856713% in USD,
+235.665628703815% in EUR and 199.643734091169% in BRL. This is sample standard
+deviation of 21 session returns annualized by sqrt(252), not a 234% price move.
+The large October changes agree with the Treasury's public CSV. Three smaller
+November stored-price differences were observed against the current origin; no
+historical quote or transaction was rewritten during the audit.
+
+The audit also identified a missing cash-FX component in the realized-profit chart
+history. The card already included cash realization. The chart now combines it
+on each cash event date, using dated operation FX and average cost, so chart and
+card share the same portfolio perimeter. Investment transaction rows are unchanged.

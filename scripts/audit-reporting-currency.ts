@@ -19,6 +19,9 @@ import {timeWeightedReturns,returnBaselineDay,type TwrObservation} from '../src/
 import {getSp500Benchmark} from '../src/modules/quotes/application/sp500-benchmark';
 import {readTreasuryBook} from '../src/modules/quotes/infrastructure/treasury';
 import {getOverviewBenchmark} from '../src/modules/portfolio/application/get-overview-benchmark';
+import {getCashState} from '../src/modules/portfolio/application/cash';
+import {getCashFx} from '../src/modules/portfolio/application/cash-valuation';
+import {cashGains,cashValuationFx} from '../src/modules/portfolio/domain/cash-reporting';
 import {getPortfolioGains} from '../src/modules/portfolio/application/get-portfolio-gains';
 
 /** Independent arithmetic oracle for linked returns and monthly population risk ratios. */
@@ -48,8 +51,10 @@ function independentRisk(rows:ReturnType<typeof monthlyProfitability>,annual:num
 
 async function main(){
  const db=getPrismaClient();assert.ok(db,'Database unavailable');
- const email=process.env.AUDIT_USER_EMAIL;assert.ok(email,'Set AUDIT_USER_EMAIL explicitly');
- const user=await db.user.findUniqueOrThrow({where:{email},select:{id:true,riskFreeRate:true}});
+ const email=process.env.AUDIT_USER_EMAIL;
+ const owners=await db.user.findMany({where:email?{email}:{months:{some:{positions:{some:{}}}}},select:{id:true,riskFreeRate:true},take:2});
+ assert.equal(owners.length,1,'Set AUDIT_USER_EMAIL explicitly when the portfolio owner is ambiguous');
+ const user=owners[0];
  const close=(a:number,b:number,tolerance=.011)=>assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tolerance,`Currency reconciliation failed: ${a} vs ${b}`);
  // Resolve the shared official origin once before comparing currency runs. A cold
  // CSV download can exceed the UI's bounded eight-second origin wait; availability
@@ -63,10 +68,16 @@ async function main(){
   const datedRate=(currency:string,day:string)=>currency==='BRL'?1:fx.filter(q=>q.symbol===currency&&q.quoteDate.toISOString().slice(0,10)<=day&&Date.parse(day)-+q.quoteDate<=7*86400000).at(-1)?.valueBrl.toNumber()??null;
   const nativeMarket=new Map<string,string>();
   for(const currency of ['USD','EUR','BRL'] as const){
+   console.log(`Checking ${currency}.`);
    const rate=currency==='BRL'?1:currency==='EUR'?month.eurRate:month.usdRate;assert.ok(rate);
    const overview=await getOverviewData(month.referenceDate,currency);assert.ok(overview);
+   console.log(`Loaded ${currency} overview.`);
    const performance=await getOverviewPerformance(overview,ledger,currency);
+   console.log(`Loaded ${currency} history.`);
    const holdings=await getHoldingsAnalytics(month,ledger,currency);
+   console.log(`Loaded ${currency} holdings.`);
+   const cash=await getCashState(),cashFx=await getCashFx();
+   const cashResult=cash?cashGains(cash.legs,performance.at(-1)!.day,currency,cashValuationFx({USD:month.usdRate??null,EUR:month.eurRate??null},cashFx,performance.at(-1)!.day)):null;
    assert.equal(overview.accountingCurrency,currency);
    close(overview.reporting.total[currency]!,overview.totalBrl/rate);
    close(overview.distribution.assets.reduce((n,p)=>n+p.valueUsd,0),overview.reporting.total[currency]!,.05);
@@ -123,6 +134,7 @@ async function main(){
      close(Object.values(point.byCurrencyReference??{}).reduce((sum,v)=>sum+v,0),point.totalReference!,.05);
     }
    }
+   const reconciled=await getPortfolioGains(month.referenceDate,rate,currency,undefined,holdings.positions);
    const rows=[];
    for(const position of holdings.positions){
     const analytics=holdings.data[position.id];
@@ -142,7 +154,7 @@ async function main(){
     if(position.valueCurrency===currency)for(const key of ['value','last','invested','unrealized','unrealizedPercent','totalGain','totalPercent','daily','dailyPercent'] as const){
      assert.equal(metrics.USD[key],metrics.native[key],`Native identity: ${key}`);
     }
-    const details=position.liquidated?null:await getPortfolioGains(month.referenceDate,rate,currency,{assetId:position.assetId,accountId:position.accountId,valuations:holdings.positions.filter(p=>p.assetId===position.assetId&&!p.liquidated)});
+    const details=position.liquidated?null:{composition:reconciled.holdingCompositions.get(`${position.accountId}:${position.assetId}`),issue:reconciled.issue};
     if(details?.composition){
      const c=details.composition;close(c.priceUsd+c.fxUsd+c.adjustmentUsd,c.totalUsd,.00001);
      close(c.totalUsd,metrics.USD.unrealized!);
@@ -150,8 +162,10 @@ async function main(){
     }
     rows.push({assetId:position.assetId,accountId:position.accountId,market:JSON.parse(market),metrics,composition:details?.composition,issue:details?.issue});
    }
-   for(const key of ['unrealized','totalGain'] as const){const field=key==='unrealized'?'unrealizedUsd':'totalUsd';if(overview.gains[field]!==null&&rows.every(r=>r.metrics.USD[key]!==null))close(rows.reduce((sum,row)=>sum+row.metrics.USD[key]!,0),overview.gains[field]!,rows.length*.0051);}
-   output.push({currency,metrics,risk,periods,monthly,performance,benchmark:convertedBenchmark,accounts:new Set(rows.map(row=>row.accountId)).size,compositionUnavailable:rows.filter(row=>!row.composition).length,overview:{total:overview.reporting.total[currency],gains:overview.gains},observations:performance.length,unavailable:rows.filter(r=>r.metrics.USD.unrealized===null).length,rows});
+   const reconciliationIssues:string[]=[];
+   for(const key of ['unrealized','totalGain'] as const){const field=key==='unrealized'?'unrealizedUsd':'totalUsd';if(overview.gains[field]!==null&&rows.every(r=>r.metrics.USD[key]!==null)){const sum=rows.reduce((sum,row)=>sum+row.metrics.USD[key]!,0)+(cashResult?.[key==='unrealized'?'unrealized':'total']??0);if(Math.abs(sum-overview.gains[field]!)>rows.length*.0051)reconciliationIssues.push(`${key}: holdings differ from portfolio by ${sum-overview.gains[field]!}`);}}
+   console.log(`Validated ${currency}: portfolio, charts, distributions and native holdings.`);
+   output.push({currency,reconciliationIssues,metrics,risk,periods,monthly,performance,benchmark:convertedBenchmark,accounts:new Set(rows.map(row=>row.accountId)).size,compositionUnavailable:rows.filter(row=>!row.composition).length,overview:{total:overview.reporting.total[currency],gains:overview.gains},observations:performance.length,unavailable:rows.filter(r=>r.metrics.USD.unrealized===null).length,rows});
   }
   const brl=output.find(row=>row.currency==='BRL')!;
   for(const result of output.filter(row=>row.currency!=='BRL')){
@@ -161,7 +175,8 @@ async function main(){
   return output;
  });
  if(process.env.AUDIT_OUTPUT)fs.writeFileSync(process.env.AUDIT_OUTPUT,JSON.stringify(report,null,2),{mode:0o600});
- console.log(JSON.stringify(report.map(r=>({currency:r.currency,holdings:r.rows.length,observations:r.observations,accounts:r.accounts,portfolioTwrAvailable:r.metrics.totalPercent!==null,riskMonths:r.risk.months,benchmarkAvailable:r.benchmark.available,compositionUnavailable:r.compositionUnavailable,unavailable:r.unavailable,validated:true}))));
+ console.log(JSON.stringify(report.map(r=>({currency:r.currency,holdings:r.rows.length,observations:r.observations,accounts:r.accounts,portfolioTwrAvailable:r.metrics.totalPercent!==null,riskMonths:r.risk.months,benchmarkAvailable:r.benchmark.available,compositionUnavailable:r.compositionUnavailable,unavailable:r.unavailable,validated:r.reconciliationIssues.length===0}))));
  await db.$disconnect();
+ assert.ok(report.every(r=>r.reconciliationIssues.length===0),JSON.stringify(report.flatMap(r=>r.reconciliationIssues.map(issue=>`${r.currency}: ${issue}`))));
 }
-main().catch(error=>{console.error(error.message);process.exitCode=1});
+main().catch(error=>{console.error(error.stack ?? error.message);process.exitCode=1});

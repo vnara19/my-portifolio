@@ -2,7 +2,7 @@ import { getReportingCurrency } from "@/modules/portfolio/application/reporting-
 import { getOverviewMarketStrip } from "@/modules/quotes/application/overview-market-strip";
 import { getPortfolioLedger } from "@/modules/portfolio/application/get-portfolio-ledger";
 import { getOverviewPerformance } from "@/modules/portfolio/application/get-overview-performance";
-import { getSp500Benchmark } from "@/modules/quotes/application/sp500-benchmark";
+import { getPortfolioBenchmark } from "@/modules/quotes/application/portfolio-benchmark";
 import { getOverviewBenchmark } from "@/modules/portfolio/application/get-overview-benchmark";
 import { AppShell } from "@/components/product/app-shell";
 import { getMonthContext } from "@/modules/portfolio/application/get-month-context";
@@ -21,7 +21,7 @@ export default async function Home({
   const { mes } = await searchParams;
   const currency = await getReportingCurrency();
   const { months, selected } = await getMonthContext(mes);
-  const [overview, selic, ledger, benchmark, marketStrip] = await Promise.all([getOverviewData(selected?.referenceDate, currency), getSelicForMonth(selected?.referenceDate), getPortfolioLedger(months), getSp500Benchmark(),getOverviewMarketStrip(selected?.referenceDate)]);
+  const [overview, selic, ledger, benchmark, marketStrip] = await Promise.all([getOverviewData(selected?.referenceDate, currency), getSelicForMonth(selected?.referenceDate), getPortfolioLedger(months), getPortfolioBenchmark(),getOverviewMarketStrip(selected?.referenceDate)]);
   const performance = await getOverviewPerformance(overview, ledger, currency);
   const reportingBenchmark = await getOverviewBenchmark(benchmark, returnBaselineDay(performance), performance.at(-1)?.day, currency);
 

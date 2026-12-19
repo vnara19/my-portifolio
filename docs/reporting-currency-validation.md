@@ -241,3 +241,30 @@ remain Not Classified; coverage of every future product is not claimed.
 Public app-icon access is tested separately from protected portfolio/API routes.
 The iPhone icon is a real PNG, with no external font/image runtime dependency.
 Browser and iPhone visual/manual confirmation remains the user's testing step.
+
+## Revalidation — 19 December 2026
+
+The read-only development audit passed in USD, EUR and BRL: 20 holdings, 957
+portfolio observations and 30 completed risk months. It reconciled current NAV,
+dated cross-currency history, independent TWR and monthly risk calculations,
+chart periods, distribution totals, native position identity, costs, open-gain
+attribution and combined holding/cash gains. The sole unavailable open composition
+is the sold holding. No transaction, cash movement or acquisition FX was changed.
+
+The realized-profit chart now includes cash-FX realization, matching the existing
+portfolio card. A ten-test cash suite covers dated realization and funding
+boundaries. All 536 unit tests, lint/types and an isolated optimized production
+build passed. Four benchmark tests include all nine native/reporting currency
+pairs, zero-variance USD cash, daily CDI compounding and stale/mixed FX rejection.
+An isolated synthetic schema verified preference ownership, CDI eligibility,
+concurrent currency changes and the BRL-disable restriction. The live public CDI
+source returned 2,509 observations through 17 December 2026.
+
+The independent asset replay checked 5,244 rolling-volatility points in each
+currency. See the methodology's RendA+ caveat: reproducing the source's October
+price jumps confirms the calculation, not the economic correctness of every
+third-party historical quote. Provider discrepancies must not be hidden by
+clamping volatility or rewriting transactions.
+
+The additive benchmark migration was applied only to verified Neon development.
+Production migration and release remain separately authorized operations.

@@ -1,6 +1,6 @@
 import { fetchYahooDailyHistory } from "../infrastructure/yahoo";
 export type BenchmarkPoint = { day: string; value: number };
-export type Sp500Benchmark = { points: BenchmarkPoint[]; source: string; available: boolean };
+export type Sp500Benchmark = { points: BenchmarkPoint[]; source: string; available: boolean; currency?: "USD" | "EUR" | "BRL" };
 let cache: { expires: number; promise: Promise<Sp500Benchmark> } | null = null;
 /** Public index data only; never sends user holdings or transactions to a provider. */
 export function getSp500Benchmark(): Promise<Sp500Benchmark> {
