@@ -10,6 +10,7 @@ import { useT } from "@/lib/i18n/provider";
 import { purchaseCost, treasuryUnitPriceFromTotal } from "../domain/purchase-cost";
 import { FieldFeedbackProvider, type FieldFeedback } from "./field-feedback";
 import { SavingsForm } from "./savings-form";
+import { CashBalanceSummary, type CashBalanceAmounts } from "./cash-balance-summary";
 import { CashMovementForm } from "./cash-movement-form";
 import type { CashCurrency } from "../domain/cash-ledger";
 import { fixedIncomeProducts, FIXED_INCOME_REGIONS, type FixedIncomeGroup } from "../domain/fixed-income-navigation";
@@ -133,6 +134,7 @@ export function PositionFormDialog({
   catalog,
   month,
   occupied,
+  cashBalances,
   onSaved,
 }: {
   open: boolean;
@@ -145,6 +147,7 @@ export function PositionFormDialog({
   month: PositionFormMonth;
 
   occupied: Set<string>;
+  cashBalances?: CashBalanceAmounts;
   onSaved: (result: EditActionResult) => void;
 }) {
 
@@ -161,6 +164,7 @@ export function PositionFormDialog({
               catalog={catalog}
               month={month}
               occupied={occupied}
+              cashBalances={cashBalances}
               onSaved={(result) => {
                 onSaved(result);
                 onOpenChange(false);
@@ -178,12 +182,14 @@ function PositionForm({
   catalog,
   month,
   occupied,
+  cashBalances,
   onSaved,
 }: {
   target: PositionFormTarget;
   catalog: EditingCatalog;
   month: PositionFormMonth;
   occupied: Set<string>;
+  cashBalances?: CashBalanceAmounts;
   onSaved: (result: EditActionResult) => void;
 }) {
  const { formatPriceBrl, formatCurrency, formatBrl } = useFormatters();
@@ -689,6 +695,7 @@ function PositionForm({
           <XIcon aria-hidden="true" size={14} weight="bold" />
         </Dialog.Close>
       </header>
+      {!editing ? <div className="mx-5 mt-3 shrink-0 sm:mx-6"><CashBalanceSummary balances={cashBalances}/></div> : null}
 
       <Tabs.Root value={tab} onValueChange={(next) => setTab(next as TabKey)} className="flex min-h-0 flex-1 flex-col">
         {editing ? <Tabs.List

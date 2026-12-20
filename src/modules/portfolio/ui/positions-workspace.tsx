@@ -229,7 +229,7 @@ export function PositionsWorkspace({
     return (
       <>
         {cash ? <div className="mx-auto w-full max-w-[1472px] px-5 sm:px-7 xl:px-12"><CashBalances data={cash} /></div> : null}
-        <EmptyPositions month={month} catalog={catalog} dividendAssets={dividendAssets} balances={cashHistory?.balances ?? []} />
+        <EmptyPositions month={month} catalog={catalog} dividendAssets={dividendAssets} balances={cashHistory?.available ? cashHistory.balances : undefined} />
         {ledger && month ? <div className="mx-auto w-full max-w-[1472px] px-5 pb-24 sm:px-7 xl:px-12"><PortfolioLedgerPanel ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} cash={cashHistory} dividendAssets={dividendAssets} /></div> : null}
         <EditToast toast={toast} onDismiss={dismissToast} onUndo={undo} undoing={isUndoing} />
       </>
@@ -339,7 +339,7 @@ export function PositionsWorkspace({
               <CurrencyCircleDollarIcon aria-hidden="true" className="text-primary" size={16} weight="duotone" />{tr("Quotes")}</Link>
 
             {canEdit ? (
-              <AddMenu onTrade={() => openForm({ mode: "add" })} assets={dividendAssets} balances={cashHistory?.balances ?? []}/>
+              <AddMenu onTrade={() => openForm({ mode: "add" })} assets={dividendAssets} balances={cashHistory?.available ? cashHistory.balances : undefined}/>
             ) : null}
 
           </div>
@@ -477,6 +477,7 @@ export function PositionsWorkspace({
           referenceDate: month.referenceDate,
         }}
         occupied={occupied}
+        cashBalances={cashHistory?.available ? cashHistory.balances : undefined}
         onSaved={notify}
       />
 
@@ -635,7 +636,7 @@ function parseDay(value: string) {
 }
 
 
-function EmptyPositions({ month, catalog, dividendAssets, balances }: { month: MonthPositions | null; catalog: EditingCatalog; dividendAssets: DividendAsset[]; balances: CashPanelData["balances"] }) {
+function EmptyPositions({ month, catalog, dividendAssets, balances }: { month: MonthPositions | null; catalog: EditingCatalog; dividendAssets: DividendAsset[]; balances?: CashPanelData["balances"] }) {
  const { formatMonthCompact } = useFormatters();
 
  const tr = useT();
@@ -712,6 +713,7 @@ function EmptyPositions({ month, catalog, dividendAssets, balances }: { month: M
             referenceDate: month.referenceDate,
           }}
           occupied={new Set()}
+          cashBalances={balances}
           onSaved={(result) =>
             setToast({ id: ++sequence.current, tone: result.ok ? "success" : "error", message: result.message })
           }

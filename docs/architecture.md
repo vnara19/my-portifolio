@@ -1988,3 +1988,10 @@ only enabled currencies with a strictly positive Decimal balance are offered.
 Destinations remain enabled currencies other than the source. Editing historical
 conversions retains its original currency linkage; backend dated replay and the
 portfolio edit lock continue to enforce solvency and concurrent-spend protection.
+
+A shared compact cash summary appears below the Cash/Conversion dialog heading
+and below the new-trade dialog heading, independently of the selected asset. It
+lists every enabled currency in native units, including zero balances. Dialogs
+reuse the current cash snapshot already loaded by Positions; no additional quote,
+FX or balance request is introduced. Unavailable balance data stays unavailable.
+The dividend form, asset detail screens and existing asset-edit forms are unchanged.
