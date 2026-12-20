@@ -342,3 +342,26 @@ The audit also identified a missing cash-FX component in the realized-profit cha
 history. The card already included cash realization. The chart now combines it
 on each cash event date, using dated operation FX and average cost, so chart and
 card share the same portfolio perimeter. Investment transaction rows are unchanged.
+
+## Verified coupon calendars — 20 December 2026
+
+A broker's next coupon date plus a regular fixed frequency establishes the nominal
+payment cycle, independently of maturity. It does not establish a holiday-adjusted
+bank credit date, a day-count convention, tax withholding or a callable bond's
+survival until maturity. Never move a coupon to month-end to match an unrelated
+estimate. Issuer-specific early redemption and final irregular interest remain
+outside a regular cycle unless separately confirmed.
+
+An explicit `paymentSchedule` may now contain `amountPer1000: null`: its date is
+known while its amount is unavailable. Notifications still require actual manual
+receipt confirmation; unavailable amounts are not zero and never create cash.
+The bond detail omits an unverifiable gross gain calculation when a scheduled
+amount is unknown. Existing numeric schedules and regular coupon calculations
+retain their meaning. JSON contract storage and backup round trips preserve the
+nullable entries without renaming fields or changing historical formats.
+
+The development-only verified-calendar update validates the owner's supplied next
+date against the nominal cycle, preserves all historical entitlement identities,
+and fingerprints all trade/cash records plus current pending receipts. It changes
+only coupon scheduling terms. The purchase form and acquisition-interest amounts
+are unchanged; purchase-interest discrepancies require a separate owner review.

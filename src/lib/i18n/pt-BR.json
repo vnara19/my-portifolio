@@ -2001,5 +2001,6 @@
   "US dollars held without interest. Return is zero when viewed in USD.": "Dólares mantidos sem juros. O retorno é zero quando exibido em USD.",
   "Could not save the benchmark. Please try again.": "Não foi possível salvar o benchmark. Tente novamente.",
   "{0} years of completed monthly returns against {1} in the same currency.": "{0} anos de retornos mensais completos comparados com {1} na mesma moeda.",
-  "Compares return and risk for your portfolio, the selected benchmark and current holdings in your reporting currency. Uses completed monthly returns; All uses each investment’s available history.": "Compara risco e retorno da carteira, do benchmark selecionado e das posições atuais na moeda de referência. Usa retornos de meses completos; Todos considera o histórico disponível de cada investimento."
+  "Compares return and risk for your portfolio, the selected benchmark and current holdings in your reporting currency. Uses completed monthly returns; All uses each investment’s available history.": "Compara risco e retorno da carteira, do benchmark selecionado e das posições atuais na moeda de referência. Usa retornos de meses completos; Todos considera o histórico disponível de cada investimento.",
+  "The receipt could not be confirmed.": "Não foi possível confirmar o recebimento."
 }

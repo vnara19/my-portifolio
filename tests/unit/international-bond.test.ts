@@ -152,3 +152,23 @@ test('explicit broker payment estimates use only supplied dates and scale to the
  assert.deepEqual(scheduledBondCoupons(terms,'2026-12-31','2030-06-20','5000'),[{date:'2027-06-30',amount:'100.775'}]);
  assert.deepEqual(scheduledBondCoupons(terms,'2027-07-01','2030-06-20','10000'),[]);
 });
+
+
+test("verified coupon dates with unknown amounts stay unavailable and preserve legacy schedules", () => {
+ const terms = {annualRate:'4.3',frequency:2 as const,anchorDate:'2025-12-18',dayCount:'Manual' as const,paymentSchedule:[{date:'2026-12-18',amountPer1000:'16.169'},{date:'2027-06-18',amountPer1000:null}]};
+ const parsed = internationalBondSchema.parse({...bond,valuationMode:'Cost',quotes:[],fixedCoupon:terms});
+ assert.deepEqual(scheduledBondCoupons(parsed.fixedCoupon!,'2026-12-17','2030-06-20','10000'),[{date:'2026-12-18',amount:'161.69'},{date:'2027-06-18',amount:null}]);
+ assert.deepEqual(scheduledBondCoupons(terms,'2027-06-18','2030-06-20','10000'),[]);
+ assert.deepEqual(readInternationalBond(JSON.parse(JSON.stringify(parsed))),parsed);
+});
+
+test('semiannual coupon dates follow the verified cycle rather than maturity or month end', () => {
+ const terms = {annualRate:'4.3',frequency:2 as const,anchorDate:'2025-12-18',dayCount:'Manual' as const,accrualStartDate:'2025-06-18'};
+ const schedule=scheduledBondCoupons(terms,'2026-12-20','2030-06-20','10000');
+ assert.deepEqual(schedule.slice(0,4).map(row=>row.date),['2027-06-18','2027-12-18','2028-06-18','2028-12-18']);
+ assert.equal(schedule.at(-1)?.date,'2030-06-18');
+ assert.ok(schedule.every(row=>!row.date.endsWith('-20')&&!row.date.endsWith('-30')&&!row.date.endsWith('-31')));
+ const april=scheduledBondCoupons({...terms,annualRate:'4.5',anchorDate:'2025-10-12',accrualStartDate:'2025-04-14'},'2026-12-20','2030-04-12','10000');
+ assert.deepEqual(april.slice(0,2).map(row=>row.date),['2027-04-12','2027-10-12']);
+ assert.equal(april.at(-1)?.date,'2030-04-12');
+});

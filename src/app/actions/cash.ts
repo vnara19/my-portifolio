@@ -8,7 +8,7 @@ import { requireMutationUser } from "@/modules/auth/session";
 import { getUserDb, SCOPED_USER } from "@/lib/user-db";
 import { CASH_CURRENCIES, cashDecimal, replayCash } from "@/modules/portfolio/domain/cash-ledger";
 import { cashEnabled, cashSchemaAvailable, createCashBook, cashRate, cashReferenceRates, readCashLedger, withCashLock } from "@/modules/portfolio/application/cash";
-import { confirmCashReceipt } from "@/modules/portfolio/application/cash-receipts";
+import { confirmCashReceipt, pendingCashReceipts } from "@/modules/portfolio/application/cash-receipts";
 import { ensureDatedMonth } from "@/modules/portfolio/application/month-rollover";
 import { fetchReferenceFxLatest } from "@/modules/quotes/infrastructure/frankfurter";
 import type { EditActionResult } from "./edit-month";
@@ -66,17 +66,21 @@ export async function confirmCashReceiptAction(input: unknown): Promise<EditActi
   try {
     const db = (await getUserDb())!, data = parsed.data;
     if (await db.cashMovement.findFirst({ where: { sourceKey: data.key } })) return { ok: true, message: "This receipt has already been confirmed." };
-    const pending = (await getCashNotifications()).find(row => row.key === data.key);
+    const candidates = data.key.startsWith("COUPON:") || data.key.startsWith("REDEMPTION:")
+      ? await pendingCashReceipts(db, new Date().toISOString().slice(0, 10))
+      : await getCashNotifications();
+    const pending = candidates.find(row => row.key === data.key);
     if (!pending) throw new Error("This pending receipt is no longer available.");
     const receivedCurrency = pending.kind === "DIVIDEND" ? currency.parse(data.currency ?? pending.currency) : pending.currency;
     await prepareRates(data.date, [receivedCurrency]);
     const month = await ensureDatedMonth(data.date);
     if (pending.kind === "DIVIDEND") {
       await saveDividend(month.id, { assetId: pending.assetId, date: data.date, currency: receivedCurrency, amount: data.amount, requestId: pending.requestId, note: "" }, undefined, pending.scheduledOn);
-      refreshCash(); return { ok: true, message: "Dividend confirmed. Cash is now available." };
+      return { ok: true, message: "Dividend confirmed. Cash is now available." };
     }
     const result = await confirmCashReceipt(month.id, data);
-    refreshCash(); return { ok: true, message: "Receipt confirmed. Cash is now available.", undoToken: result.undoToken };
+    // The dialog closes on this response, then refreshes the dynamic pages separately.
+    return { ok: true, message: "Receipt confirmed. Cash is now available.", undoToken: result.undoToken };
   } catch (error) { unstable_rethrow(error); return { ok: false, message: error instanceof Error ? error.message : "The receipt could not be confirmed." }; }
 }
 

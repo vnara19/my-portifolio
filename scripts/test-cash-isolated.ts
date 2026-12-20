@@ -285,7 +285,7 @@ async function main() {
       const account = await db.account.create({ data: { userId: receiver.id, institutionId: institution.id, name: "Main" } });
       const month = await db.portfolioMonth.create({ data: { userId: receiver.id, referenceDate: new Date("2026-07-01") } });
       const august = await db.portfolioMonth.create({ data: { userId: receiver.id, referenceDate: new Date("2026-08-01") } });
-      const bond = internationalBondSchema.parse({ type: "international-bond", identifier: "US105756BK57", issuer: "Test issuer", issuerCountry: "Brazil", currency: "USD", family: "Sovereign", structure: "Fixed", faceAmount: "100", totalPaid: "101", accruedInterestPaid: "1", settlementDate: "2026-01-01", maturityDate: "2026-07-01", valuationMode: "Cost", quotes: [], fixedCoupon: { annualRate: "4", frequency: 2, anchorDate: "2026-07-01", dayCount: "30/360 US", paymentSchedule: [{ date: "2026-07-01", amountPer1000: "20" }] } });
+      const bond = internationalBondSchema.parse({ type: "international-bond", identifier: "US105756BK57", issuer: "Test issuer", issuerCountry: "Brazil", currency: "USD", family: "Sovereign", structure: "Fixed", faceAmount: "100", totalPaid: "101", accruedInterestPaid: "1", settlementDate: "2026-01-01", maturityDate: "2026-07-01", valuationMode: "Cost", quotes: [], fixedCoupon: { annualRate: "4", frequency: 2, anchorDate: "2026-07-01", dayCount: "30/360 US", paymentSchedule: [{ date: "2026-07-01", amountPer1000: null }] } });
       const asset = await db.asset.create({ data: { userId: receiver.id, name: "Test bond", normalizedKey: "receipt-test", assetType: "international-bond", baseCurrency: "USD", maturityDate: new Date("2026-07-01"), fixedIncomeContract: bond } });
       const position = await db.position.create({ data: { userId: receiver.id, accountId: account.id, assetId: asset.id, portfolioMonthId: month.id, quantity: 100, totalBrl: 505 } });
       const carried = await db.position.create({ data: { userId: receiver.id, accountId: account.id, assetId: asset.id, portfolioMonthId: august.id, quantity: 100, openingQuantity: 100, totalBrl: 505 } });
@@ -295,7 +295,7 @@ async function main() {
       const pending = await pendingCashReceipts(db, "2026-07-03");
       assert.equal(pending.length, 2);
       const coupon = pending.find(row => row.kind === "COUPON")!;
-      assert.equal(coupon.expectedAmount, "2");
+      assert.equal(coupon.expectedAmount, null, "A verified date without a verified amount must not invent a payment.");
       assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(), "0", "Predicted payments cannot be spent.");
       await confirmCashReceipt(month.id, { key: coupon.key, amount: "1.5", date: "2026-07-02" });
       assert.equal((await db.position.findUniqueOrThrow({ where: { id: carried.id } })).totalBrl.toFixed(), "500", "Acquisition-interest recovery also updates later cost-valued snapshots.");

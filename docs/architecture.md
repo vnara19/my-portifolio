@@ -1973,3 +1973,18 @@ remain market quotes, rather than changing identity with the benchmark.
 
 Quote-refresh failure toasts expire after ten seconds. Details remain on Quotes;
 visible-page five-minute checks and their freshness policy are unchanged.
+
+Receipt confirmation returns its mutation result before refreshing the dynamic
+portfolio pages. The notification dialog closes on success, removes the confirmed
+item locally while fresh server notifications load, and remains dismissible during
+a slow request. Failed requests release the save state and do not imply a failed
+commit; source-key idempotency makes a retry safe. Bond receipt validation reads
+owned pending bond receipts directly instead of querying unrelated dividend
+providers. Cash receipt confirmations still capture actual date/amount FX and
+never create a second credit for the same entitlement.
+
+New conversion source pickers use the already-loaded current native cash balances:
+only enabled currencies with a strictly positive Decimal balance are offered.
+Destinations remain enabled currencies other than the source. Editing historical
+conversions retains its original currency linkage; backend dated replay and the
+portfolio edit lock continue to enforce solvency and concurrent-spend protection.

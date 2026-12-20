@@ -268,3 +268,22 @@ clamping volatility or rewriting transactions.
 
 The additive benchmark migration was applied only to verified Neon development.
 Production migration and release remain separately authorized operations.
+
+## Date-only broker coupon calendars — 20 December 2026
+
+Thirty focused bond/cash tests passed, including verified semiannual cycles whose
+coupon day differs from maturity and explicit schedules with unavailable amounts.
+The receipt-only isolated integration suite passed: unknown forecasts remain
+unspendable, the confirmed net receipt is credited once with dated FX, principal
+and acquired-interest recovery reconcile, and numeric/null schedule entries survive
+backup/restore without reopening confirmed entitlements. Lint, types and an isolated
+optimized production build passed. No form fields or default calendar behavior for
+other bonds were changed. The development calendar update additionally fingerprints
+all trade/cash records and current pending notifications before and after the edit.
+
+Receipt-flow follow-up checks cover the success close/background refresh boundary,
+releasing the save lock on failure, existing-confirmation idempotency, and filtering
+new conversion sources independently of destinations. The positive-balance filter
+uses Decimal precision, excludes zero/negative/unavailable and disabled currencies,
+and adds no extra balance/provider request. User-owned visual testing remains
+separate from the automated backend, type and production-bundle checks.

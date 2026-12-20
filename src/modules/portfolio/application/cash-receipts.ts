@@ -45,7 +45,7 @@ export async function pendingCashReceipts(tx: Prisma.TransactionClient, through:
       const start = date(moves[0].occurredOn);
       for (const coupon of scheduledBondCoupons(bond.fixedCoupon, start, bond.maturityDate, "1")) {
         const held = unitsOn(coupon.date);
-        if (held.gt(0)) add("COUPON", coupon.date, held.mul(coupon.amount).toFixed());
+        if (held.gt(0)) add("COUPON", coupon.date, coupon.amount === null ? null : held.mul(coupon.amount).toFixed());
       }
     }
     if (asset.assetType === "treasury" && asset.quoteSymbol?.includes("COM-JUROS-SEMESTRAIS:") && asset.maturityDate) {
