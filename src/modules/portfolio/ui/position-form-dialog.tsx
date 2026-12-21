@@ -727,15 +727,6 @@ function PositionForm({
           })}
         </Tabs.List> : null}
 
-        {!editing && !cashEntry && catalogAsset ? (
-          <div className="mx-5 mt-3 sm:mx-6" data-asset-existing="">
-            <StatusLine tone="success">
-              {tr("Existing asset found. Its saved classification will be used.")}
-            </StatusLine>
-          </div>
-        ) : null}
-
-
         <div className="min-h-[min(19rem,40dvh)] flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
           <PositionSection single={!editing} value="geral" className="space-y-4 outline-none">
             {editing ? (
@@ -963,7 +954,7 @@ function PositionForm({
                       <Field label={treasuryYieldLabel(selectedTreasury?.indexer)}><input aria-label={tr("Contracted annual rate")} inputMode="decimal" value={contractedRate} onChange={(event) => setContractedRate(event.target.value)} placeholder="7.23" className={inputClass} /></Field>
                     </div>
                   </> : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field label={tr("{0} price ({1})", {"0": String(side === "SELL" ? "Sale" : "Purchase"), "1": String(tradeCurrency ?? "…")})}><input aria-label={side === "SELL" ? "Sale price" : "Purchase price"} inputMode="decimal" value={purchasePrice} onChange={(event) => setPurchasePrice(event.target.value)} placeholder="0.00" className={inputClass} /></Field>
+                    <Field label={tr("{0} Price ({1})", {"0": tr(side === "SELL" ? "Sale" : "Purchase"), "1": String(tradeCurrency ?? "…")})}><input aria-label={tr(side === "SELL" ? "Sale Price" : "Purchase Price")} inputMode="decimal" value={purchasePrice} onChange={(event) => setPurchasePrice(event.target.value)} placeholder="0.00" className={inputClass} /></Field>
                     <Field label={tr("Quantity")}><input aria-label={tr("Quantity")} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="10.60" className={inputClass} /></Field>
                     <Field label={tr("Commission ({0})", {"0": String(tradeCurrency ?? "…")})}><input aria-label={tr("Commission")} inputMode="decimal" value={commission} onChange={(event) => setCommission(event.target.value)} className={inputClass} /></Field>
                     <Field label={tr("Trade date")}><DatePicker aria-label={tr("Trade date")} value={purchaseDate} onChange={setPurchaseDate} max={latestPurchaseDay} /></Field>

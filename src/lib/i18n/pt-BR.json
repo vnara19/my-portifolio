@@ -2005,5 +2005,7 @@
   "The receipt could not be confirmed.": "Não foi possível confirmar o recebimento.",
   "Taxes and Fees": "Impostos e Taxas",
   "Record the amount and date of this cash movement.": "Informe o valor e a data deste movimento de caixa.",
-  "Amount exceeds available cash.": "O valor excede o saldo disponível em caixa."
+  "Amount exceeds available cash.": "O valor excede o saldo disponível em caixa.",
+  "Purchase Price": "Preço de Compra",
+  "Sale Price": "Preço de Venda"
 }
