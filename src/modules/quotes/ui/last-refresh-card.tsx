@@ -6,20 +6,14 @@ import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/ssr";
 
 import { useQuoteRefresh } from "@/components/product/use-quote-refresh";
 import { cn } from "@/lib/utils";
-import { formatMonthCompact } from "@/modules/portfolio/presentation/portfolio-format";
-import { parseMonthParam } from "@/modules/portfolio/presentation/reference-month";
 import type { QuoteRefreshSummary } from "@/modules/quotes/domain/quote-refresh";
 import { formatRefreshDateTime } from "@/modules/quotes/presentation/refresh-time";
 
 
 export function LastRefreshCard({
   summary: serverSummary,
-  currentMonth,
-  automaticUpdates,
 }: {
   summary: QuoteRefreshSummary | null;
-  currentMonth: string;
-  automaticUpdates: boolean;
 }) {
  const tr = useT();
  const locale = useAppLocale();
@@ -61,15 +55,8 @@ export function LastRefreshCard({
               : `: ${lastRun.errorMessage ?? "the update failed."}`}
           </p>
         ) : null}
-        <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">{automaticUpdates ? tr("Scheduled updates run hourly and recalculate positions for {0}.", {"0": String(compact(currentMonth))}) : tr("Scheduled quote updates are not enabled in this preview.")}
-        </p>
       </div>
 
     </section>
   );
-}
-
-function compact(month: string) {
-  const date = parseMonthParam(month);
-  return date ? formatMonthCompact(date) : month;
 }

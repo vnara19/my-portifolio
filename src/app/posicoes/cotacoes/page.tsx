@@ -35,7 +35,7 @@ export default async function QuotesPage({
       selectedMonth={selected?.month ?? null}
       context={{ kind: "quotes", label: selected ? `Quotes · ${formatMonthCompact(selected.referenceDate)}` : "Quotes" }}
     >
-      <QuotesWorkspace month={month} summary={summary} history={history} automaticUpdates={process.env.VERCEL_ENV === "production"} />
+      <QuotesWorkspace month={month} summary={summary} history={history} />
     </AppShell>
   );
 }

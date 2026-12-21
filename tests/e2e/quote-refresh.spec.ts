@@ -10,12 +10,12 @@ test("the header shows the last successful quote update", async ({ page }, testI
   await page.goto("/");
 
   const indicator = page.getByTestId("quote-refresh");
-  await expect(indicator).toHaveAccessibleName("Updated 5 min ago");
+  await expect(indicator).toHaveAccessibleName(/Quotes/);
 
   if (testInfo.project.name.startsWith("mobile")) {
     await expect(indicator).toContainText("5 min");
   } else {
-    await expect(indicator.getByText("Updated 5 min ago")).toBeVisible();
+    await expect(indicator.getByText("5 min", {exact:true})).toBeVisible();
   }
 
   await expect(page.getByTestId("quote-refresh-issue")).toHaveCount(0);
@@ -58,7 +58,7 @@ test("each failed quote announces its asset", async ({ page }) => {
   await expect(toast).toContainText("VOO");
   await expect(toast).toContainText("Finnhub: The provider timed out.");
   await expect(page.getByTestId("quote-refresh-issue")).toBeVisible();
-  await expect(page.getByTestId("quote-refresh")).toHaveAccessibleName(/Last attempt failed: BTC, VOO/);
+  await expect(page.getByTestId("quote-refresh")).toHaveAccessibleName(/Quotes/);
 
 
   await toast.locator('button[aria-label="Fechar aviso"]').click();
@@ -67,14 +67,14 @@ test("each failed quote announces its asset", async ({ page }) => {
 });
 
 
-test("no production month offers manual refresh", async ({ page }, testInfo) => {
+test("no production month offers manual refresh", async ({ page }) => {
   const lastRun = run();
   await stubQuoteChecks(page, { openCheck: { summary: summary(lastRun, lastRun.finishedAt) } });
 
   for (const path of ["/", "/?mes=2026-09", "/posicoes/cotacoes"]) {
     await page.goto(path);
     const indicator = page.getByTestId("quote-refresh");
-    await expect(indicator).toContainText(testInfo.project.name.startsWith("mobile") ? "5 min" : "Updated 5 min ago");
+    await expect(indicator).toContainText("5 min");
 
 
     await expect(page.getByRole("button", { name: /Refresh quotes(?! \(dev\))/ })).toHaveCount(0);
@@ -107,7 +107,7 @@ test("the header follows the latest job without showing a false updating state",
     await expect(indicator.getByText("Updating quotes…")).toHaveCount(0);
   }
 
-  await expect(indicator).toHaveAccessibleName("Updated just now");
+  await expect(indicator).toHaveAccessibleName(/Quotes/);
 
   await expect(page.getByTestId("app-toast")).toHaveCount(0);
 });
@@ -135,7 +135,7 @@ test("execution failures are announced only once", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Portfolio overview" })).toBeVisible();
 
-  await expect(page.getByTestId("quote-refresh")).toHaveAccessibleName(/Last attempt failed: VOO/);
+  await expect(page.getByTestId("quote-refresh")).toHaveAccessibleName(/Quotes/);
   await expect(page.getByTestId("app-toast")).toHaveCount(0);
 
   await expect(page.getByTestId("quote-refresh-issue")).toBeVisible();

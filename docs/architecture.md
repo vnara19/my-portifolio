@@ -1995,3 +1995,22 @@ lists every enabled currency in native units, including zero balances. Dialogs
 reuse the current cash snapshot already loaded by Positions; no additional quote,
 FX or balance request is introduced. Unavailable balance data stays unavailable.
 The dividend form, asset detail screens and existing asset-edit forms are unchanged.
+
+## Quote navigation and display — 21 December 2026
+
+The shared header quote link presents a currency icon and numeric update age (minimum 1 min), with its
+full label on hover/focus. Its current-request fallback uses the same component.
+The existing visible-page opening check and five-minute interval remain unchanged,
+including deduplication, provider TTLs, failure backoff and hidden-page behavior.
+Phone Quotes access remains in the profile menu. The duplicate Positions link was
+removed; search, class chips and selector filters now share one responsive flow.
+
+The Last Update card no longer infers scheduler status from VERCEL_ENV. This flag
+was not proof of an active unattended job. No external scheduler was activated;
+the owner explicitly accepts updates resuming when the application is open.
+The optional Neon hourly configuration and manual GitHub workflow are untouched.
+BTC still uses the existing dated reference conversion for its primary USD display;
+only its auxiliary BRL caption was removed. Provider keys, observation timestamps,
+quote dates and stored prices remain unchanged. Failure details remain in history
+and accessible tooltip/screen-reader text; only the row's source caption is shorter.
+Update History renders closed by default, preserving its existing pagination.

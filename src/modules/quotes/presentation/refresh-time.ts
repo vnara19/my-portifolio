@@ -47,3 +47,11 @@ export function describeRefreshTime(iso: string, now: number, locale: AppLocale 
   const day = dayFormat.format(date);
   return { long: tr("Updated on {0} at {1}", {0: day, 1: time}), short: day, absolute };
 }
+
+/** Compact elapsed age for the header, with a one-minute minimum. */
+export function compactRefreshAge(iso: string, now: number): string {
+  const minutes = Math.max(1, Math.floor((now - new Date(iso).getTime()) / MINUTE));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} d`;
+}

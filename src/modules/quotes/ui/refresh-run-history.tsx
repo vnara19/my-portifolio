@@ -74,14 +74,15 @@ export function RefreshRunHistory({
   };
 
   return (
-    <section className="premium-panel mt-6 overflow-hidden rounded-[24px]" aria-labelledby="run-history-title">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/60 px-5 py-4 sm:px-6">
+    <details className="group premium-panel mt-6 overflow-hidden rounded-[24px]" aria-labelledby="run-history-title">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-transparent px-5 py-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 group-open:border-border/60 sm:px-6 [&::-webkit-details-marker]:hidden">
+        <CaretDownIcon aria-hidden="true" size={14} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"/>
         <ListChecksIcon aria-hidden="true" className="text-primary" size={17} weight="duotone" />
         <h2 id="run-history-title" className="text-sm font-semibold text-foreground">{tr("Update History")}</h2>
         <span data-testid="run-history-count" className="text-[11px] text-muted-foreground">
           {total} {total === 1 ? tr("update") : tr("updates")} {" " + tr("in") + " "}{monthLabel}
         </span>
-      </div>
+      </summary>
 
       {runs.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-muted-foreground sm:px-6">
@@ -109,7 +110,7 @@ export function RefreshRunHistory({
           </button>
         </div>
       ) : null}
-    </section>
+    </details>
   );
 }
 

@@ -30,7 +30,6 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   ArrowsDownUpIcon,
-  CurrencyCircleDollarIcon,
   MagnifyingGlassIcon,
   TableIcon,
   XIcon,
@@ -331,13 +330,6 @@ export function PositionsWorkspace({
         <div className="flex flex-col items-start gap-3 sm:items-end lg:ml-auto">
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
 
-            <Link prefetch={false}
-              href={`/posicoes/cotacoes?mes=${toMonthParam(month.referenceDate)}`}
-              aria-label={tr("Monthly quotes")}
-              className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card/70 px-3.5 text-xs font-semibold text-foreground outline-none transition-colors hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-ring/50"
-            >
-              <CurrencyCircleDollarIcon aria-hidden="true" className="text-primary" size={16} weight="duotone" />{tr("Quotes")}</Link>
-
             {canEdit ? (
               <AddMenu onTrade={() => openForm({ mode: "add" })} assets={dividendAssets} balances={cashHistory?.available ? cashHistory.balances : undefined}/>
             ) : null}
@@ -346,8 +338,32 @@ export function PositionsWorkspace({
         </div>
       </header>
       {cash ? <CashBalances data={cash} /> : null}
-      <section aria-label={tr("Filters")} className="mt-6 space-y-3">
-        <div className="holdings-quick-filters flex flex-wrap items-center gap-2">
+      <section aria-label={tr("Filters")} className="mt-6 flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:contents">
+          <label className="relative flex h-10 min-w-0 flex-1 items-center sm:h-8 sm:w-[152px] sm:flex-none">
+            <span className="sr-only">{tr("Search positions")}</span>
+            <MagnifyingGlassIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 text-muted-foreground sm:left-2.5"
+              size={14}
+            />
+            <input
+              type="search"
+              value={filters.search}
+              onChange={(event) => void setQuery({ q: event.target.value || null })}
+              placeholder={tr("Search positions")}
+              className="h-10 w-full rounded-xl border border-border bg-card/60 pr-2.5 pl-9 text-xs text-foreground outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring/50 sm:h-8 sm:rounded-lg sm:pl-8"
+            />
+          </label>
+          <PositionsFilterSheet
+            className="sm:hidden"
+            groups={filterGroups}
+            resultCount={sortedPositions.length}
+            additionalActiveCount={filters.classes.length}
+            onClear={clearFilters}
+          />
+        </div>
+        <div className="holdings-quick-filters flex w-full flex-wrap items-center gap-2 sm:contents">
           {QUICK_CLASSES.filter((assetClass) => options.classes.includes(assetClass)).map((assetClass) => {
             const active = filters.classes.includes(assetClass);
 
@@ -370,32 +386,6 @@ export function PositionsWorkspace({
             );
           })}
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="relative flex h-10 min-w-0 flex-1 items-center sm:h-8 sm:min-w-[200px] sm:max-w-[280px]">
-            <span className="sr-only">{tr("Search positions")}</span>
-            <MagnifyingGlassIcon
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 text-muted-foreground sm:left-2.5"
-              size={14}
-            />
-            <input
-              type="search"
-              value={filters.search}
-              onChange={(event) => void setQuery({ q: event.target.value || null })}
-              placeholder={tr("Search positions")}
-              className="h-10 w-full rounded-xl border border-border bg-card/60 pr-2.5 pl-9 text-xs text-foreground outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring/50 sm:h-8 sm:rounded-lg sm:pl-8"
-            />
-          </label>
-
-          <PositionsFilterSheet
-            className="sm:hidden"
-            groups={filterGroups}
-            resultCount={sortedPositions.length}
-            additionalActiveCount={filters.classes.length}
-            onClear={clearFilters}
-          />
-
           <div className="hidden sm:contents">
             <MultiSelectFilter label={tr("Product Type")} options={options.types} selected={filters.types} onChange={(next) => void setQuery({ tipo: next })} />
             <MultiSelectFilter label={tr("Market")} options={options.markets} selected={filters.markets ?? []} onChange={(next) => void setQuery({ mercado: next })} />
@@ -413,7 +403,6 @@ export function PositionsWorkspace({
 
 
           </div>
-        </div>
       </section>
 
       <section className="holdings-panel premium-panel mt-5 rounded-[24px]" aria-label={tr("Positions for the reporting month")}>

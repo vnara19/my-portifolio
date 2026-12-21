@@ -99,3 +99,12 @@ Transaction summaries separate trades, cash and dividends. Phone transaction row
 place edit/delete actions beside the date with 40px touch targets, preserving all
 financial fields in the compact two-column record grid. These are presentation
 changes only; no transaction, cash or performance calculation changes.
+
+Positions filters share a wrapping row in this order: compact position search,
+colored asset-class chips, then selectable filters. Phone search/filter controls
+retain their own row and the existing chip grid. Quotes has one compact header
+link (currency icon and numeric update age, with a one-minute minimum), with a descriptive hover/focus tooltip;
+phone access stays in the account menu. Positions exposes Add without a second
+Quotes button. Quote records use one main name/value, concise provider names and
+accurate success/failure markers. Update History is a closed native disclosure by
+default and remains keyboard accessible.

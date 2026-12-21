@@ -1,4 +1,5 @@
 import { getBenchmarkPreference } from "@/modules/portfolio/application/benchmark-preference";
+import { QuoteStatusLink } from "./quote-status-link";
 import { BenchmarkProvider } from "@/modules/portfolio/ui/benchmark-context";
 import { getServerT } from "@/lib/i18n/server";
 import { getCurrencySettings, getEnabledCurrencySettings } from "@/modules/portfolio/application/currency-settings";
@@ -80,7 +81,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
             <div className="flex shrink-0 items-center gap-2 col-start-3 row-start-1 justify-self-end">
 
               <span className="contents max-sm:hidden">
-                <Suspense fallback={<span role="status" className="flex h-9 items-center rounded-xl border border-border px-3 text-xs text-muted-foreground">{tr("Checking quotes…")}</span>}>
+                <Suspense fallback={<QuoteStatusLink label="—" description={`${tr("Quotes")} · ${tr("Checking quotes…")}`} checking/>}>
                   <QuoteStatus />
                 </Suspense>
               </span>

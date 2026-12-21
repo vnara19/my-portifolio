@@ -36,12 +36,10 @@ export function QuotesWorkspace({
   month,
   summary,
   history,
-  automaticUpdates,
 }: {
   month: MonthQuotesView | null;
   summary: QuoteRefreshSummary | null;
   history: QuoteRunHistoryPage | null;
-  automaticUpdates: boolean;
 }) {
  const { formatMonthCompact } = useFormatters();
 
@@ -103,7 +101,7 @@ export function QuotesWorkspace({
         </div>
       </header>
 
-      {month.isCurrent ? <LastRefreshCard summary={summary} currentMonth={month.currentMonth} automaticUpdates={automaticUpdates} /> : null}
+      {month.isCurrent ? <LastRefreshCard summary={summary} /> : null}
 
       <section className="premium-panel mt-6 overflow-hidden rounded-[24px]" aria-labelledby="month-quotes-title">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/60 px-5 py-4 sm:px-6">
@@ -173,8 +171,6 @@ function QuoteRow({
  const tr = useT();
 
   const symbolLabel = quoteDisplayName(row.symbol,row.assets);
-  const currencyName = row.symbol === "USD" ? "US Dollar" : row.symbol === "EUR" ? "Euro" : null;
-  const subtitle = currencyName ?? (row.symbol === "BTC" ? "Bitcoin" : null);
 
   return (
     <tr data-testid="quote-row" className="align-top transition-colors duration-150 hover:bg-white/[0.018]">
@@ -183,16 +179,6 @@ function QuoteRow({
           <span className="text-sm font-semibold text-foreground">{symbolLabel}</span>
 
         </p>
-        {subtitle ? <p className="mt-1 max-w-[340px] text-[11px] leading-snug text-muted-foreground">{subtitle}</p> : null}
-        <p className="mt-0.5 text-[10px] text-muted-foreground/80">
-          {row.quantities.length > 0 ? `${row.quantities.length} ${row.quantities.length === 1 ? "Position" : "Positions"}` : currencyName ? tr("Reporting Currency") : tr("No Active Positions")}
-        </p>
-        <div className="mt-1.5 md:hidden">
-          <QuoteOrigin row={row} />
-        </div>
-        <div className="mt-1 lg:hidden">
-          <LastResult row={row} compact />
-        </div>
       </td>
       <td
         data-label={tr("Value")}
@@ -205,15 +191,10 @@ function QuoteRow({
             <span className="font-mono text-xs font-medium whitespace-nowrap text-foreground sm:text-sm">
               {row.valueBrl === null ? <span className="text-muted-foreground">{tr("No quote")}</span> : row.symbol === "BTC" ? usdRate !== null && usdRate > 0 ? formatCurrency(row.valueBrl / usdRate, "USD") : tr("USD rate unavailable") : row.symbol === "USD" || row.symbol === "EUR" ? `1 ${row.symbol} = ${formatPriceBrl(row.valueBrl)}` : formatPriceBrl(row.valueBrl)}
             </span>
-            {row.valueBrl !== null && row.symbol === "BTC" ? (
-              <span className="mt-1 block text-[10px] text-muted-foreground" title={tr("Conversion uses the exchange rate for this reporting month.")}>
-                {tr("BTC/BRL: {0}", {"0": String(formatPriceBrl(row.valueBrl))})}
-              </span>
-            ) : null}
           </>
 
       </td>
-      <td className="hidden px-4 py-4 md:table-cell">
+      <td data-label={tr("Quote Date")} className="hidden px-4 py-4 md:table-cell">
         <QuoteOrigin row={row} />
       </td>
       <td
@@ -229,7 +210,7 @@ function QuoteRow({
           </>
         )}
       </td>
-      <td className="hidden px-4 py-4 pr-5 lg:table-cell sm:pr-6">
+      <td data-label={tr("Last Update")} className="hidden px-4 py-4 pr-5 lg:table-cell sm:pr-6">
         <LastResult row={row} />
       </td>
     </tr>
@@ -268,7 +249,7 @@ function QuoteOrigin({ row }: { row: MonthQuoteRow }) {
   }
 
   if (row.quoteDate) {
-    return <span className="text-[11px] whitespace-nowrap text-foreground/85"><span className="md:hidden">{tr("Quote Date:") + " "}</span>{formatDay(row.quoteDate)}</span>;
+    return <span className="text-[11px] whitespace-nowrap text-foreground/85">{formatDay(row.quoteDate)}</span>;
   }
 
   return (
@@ -296,21 +277,16 @@ function LastResult({ row, compact = false }: { row: MonthQuoteRow; compact?: bo
 
   return (
     <div data-testid={compact ? undefined : "quote-last-result"} className="flex items-start gap-1.5">
-      {ok ? (
-        <CheckCircleIcon aria-hidden="true" className="mt-px shrink-0 text-primary" size={13} weight="fill" />
-      ) : (
-        <WarningCircleIcon aria-hidden="true" className="mt-px shrink-0 text-destructive" size={13} weight="fill" />
-      )}
       <div className="min-w-0 text-[11px] leading-snug">
         <p className={ok ? "text-foreground/85" : "text-destructive"}>
           {result.source === "inclusion" ? tr("Added") : ok ? tr("Updated") : tr("Failed")} {" " + tr("on")}{" "}
           <LocalDateTime iso={result.fetchedAt} />
         </p>
 
-        <p className={cn("text-muted-foreground wrap-anywhere", compact && "max-w-[260px]")}>
+        <p title={ok ? undefined : result.errorMessage ?? undefined} className={cn("mt-1 flex items-center gap-1.5 text-muted-foreground", compact && "max-w-[260px]")}>
           {providerLabel(result.provider)}
-          {result.source === "inclusion" ? " " + tr("· when adding the position") : null}
-          {ok ? null : `: ${result.errorMessage ?? "failure without a description."}`}
+          {ok ? <CheckCircleIcon aria-hidden="true" className="shrink-0 text-primary" size={13} weight="fill"/> : <WarningCircleIcon aria-hidden="true" className="shrink-0 text-destructive" size={13} weight="fill"/>}
+          {!ok&&result.errorMessage?<span className="sr-only">{result.errorMessage}</span>:null}
         </p>
       </div>
     </div>
