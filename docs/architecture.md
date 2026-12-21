@@ -1998,7 +1998,7 @@ The dividend form, asset detail screens and existing asset-edit forms are unchan
 
 ## Quote navigation and display — 21 December 2026
 
-The shared header quote link presents a currency icon and numeric update age (minimum 1 min), with its
+The shared header quote link presents a circular refresh icon in a stable neutral color and numeric update age (minimum 1 min), with its
 full label on hover/focus. Its current-request fallback uses the same component.
 The existing visible-page opening check and five-minute interval remain unchanged,
 including deduplication, provider TTLs, failure backoff and hidden-page behavior.
