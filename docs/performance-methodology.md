@@ -365,3 +365,10 @@ date against the nominal cycle, preserves all historical entitlement identities,
 and fingerprints all trade/cash records plus current pending receipts. It changes
 only coupon scheduling terms. The purchase form and acquisition-interest amounts
 are unchanged; purchase-interest discrepancies require a separate owner review.
+
+Manual cash taxes and fees are portfolio expenses rather than external withdrawals.
+Their negative native cash leg reduces NAV and TWR and releases the average-cost
+cash basis. Cash realized P&L recognizes the expense once at its captured dated FX,
+in addition to any FX gain/loss on the units spent. External funding totals remain
+limited to deposits and withdrawals; no expense is attributed to an individual
+holding without an explicit investment linkage.

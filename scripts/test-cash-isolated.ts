@@ -138,6 +138,17 @@ async function main() {
       assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("EUR")?.toFixed(), "0", "An earlier same-day exchange funds the trade.");
       await undoChange(euroBuy.undoToken);
       await withCashLock(async tx => { await tx.cashMovement.delete({ where: { id: exchange.id } }); });
+      const cost = await db.cashMovement.create({ data: { userId: user.id, kind: "TAX_FEE", occurredOn: new Date("2026-01-02"), currency: "USD", amount: 5, fxBrl: 5, usdRateBrl: 5, eurRateBrl: 6, note: "Broker custody fee" } });
+      let costEdit = editableCashMovement(cost)!;
+      assert.ok(costEdit);
+      await assert.rejects(() => changeCashMovement(costEdit.id, costEdit.revision, { date: "2026-01-02", amount: "500" }), /Insufficient USD/);
+      assert.equal((await db.cashMovement.findUniqueOrThrow({where:{id:cost.id}})).amount.toFixed(), "5");
+      await changeCashMovement(costEdit.id, costEdit.revision, { date: "2026-01-02", amount: "6", note: "Corrected fee" });
+      costEdit = editableCashMovement(await db.cashMovement.findUniqueOrThrow({where:{id:cost.id}}))!;
+      await changeCashMovement(costEdit.id, costEdit.revision, null);
+      await db.cashMovement.create({ data: { userId: user.id, kind: "TAX_FEE", occurredOn: new Date("2026-01-02"), currency: "USD", amount: 5, fxBrl: 5, usdRateBrl: 5, eurRateBrl: 6, note: "Broker custody fee" } });
+      assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(), "35");
+      console.log("PASS: isolated taxes/fees debit, insufficient-balance rollback, edit and delete.");
       const backup = await exportBackup(); assert.ok(backup); assert.equal(backup.version, 7);
       assert.equal(parseBackup({ ...backup, version: 6 }).file.version, 7, "Version-6 cash backups remain readable.");
       const legacy = { ...backup, version: 5, tables: Object.fromEntries(Object.entries(backup.tables).filter(([key]) => key !== "cashBooks" && key !== "cashMovements")) };
@@ -147,9 +158,12 @@ async function main() {
         assert.equal(await otherDb.cashMovement.count(), 0);
         assert.equal(await otherDb.position.findUnique({ where: { id: position.id } }), null);
         await restoreBackup(backup, { trustedSharedQuotes: true });
-        assert.equal(replayCash((await readCashLedger(otherDb)).legs).balances.get("USD")?.toFixed(), "40");
+        assert.equal(replayCash((await readCashLedger(otherDb)).legs).balances.get("USD")?.toFixed(), "35");
+        assert.equal((await otherDb.cashMovement.findFirstOrThrow({where:{kind:"TAX_FEE"}})).note, "Broker custody fee");
       });
       assert.equal(await db.positionTransaction.count(), 1, "Restoring another user never replaces this user's holdings.");
+      console.log("PASS: cash expense notes and amounts survive isolated backup restore without changing the source holdings.");
+
     });
     if (!process.argv.includes("--declared-only") && !process.argv.includes("--dividends-only") && !process.argv.includes("--currency-only") && !process.argv.includes("--receipts-only")) console.log("PASS: isolated funding, rollback, undo, concurrency and legacy backup checks.");
     const dividendUser = await isolated.user.create({ data: { name: "Dividend test", enabledCurrencies: ["USD","EUR","BRL"], email: `dividend-${randomUUID()}@example.invalid` } });

@@ -55,3 +55,8 @@ test('dividend export uses the actual receipt currency rather than the security 
  assert.ok(csv.includes('"Dividend","0"'));
  assert.ok(csv.includes('"EUR","10"'));
 });
+
+test('cash taxes and fees retain their distinct expense type and native amount',()=>{
+ const csv=transactionsCsv([],[],[{date:'2026-01-02',currency:'USD',side:'Taxes and Fees',amount:'-5'}]);
+ assert.ok(csv.includes('"USD","Taxes and Fees","","","","2026-01-02","USD","5"'));
+});

@@ -79,7 +79,7 @@ export function cashGains(legs: CashLeg[], on: string, target: CashCurrency, fx:
       if (spent.gt(state.units) || state.units.lte(0)) return null;
       const released = state.cost.mul(spent).div(state.units);
       realized = realized.plus(spent.mul(rate).minus(released));
-      if (leg.id.endsWith(":fee")) realized = realized.minus(spent.mul(rate));
+      if (leg.expense || leg.id.endsWith(":fee")) realized = realized.minus(spent.mul(rate));
       state.units = state.units.minus(spent); state.cost = state.cost.minus(released);
     }
     states.set(leg.currency, state);

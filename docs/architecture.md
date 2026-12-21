@@ -2014,3 +2014,26 @@ only its auxiliary BRL caption was removed. Provider keys, observation timestamp
 quote dates and stored prices remain unchanged. Failure details remain in history
 and accessible tooltip/screen-reader text; only the row's source caption is shorter.
 Update History renders closed by default, preserving its existing pagination.
+
+## Cash action menu and expenses — 21 December 2026
+
+Add uses one trigger without a dropdown caret. Cash opens a nested menu with
+Deposit, Withdrawal, Taxes and Fees, and Convert Currency. The chosen action
+opens its own form without a second movement selector. All cash forms accept
+notes; conversion history exposes the recorded note. Available balances and
+enabled-currency restrictions remain shared with the existing forms.
+
+Manual TAX_FEE cash movements use the existing string kind and note storage;
+an additive check-constraint migration permits the new kind without rewriting
+historical data. They debit their
+native currency, replay dated solvency, and remain editable/deletable with the
+existing revision and ownership checks. They are internal expenses, not external
+withdrawals: NAV/TWR include the debit and cash P&L recognizes the expense once,
+with the operation's captured FX. Funding totals exclude these costs. CSV export
+includes their native amount and distinct expense transaction type. Backup
+restore validates the same derived cash legs, including the expense marker.
+
+Cash withdrawals and expenses select only enabled currencies with positive native
+balances, like conversions. Deposits offer every enabled currency. The form checks
+the entered principal against the displayed balance; the server independently
+replays dated balances under lock and rejects any negative cash boundary.

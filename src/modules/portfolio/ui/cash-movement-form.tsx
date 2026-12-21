@@ -17,16 +17,16 @@ import { FieldFeedbackProvider } from "./field-feedback";
 function validAmount(value: string, allowZero = false) {
   try { const amount = cashDecimal(normalizeLocaleNumberInput(value) ?? ""); return allowZero ? amount.gte(0) : amount.gt(0); } catch { return false; }
 }
-export function CashMovementForm({ currency, formId, onSaved, onPendingChange, onValidationChange, edit, conversion = false }: {
+export function CashMovementForm({ currency, formId, onSaved, onPendingChange, onValidationChange, edit, conversion = false, movementKind = "DEPOSIT", balances }: {
   currency: CashCurrency; formId: string; onSaved: (result: EditActionResult) => void;
   onPendingChange: (pending: boolean) => void; onValidationChange: (issues: string[]) => void;
-  edit?: EditableCashMovement; conversion?: boolean;
+  balances?: {currency: CashCurrency; amount: string}[]; edit?: EditableCashMovement; conversion?: boolean; movementKind?: "DEPOSIT" | "WITHDRAWAL" | "TAX_FEE";
 }) {
  const tr = useT();
 
   const { enabled } = useCurrencySettings();
   const codes = enabled.map(value => ({ value, label: value }));
-  const [kind, setKind] = useState(edit?.kind ?? (conversion ? "EXCHANGE" : "DEPOSIT")), [date, setDate] = useState(edit?.date ?? new Date().toISOString().slice(0, 10));
+  const [kind] = useState(edit?.kind ?? (conversion ? "EXCHANGE" : movementKind)), [date, setDate] = useState(edit?.date ?? new Date().toISOString().slice(0, 10));
   const [amount, setAmount] = useState(edit?.amount ?? ""), [received, setReceived] = useState(edit?.toAmount ?? ""), [fee, setFee] = useState(edit?.fee ?? "");
   const [toCurrency, setToCurrency] = useState<CashCurrency>(edit?.toCurrency ?? (enabled.find(code => code !== currency) ?? currency)), [feeCurrency, setFeeCurrency] = useState(edit?.feeCurrency ?? currency);
   const [note, setNote] = useState(edit?.note ?? "");
@@ -34,8 +34,10 @@ export function CashMovementForm({ currency, formId, onSaved, onPendingChange, o
   const [error, setError] = useState<string | null>(null), [pending, start] = useTransition();
   const exchange = kind === "EXCHANGE", today = new Date().toISOString().slice(0, 10);
   const amountLabel = exchange ? "Amount paid" : "Amount";
+  const balance = balances?.find(row => row.currency === currency)?.amount;
+  const withinBalance = edit || kind === "DEPOSIT" || balance === undefined || !validAmount(amount) || cashDecimal(normalizeLocaleNumberInput(amount)!).lte(cashDecimal(balance));
   const fields = {
-    [amountLabel]: { valid: validAmount(amount) },
+    [amountLabel]: { valid: validAmount(amount) && Boolean(withinBalance) },
     Date: { valid: /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date && date <= today },
     ...(exchange ? { "Receive currency": { valid: toCurrency !== currency && enabled.includes(toCurrency) }, "Amount received": { valid: validAmount(received) }, ...(fee.trim() ? { Fee: { valid: validAmount(fee, true) } } : {}) } : {}),
   };
@@ -46,22 +48,22 @@ export function CashMovementForm({ currency, formId, onSaved, onPendingChange, o
     event.preventDefault(); if (issues.length || pending) return;
     setError(null);
     start(async () => {
-      const data = { kind, currency, date, amount: normalizeLocaleNumberInput(amount)!, requestId, ...(!exchange ? { note: note.trim() } : edit?.note !== undefined ? { note: edit.note } : {}),
+      const data = { kind, currency, date, amount: normalizeLocaleNumberInput(amount)!, requestId, note: note.trim(),
         ...(exchange ? { toCurrency, toAmount: normalizeLocaleNumberInput(received)!, feeCurrency, fee: fee.trim() ? normalizeLocaleNumberInput(fee)! : "0" } : {}) };
       const result = edit ? await editCashMovementAction({ ...data, id: edit.id, revision: edit.revision }) : await saveCashMovementAction(data);
       if (result.ok) onSaved(result); else setError(result.message);
     });
   }}>
-    {edit || conversion ? <p className="text-xs text-muted-foreground">{kind === "DEPOSIT" ? tr("Deposit") : kind === "WITHDRAWAL" ? tr("Withdrawal") : tr("Currency exchange")} · {currency}</p> : <Field label={tr("Movement")}><Picker aria-label={tr("Cash movement type")} value={kind} onValueChange={value => setKind(value as typeof kind)} options={[{ value: "DEPOSIT", label: "Deposit" }, { value: "WITHDRAWAL", label: "Withdrawal" }]} /></Field>}
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={`${amountLabel} (${currency})`}><input aria-label={tr("Cash amount")} className={inputClass} inputMode="decimal" value={amount} placeholder="500.00" onChange={event => setAmount(event.target.value)} /></Field>
       <Field label={tr("Date")}><DatePicker aria-label={tr("Cash date")} value={date} onChange={setDate} max={today} /></Field>
     </div>
     {exchange ? <>
       <div className="grid gap-4 sm:grid-cols-2"><Field label={tr("Receive in")}>{edit ? <input className={inputClass} readOnly aria-label={tr("Receive currency")} value={toCurrency} /> : <Picker aria-label={tr("Receive currency")} value={toCurrency} onValueChange={value => setToCurrency(value as CashCurrency)} options={codes.filter(row => row.value !== currency)} />}</Field><Field label={tr("Amount received ({0})", {"0": String(toCurrency)})}><input aria-label={tr("Amount received")} className={inputClass} inputMode="decimal" value={received} placeholder="500.00" onChange={event => setReceived(event.target.value)} /></Field></div>
-      <div className="grid gap-4 sm:grid-cols-2"><Field label={tr("Fee (optional)")}><input aria-label={tr("Exchange fee")} className={inputClass} inputMode="decimal" value={fee} placeholder="0.00" onChange={event => setFee(event.target.value)} /></Field><Field label={tr("Fee currency")}><Picker aria-label={tr("Exchange fee currency")} value={feeCurrency} onValueChange={value => setFeeCurrency(value as CashCurrency)} options={codes} /></Field></div>
+      <div className="grid gap-4 sm:grid-cols-2"><Field label={tr("Fee")}><input aria-label={tr("Exchange fee")} className={inputClass} inputMode="decimal" value={fee} placeholder="0.00" onChange={event => setFee(event.target.value)} /></Field><Field label={tr("Fee currency")}><Picker aria-label={tr("Exchange fee currency")} value={feeCurrency} onValueChange={value => setFeeCurrency(value as CashCurrency)} options={codes} /></Field></div>
     </> : null}
-    {!exchange ? <Field label={tr("Notes (optional)")}><input aria-label={tr("Cash notes")} className={inputClass} value={note} maxLength={128} placeholder="BTC" onChange={event => setNote(event.target.value)} /></Field> : null}
+    <Field label={tr("Notes")}><input aria-label={tr("Cash notes")} className={inputClass} value={note} maxLength={128} onChange={event => setNote(event.target.value)} /></Field>
+    {!withinBalance ? <p role="alert" className="text-xs text-destructive">{tr("Amount exceeds available cash.")}</p> : null}
     {error ? <p role="alert" className="text-xs text-destructive">{tr.error(error)}</p> : null}
   </form></FieldFeedbackProvider>;
 }

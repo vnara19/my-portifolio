@@ -12,6 +12,8 @@ export type CashLeg = {
   /** Deposits precede trades; trades retain their explicitly recorded daily order. */
   order: number;
   external: boolean;
+  /** Explicit portfolio cost, excluded from external funding. */
+  expense?: boolean;
 };
 export class CashBalanceError extends Error {
   constructor(public readonly day: string, public readonly currency: CashCurrency, public readonly shortfall: string) {

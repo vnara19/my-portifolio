@@ -108,3 +108,9 @@ phone access stays in the account menu. Positions exposes Add without a second
 Quotes button. Quote records use one main name/value, concise provider names and
 accurate success/failure markers. Update History is a closed native disclosure by
 default and remains keyboard accessible.
+
+The Add trigger uses its plus icon and label without a redundant caret. The Cash
+submenu selects the movement before opening the form. Cash, conversion and cash
+expense forms label Notes and Fee without an optional suffix; required-field
+feedback supplies the existing red validation treatment. Conversion notes are
+available in the Conversions history alongside the monetary fields.

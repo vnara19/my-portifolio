@@ -35,13 +35,13 @@ export async function createCashBook(tx: Tx) {
 export function cashMovementLegs(row: CashMovement, order: number): CashLeg[] {
   const currency = row.currency as CashCurrency;
   if (!CASH_CURRENCIES.includes(currency)) throw new Error("Unsupported cash currency.");
-  if (!["DEPOSIT", "WITHDRAWAL", "EXCHANGE", "COUPON", "REDEMPTION", "DIVIDEND"].includes(row.kind) || row.amount.lt(0) || row.fxBrl.lte(0) || row.occurredOn.toISOString().slice(0, 10) > new Date().toISOString().slice(0, 10)) throw new Error("Invalid cash movement.");
+  if (!["DEPOSIT", "WITHDRAWAL", "EXCHANGE", "TAX_FEE", "COUPON", "REDEMPTION", "DIVIDEND"].includes(row.kind) || row.amount.lt(0) || row.fxBrl.lte(0) || row.occurredOn.toISOString().slice(0, 10) > new Date().toISOString().slice(0, 10)) throw new Error("Invalid cash movement.");
   if (row.kind === "DIVIDEND" && (!row.amount.gt(0) || !row.sourceTransactionId || !row.assetId || !row.accountId || !row.scheduledOn || !/^dividend:[0-9a-f-]{36}$/.test(row.sourceKey ?? ""))) throw new Error("A dividend requires its original investment linkage.");
   if (["COUPON", "REDEMPTION"].includes(row.kind) && (!row.sourceTransactionId || !row.assetId || !row.accountId || !row.scheduledOn || row.sourceKey !== `${row.kind}:${row.assetId}:${row.accountId}:${day(row.scheduledOn)}`)) throw new Error("A confirmed receipt requires its original investment linkage.");
   if (row.kind !== "EXCHANGE" && (!row.fee.isZero() || row.toCurrency || row.toAmount || row.toFxBrl)) throw new Error("Exchange details require a currency exchange.");
   const base = { id: `cash:${row.id}`, day: day(row.occurredOn), currency, order, external: row.kind === "DEPOSIT" || row.kind === "WITHDRAWAL" };
   if (row.kind === "EXCHANGE") return exchangeCashLegs({ ...base, from: currency, paid: row.amount.toFixed(), to: row.toCurrency as CashCurrency, received: row.toAmount!.toFixed(), feeCurrency: row.feeCurrency as CashCurrency, fee: row.fee.toFixed(), order });
-  return [{ ...base, order: row.kind === "DEPOSIT" ? -1 : order, amount: (row.kind === "WITHDRAWAL" ? row.amount.neg() : row.amount).toFixed() }];
+  return [{ ...base, order: row.kind === "DEPOSIT" ? -1 : order, expense: row.kind === "TAX_FEE", amount: (["WITHDRAWAL", "TAX_FEE"].includes(row.kind) ? row.amount.neg() : row.amount).toFixed() }];
 }
 /** Cash trade legs are derived from immutable original payments, never copied
  * into another investment position or funded from the reporting currency.

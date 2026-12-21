@@ -19,7 +19,7 @@ import { dividendInput } from "@/modules/portfolio/domain/dividends";
 const on = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value && value <= new Date().toISOString().slice(0, 10), "Enter a valid date no later than today.");
 const currency = z.enum(CASH_CURRENCIES);
 const amount = z.string().max(48).refine(value => { try { return cashDecimal(value).gte(0); } catch { return false; } }, "Enter a non-negative amount.");
-const movement = z.object({ kind: z.enum(["DEPOSIT", "WITHDRAWAL", "EXCHANGE"]), date: on, currency, amount, toCurrency: currency.optional(), toAmount: amount.optional(), feeCurrency: currency.optional(), fee: amount.optional(), requestId: z.string().uuid(), note: z.string().trim().max(128).optional() });
+const movement = z.object({ kind: z.enum(["DEPOSIT", "WITHDRAWAL", "EXCHANGE", "TAX_FEE"]), date: on, currency, amount, toCurrency: currency.optional(), toAmount: amount.optional(), feeCurrency: currency.optional(), fee: amount.optional(), requestId: z.string().uuid(), note: z.string().trim().max(128).optional() });
 async function prepareRates(date: string, codes: string[]) {
   const db = (await getUserDb())!;
   for (const code of new Set(["USD", "EUR", ...codes].filter(code => code === "USD" || code === "EUR"))) {

@@ -3,9 +3,9 @@ import type { CashMovement } from "@/generated/prisma/client";
 import { cashDecimal, replayCash, type CashCurrency } from "../domain/cash-ledger";
 import { cashEnabled, cashRate, cashReferenceRates, readCashLedger, withCashLock } from "./cash";
 
-export type EditableCashMovement = { id: string; revision: string; kind: "DEPOSIT" | "WITHDRAWAL" | "EXCHANGE"; date: string; currency: CashCurrency; amount: string; toCurrency?: CashCurrency; toAmount?: string; feeCurrency?: CashCurrency; fee?: string; note?: string };
+export type EditableCashMovement = { id: string; revision: string; kind: "DEPOSIT" | "WITHDRAWAL" | "EXCHANGE" | "TAX_FEE"; date: string; currency: CashCurrency; amount: string; toCurrency?: CashCurrency; toAmount?: string; feeCurrency?: CashCurrency; fee?: string; note?: string };
 export function editableCashMovement(row: CashMovement): EditableCashMovement | null {
-  if (row.sourceTransactionId || !["DEPOSIT", "WITHDRAWAL", "EXCHANGE"].includes(row.kind)) return null;
+  if (row.sourceTransactionId || !["DEPOSIT", "WITHDRAWAL", "EXCHANGE", "TAX_FEE"].includes(row.kind)) return null;
   const revision = createHash("sha256").update(JSON.stringify(row)).digest("hex");
   return { id: row.id, revision, kind: row.kind as EditableCashMovement["kind"], date: row.occurredOn.toISOString().slice(0, 10), currency: row.currency as CashCurrency, amount: row.amount.toFixed(), note: row.note ?? "", ...(row.toCurrency ? { toCurrency: row.toCurrency as CashCurrency, toAmount: row.toAmount!.toFixed(), feeCurrency: (row.feeCurrency ?? row.currency) as CashCurrency, fee: row.fee.toFixed() } : {}) };
 }
