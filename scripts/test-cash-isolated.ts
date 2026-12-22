@@ -1,3 +1,4 @@
+import { cashFundingOptions } from "../src/modules/portfolio/application/cash-funding-options";
 import { reconcileConfirmedCoupons } from "../src/modules/portfolio/application/reconcile-confirmed-coupons";
 import { recordMcpTrade } from "../src/modules/mcp/trade-tools";
 /** Financial writes are confined to a disposable schema. Never reset shared data. */
@@ -78,6 +79,10 @@ async function main() {
           await tx.positionTransaction.create({data:{userId:user.id,positionId:position.id,kind:"CONTRIBUTION",occurredOn:new Date("2026-01-01"),quantity:1,amountBrl:30,unitPriceBrl:30,note:"Purchase: 1 × EUR 5; commission EUR 0; FX 6 BRL/EUR."}});
         });
         await assert.rejects(buy,/Insufficient EUR/);
+        const offered = await cashFundingOptions({day:"2026-01-01",currency:"EUR",amount:"5"});
+        assert.deepEqual(offered.conversionSources,["USD"]);
+        assert.deepEqual(offered.balances,[{currency:"USD",amount:"20"}]);
+        assert.deepEqual((await cashFundingOptions({day:"2026-01-01",currency:"EUR",amount:"6500"})).conversionSources,[]);
         assert.equal(await db.positionTransaction.count(),0);
         assert.equal(await db.cashMovement.count(),1,"Cancelling a funding choice writes neither cash nor a trade.");
         const exchange=await withCashLock(async tx=>{

@@ -111,7 +111,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
     <label className="block" data-field-state={feedback ? feedback.valid ? "complete" : "required" : undefined}>
       <span className="mb-1 flex items-center justify-between gap-2 text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
         <span>{tr(englishLabel(label))}</span>
-        {feedback ? <span className={fieldFeedbackBadge({ valid: feedback.valid })} title={feedback.message}>
+        {feedback ? <span className={fieldFeedbackBadge({ valid: feedback.valid })} title={feedback.message ? tr.error(feedback.message) : undefined}>
           {feedback.valid ? <CheckCircleIcon aria-hidden="true" size={12} weight="fill" /> : <WarningCircleIcon aria-hidden="true" size={12} />}
           <span className={feedback.valid && !feedback.automatic ? "sr-only" : undefined}>{feedback.valid ? feedback.automatic ? tr("Auto-filled") : tr("Complete") : tr("Required")}</span>
         </span> : null}

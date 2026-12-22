@@ -1049,7 +1049,7 @@ function PositionForm({
             <div className="space-y-1.5" data-testid="position-form-progress">
               <p className={cn("flex items-center gap-1.5 text-[11px]", ready ? "text-primary" : "text-destructive")}>
                 {ready ? <CheckCircleIcon aria-hidden="true" size={13} weight="fill" /> : <WarningCircleIcon aria-hidden="true" size={13} />}
-                {ready ? tr("Ready to add") : activeIssues.length ? tr("{0} required {1} remaining", {"0": String(activeIssues.length), "1": String(activeIssues.length === 1 ? "field" : "fields")}) : tradeAmountIssue ?? visibleIssue?.message ?? tr("Review the details")}
+                {ready ? tr("Ready to add") : activeIssues.length ? activeIssues.length === 1 ? tr("1 required field remaining") : tr("{0} required fields remaining", {0:activeIssues.length}) : tradeAmountIssue ?? visibleIssue?.message ?? tr("Review the details")}
               </p>
             </div>
           ) : visibleIssue ? (

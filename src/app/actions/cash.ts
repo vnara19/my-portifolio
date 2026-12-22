@@ -7,7 +7,7 @@ import { unstable_rethrow } from "next/navigation";
 import { requireMutationUser } from "@/modules/auth/session";
 import { getUserDb, SCOPED_USER } from "@/lib/user-db";
 import { CASH_CURRENCIES, cashDecimal, replayCash } from "@/modules/portfolio/domain/cash-ledger";
-import { getCashState, cashEnabled, cashSchemaAvailable, createCashBook, cashRate, cashReferenceRates, readCashLedger, withCashLock } from "@/modules/portfolio/application/cash";
+import { cashEnabled, cashSchemaAvailable, createCashBook, cashRate, cashReferenceRates, readCashLedger, withCashLock } from "@/modules/portfolio/application/cash";
 import { confirmCashReceipt, pendingCashReceipts } from "@/modules/portfolio/application/cash-receipts";
 import { ensureDatedMonth } from "@/modules/portfolio/application/month-rollover";
 import { fetchReferenceFxLatest } from "@/modules/quotes/infrastructure/frankfurter";
@@ -126,12 +126,4 @@ export async function deleteDividendAction(input: unknown): Promise<EditActionRe
   if (!parsed.success) return { ok: false, message: "Choose a valid dividend." };
   try { await removeDividend(parsed.data.id, parsed.data.revision); refreshCash(); return { ok: true, message: "Dividend deleted." }; }
   catch (error) { unstable_rethrow(error); return { ok: false, message: error instanceof Error ? error.message : "The dividend could not be deleted." }; }
-}
-
-/** Load spendable native balances only when a purchase needs funding. */
-export async function getCashFundingBalancesAction(date: string) {
-  await requireMutationUser();
-  const checked = on.parse(date);
-  const state = await getCashState();
-  return [...replayCash(state?.legs ?? [],checked).balances].map(([currency,amount])=>({currency,amount:amount.toFixed()}));
 }

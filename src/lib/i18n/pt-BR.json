@@ -2018,5 +2018,10 @@
   "Loading cash balances…": "Carregando Saldos em Caixa…",
   "This coupon is no longer available.": "Este cupom não está mais disponível.",
   "This coupon's cost recovery could not be reconciled.": "Não foi possível conciliar a recuperação de custos deste cupom.",
-  "The reporting month is unavailable.": "O mês de referência não está disponível."
+  "The reporting month is unavailable.": "O mês de referência não está disponível.",
+  "1 required field remaining": "1 campo obrigatório restante",
+  "{0} required fields remaining": "{0} campos obrigatórios restantes",
+  "Insufficient Cash": "Saldo Insuficiente",
+  "Missing: {0}": "Faltam: {0}",
+  "Estimated using reference exchange rates. Confirm the actual conversion amounts and fees.": "Estimativa pelo câmbio de referência. Confirme os valores e as taxas da conversão."
 }

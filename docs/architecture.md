@@ -2040,11 +2040,15 @@ replays dated balances under lock and rejects any negative cash boundary.
 
 ## Funding choices and coupon corrections — 22 December 2026
 
-A rejected purchase retains its entered fields and offers Deposit plus Convert
-Currency when an enabled other currency has a positive native balance on the
-purchase date. Balances load on demand, only for this prompt. Both paths reuse
-the cash forms, prefill the missing amount/date, and validate minimum funding;
-conversion locks the receiving currency and requires actual paid/received values.
+A rejected purchase retains its entered fields. Its server response includes
+native balances and only the enabled currencies whose reference equivalent can
+cover the entire shortfall on the purchase date. No client-side balance request
+or progressive loading is used. If none qualifies, the prefilled deposit opens
+immediately; otherwise a compact choice shows Deposit and Convert Currency with
+the same shared secondary-button style. Conversion source choices are restricted
+to the eligible currencies. Both paths reuse the cash forms, prefill the missing
+amount/date, and validate minimum funding; conversion locks the receiving currency
+and requires actual paid/received values.
 The investment's own trading currency and execution fields are unchanged.
 Deposit confirmation still authorizes the existing atomic deposit-plus-purchase
 transaction, with optional user notes. Conversion is a separately confirmed cash
@@ -2066,3 +2070,16 @@ never rewritten to finance an edit. No schema migration is required.
 Transaction controls use white edit icons and red delete icons in every view.
 Coupon Received, Currency Exchange and liquidated-position counts use the
 reviewed bilingual labels rather than untranslated interpolated fragments.
+
+Funding eligibility uses exact Decimal comparisons without rounding balances or
+combining currencies. Foreign cross rates require a common reference fixing no
+later than the purchase date and within the existing seven-day reference window.
+Absent/stale FX offers Deposit only. This is an indicative affordability check;
+actual conversion amounts and fees still determine solvency before saving.
+
+Shared field feedback recognizes the registered English key, its display label,
+and localized unit-bearing variants. Alias resolution is memoized by language
+and key set rather than repeated for every keystroke. Invalid required controls
+show their red outline immediately in both languages; valid controls clear the
+outline, and optional fields remain neutral. Required-field counts use complete
+localized singular/plural messages.

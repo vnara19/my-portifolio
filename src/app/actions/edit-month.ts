@@ -1,6 +1,8 @@
 "use server";
 import { cashFunding as cashFundingContext, prepareCashFundingRates } from "@/modules/portfolio/application/cash";
 import { CurrencyRequiredError } from "@/modules/portfolio/domain/currency-settings";
+import { cashFundingOptions } from "@/modules/portfolio/application/cash-funding-options";
+import type { CashFundingRequest } from "@/modules/portfolio/domain/cash-funding-options";
 import { CashBalanceError } from "@/modules/portfolio/domain/cash-ledger";
 
 import { LEGACY_DEBT_PRODUCTS } from "@/modules/portfolio/presentation/asset-classification";
@@ -37,7 +39,7 @@ import { toMonthParam } from "@/modules/portfolio/presentation/reference-month";
 
 export type EditActionResult =
   | { ok: true; message: string; undoToken?: string; month?: string }
-  | { ok: false; message: string; currencyRequest?: "USD" | "EUR" | "BRL"; cashRequest?: { day: string; currency: "USD" | "EUR" | "BRL"; amount: string } };
+  | { ok: false; message: string; currencyRequest?: "USD" | "EUR" | "BRL"; cashRequest?: CashFundingRequest };
 
 const value = z.string().trim().min(1).max(40);
 // Legacy wire key remains null; strategy editing has been retired.
@@ -312,7 +314,10 @@ async function run(operation: () => Promise<EditActionResult>): Promise<EditActi
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof CurrencyRequiredError) return { ok: false, message: error.message, currencyRequest: error.currency };
-    if (error instanceof CashBalanceError) return { ok: false, message: error.message, cashRequest: { day: error.day, currency: error.currency, amount: error.shortfall } };
+    if (error instanceof CashBalanceError) {
+      const request = {day:error.day,currency:error.currency,amount:error.shortfall};
+      return {ok:false,message:error.message,cashRequest:{...request,...await cashFundingOptions(request)}};
+    }
     return {
       ok: false,
       message: error instanceof MonthEditError ? error.message : "Could not complete the operation.",

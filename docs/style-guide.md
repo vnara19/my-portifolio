@@ -120,3 +120,10 @@ including their idle state. Use Cupom Recebido, Conversão de Moedas and Liquida
 Liquidadas in Brazilian Portuguese. Funding prompts reuse cash forms rather than
 adding a payment currency to the investment form. Conversion instructions are
 not repeated above the self-labeled fields.
+
+Required-field feedback appears from the initial render and remains red until
+valid, including pretranslated labels, currency/percentage suffixes, dropdowns
+and calendars. Optional fields must not acquire required styling. Funding choices
+use equal secondary buttons and a short localized missing-amount line. Open the
+prefilled deposit directly when no single other currency can cover the shortfall;
+never add a loading stage inside the funding popup.
