@@ -1,3 +1,4 @@
+import { readRequestFiatHistory, readRequestFiatMonthSeries } from "@/modules/quotes/application/request-fiat-history";
 import {incomeMetadata} from "../domain/fixed-income-exposure";
 import { getCashState } from "./cash";
 import { getCashFx } from "./cash-valuation";
@@ -21,7 +22,7 @@ import { Prisma, type PortfolioMonthStatus } from "@/generated/prisma/client";
 import { getUserDb } from "@/lib/user-db";
 import { assetTypeOf } from "@/modules/portfolio/domain/classification";
 import { toMonthParam } from "@/modules/portfolio/presentation/reference-month";
-import { readMonthQuoteValues, readQuoteSeries } from "@/modules/quotes/application/month-quote-values";
+import { readMonthQuoteValues } from "@/modules/quotes/application/month-quote-values";
 import { addMonths, currentReferenceMonth } from "@/modules/quotes/domain/calendar";
 
 
@@ -181,11 +182,8 @@ const requestOverviewData=cache(async function requestOverviewData(referenceKey:
     // Independent quote reads share one network wait instead of three round trips.
     const [quotes, fxSeries, dailyFx] = await Promise.all([
       readMonthQuoteValues(prisma, selected.referenceDate, ["USD", "EUR", "BTC"]),
-      readQuoteSeries(prisma, ["USD", "EUR"]),
-      prisma.dailyQuote.findMany({
-        where: { symbol: { in: ["USD", "EUR"] }, quoteDate: { lt: currentReferenceMonth() } },
-        orderBy: { quoteDate: "asc" }, select: { symbol: true, quoteDate: true, valueBrl: true },
-      }),
+      readRequestFiatMonthSeries(),
+      readRequestFiatHistory().then(rows => rows.filter(row => row.quoteDate < currentReferenceMonth())),
     ]);
     let usdRate = quotes.get("USD")?.valueBrl.toNumber() ?? null;
     const btcRate = quotes.get("BTC")?.valueBrl.toNumber() ?? null;

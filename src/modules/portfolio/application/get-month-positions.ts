@@ -3,7 +3,7 @@ import { getCashState } from "./cash";
 import { getCashFx } from "./cash-valuation";
 import { cashValue, cashValuationFx } from "../domain/cash-reporting";
 import { historicalClosingValues } from "./historical-closing-values";
-import { readSavings } from "../domain/savings";
+import { readSavings } from "../domain/legacy-savings";
 import { productType, listingMarket, reviewedDebtProduct } from "../presentation/asset-classification";
 import { readFixedIncomeContract } from "../domain/brazilian-fixed-income";
 import { hasSecurityQuantity, nativePositionValue, nativeUnitPrice, valuationCurrency } from "../presentation/position-display";

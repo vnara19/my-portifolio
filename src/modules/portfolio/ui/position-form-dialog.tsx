@@ -9,7 +9,6 @@ import { useT } from "@/lib/i18n/provider";
 
 import { purchaseCost, treasuryUnitPriceFromTotal } from "../domain/purchase-cost";
 import { FieldFeedbackProvider, type FieldFeedback } from "./field-feedback";
-import { SavingsForm } from "./savings-form";
 import { CashBalanceSummary, type CashBalanceAmounts } from "./cash-balance-summary";
 import { CashMovementForm } from "./cash-movement-form";
 import type { CashCurrency } from "../domain/cash-ledger";
@@ -103,19 +102,12 @@ const POSITION_CATEGORIES = [
   { value: "fixed", label: "Fixed Income", hint: "Bonds & Bank Deposits" },
   { value: "crypto", label: "Cryptocurrency", hint: "Coins, Altcoins and Stablecoins" },
   { value: "cash", label: "Cash", hint: "USD, EUR, BRL" },
-  { value: "savings", label: "Savings", hint: "Savings Accounts" },
 ] as const;
 type PositionCategory = typeof POSITION_CATEGORIES[number]["value"];
 const CATEGORY_KINDS = {
   listed: ["us-market", "eu-market", "br-market"],
   fixed: ["international-bond", "fixed-income"],
 } as const satisfies Record<string, readonly AssetKind[]>;
-const SAVINGS_PRODUCTS = [
-  { country: "Ireland", value: "revolut-instant", label: "Revolut Instant Access Savings", currency: "EUR" },
-  { country: "Brazil", value: "itau-reserve", label: "Itaú Reserve", currency: "BRL" },
-] as const;
-const SAVINGS_COUNTRIES = [...new Set(SAVINGS_PRODUCTS.map(({ country }) => country))]
-  .map(country => ({ value: country, label: country }));
 
 function kindOption(value: AssetKind) {
   const { label, hint } = ASSET_KIND_DEFINITIONS[value];
@@ -216,16 +208,12 @@ function PositionForm({
   const [category, setCategory] = useState<PositionCategory | null>(null);
   const [fixedGroup,setFixedGroup] = useState<FixedIncomeGroup | null>(null);
   const [governmentCountry,setGovernmentCountry] = useState<string | null>(null);
-  const [savingsCountry, setSavingsCountry] = useState<string | null>(null);
-  const [savingsProductId, setSavingsProductId] = useState<string | null>(null);
-  const savingsProduct = SAVINGS_PRODUCTS.find(({ value }) => value === savingsProductId);
   const groupedKind = category === "listed";
   const kindLabel = category === "listed" ? "Market" : "Fixed Income Type";
   const [kind, setKind] = useState<AssetKind | null>(null);
   const bondEntry = !editing && kind === "international-bond";
-  const savingsEntry = !editing && kind === "savings";
   const cashEntry = !editing && isCashKind(kind);
-  const delegatedEntry = bondEntry || savingsEntry || cashEntry;
+  const delegatedEntry = bondEntry || cashEntry;
   const busy = isSaving || (delegatedEntry && bondSaving);
   const [verificationEpoch, setVerificationEpoch] = useState(0);
   const [assetName, setAssetName] = useState(editing?.assetName ?? "");
@@ -647,10 +635,6 @@ function PositionForm({
   const requireField = (label: string, valid: boolean) => { fieldFeedback[label] = { valid }; };
   requireField("Asset type", Boolean(editing ? assetType : category));
   if (groupedKind) requireField(kindLabel, Boolean(kind));
-  if (category === "savings") {
-    requireField("Country", Boolean(savingsCountry));
-    if (savingsCountry) requireField("Savings Product", Boolean(savingsProduct));
-  }
   if (editing) requireField("Asset name", Boolean(typedName));
   if (!editing && kind && !delegatedEntry) {
     if (fixedIncomeEntry) {
@@ -734,7 +718,7 @@ function PositionForm({
                 <Field label={tr("Asset type")}>
                   <Picker
                     aria-label={tr("Asset type")}
-                    options={ASSET_TYPES.filter((entry) => !["brl-cash", "usd-balance", "eur-balance"].includes(entry) || entry === editing.assetType).map((entry) => ({ value: entry, label: ASSET_TYPE_LABELS[entry] }))}
+                    options={ASSET_TYPES.filter((entry) => !["brl-cash", "usd-balance", "eur-balance", "savings"].includes(entry) || entry === editing.assetType).map((entry) => ({ value: entry, label: ASSET_TYPE_LABELS[entry] }))}
                     value={assetType}
                     onValueChange={(next) => { setAssetType(next as AssetType); setReviewProduct(null); }}
                   />
@@ -754,8 +738,6 @@ function PositionForm({
                       setCategory(next);
                       setFixedGroup(null);
                       setGovernmentCountry(null);
-                      setSavingsCountry(null);
-                      setSavingsProductId(null);
                       chooseKind(next === "cash" ? "usd-balance" : next === "crypto" ? next : null);
                     }}
                     placeholder={tr("Choose the type")}
@@ -768,29 +750,6 @@ function PositionForm({
                   <Field label={kindLabel}>
                     <Picker aria-label={kindLabel} options={CATEGORY_KINDS[category].map(kindOption)}
                       value={kind} onValueChange={value => chooseKind(value as AssetKind)} placeholder={tr("Choose the {0}", {"0": String(kindLabel.toLowerCase())})} />
-                  </Field>
-                ) : null}
-                {category === "savings" ? (
-                  <Field label={tr("Country")}>
-                    <Picker aria-label={tr("Country")} options={SAVINGS_COUNTRIES} value={savingsCountry} placeholder={tr("Choose the country")}
-                      onValueChange={country => {
-                        if (country === savingsCountry) return;
-                        setSavingsCountry(country);
-                        setSavingsProductId(null);
-                        chooseKind(null);
-                      }} />
-                  </Field>
-                ) : null}
-                {category === "savings" && savingsCountry ? (
-                  <Field label={tr("Savings Product")}>
-                    <Picker aria-label={tr("Savings Product")}
-                      options={SAVINGS_PRODUCTS.filter(product => product.country === savingsCountry).map(({ value, label, currency }) => ({ value, label, hint: currency }))}
-                      value={savingsProductId} placeholder={tr("Choose the savings product")} onValueChange={value => {
-                        if (value === savingsProductId) return;
-                        setBondIssues(["Savings details"]);
-                        setSavingsProductId(value);
-                        chooseKind("savings");
-                      }} />
                   </Field>
                 ) : null}
 
@@ -821,7 +780,7 @@ function PositionForm({
 
           </PositionSection>
 
-          {cashEntry ? <CashMovementForm key={kind} currency={baseCurrencyOf(kind!, null) as CashCurrency} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : savingsEntry && savingsProduct ? <SavingsForm key={savingsProduct.value} currency={savingsProduct.currency} defaultName={savingsProduct.label} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : bondEntry ? <InternationalBondForm key={fixedGroup==='government'?governmentCountry:'bonds'} governmentCountry={fixedGroup==='government'?governmentCountry??undefined:undefined} defaultIssuerCountry={governmentCountry??undefined} formId={bondFormId} month={month} account={account} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : <>
+          {cashEntry ? <CashMovementForm key={kind} currency={baseCurrencyOf(kind!, null) as CashCurrency} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : bondEntry ? <InternationalBondForm key={fixedGroup==='government'?governmentCountry:'bonds'} governmentCountry={fixedGroup==='government'?governmentCountry??undefined:undefined} defaultIssuerCountry={governmentCountry??undefined} formId={bondFormId} month={month} account={account} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : <>
           <PositionSection single={!editing} value="ativo" className="space-y-4 outline-none">
             {!editing ? <SectionHeading title={fixedIncomeEntry ? "Investment details" : kind === "treasury" ? "Purchase details" : purchaseEntry ? "Trade details" : "Enter the asset and current balance"} description={cashEntry || fixedIncomeEntry || kind === "treasury" ? null : purchaseEntry ? "Record a buy or sell. Commission is included in your gains." : "The quote is verified automatically. Then enter the quantity or balance for this position."} /> : null}
             {!editing && !kind ? (

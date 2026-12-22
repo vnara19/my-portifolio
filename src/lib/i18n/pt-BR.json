@@ -2032,5 +2032,7 @@
   "Could not save your changes. Please try again.": "Não foi possível salvar as alterações. Tente novamente.",
   "Fill Price": "Preço Executado",
   "Net Dividend": "Dividendo Líquido",
-  "All movements": "Todos os Movimentos"
+  "All movements": "Todos os Movimentos",
+  "Savings accounts are no longer supported. Record cash instead.": "Aplicações remuneradas não estão mais disponíveis. Registre o valor como caixa.",
+  "Historical Savings records are read-only.": "O histórico de aplicações remuneradas é somente para consulta."
 }

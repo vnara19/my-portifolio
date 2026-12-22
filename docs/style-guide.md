@@ -137,3 +137,11 @@ values; explicit green Save and neutral Cancel controls stay beside the field.
 Only red Delete remains at the end of each row. Failed edits remain local to the
 field and preserve the saved value. Expanded asset histories have bounded scroll
 and render only when requested. Reuse the same table and edit rules in both places.
+
+
+Inline editing must preserve the read cell's intrinsic footprint: keep the display
+content as an invisible sizing layer and position the editor/actions absolutely.
+Do not add fixed-width inputs or action buttons to normal table flow while editing.
+Main transaction scrolling chains to the page; only expanded histories have bounded
+vertical scrolling. On phones the brand mark and quote-age control remain visible
+beside compact navigation; Quotes is not duplicated inside the account menu.

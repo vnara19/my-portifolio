@@ -5,8 +5,6 @@ import { treasuryEntitlements, treasuryMarketValue } from "../domain/us-treasury
 import { brazilianNetValue } from "../domain/brazilian-net-value";
 import { MATURITY_EXIT_NOTE } from "./maturity-exits";
 import { nativeHistory, datedFx, type MoneyCurrency } from "../domain/position-money";
-import { readSavings, type Savings, type SavingsCalculation } from "../domain/savings";
-import { savingsState } from "./savings";
 import { readInternationalBond, type InternationalBond } from "../domain/international-bond";
 
 /** Assemble user-scoped position, cost and transaction history with cached public daily listing history where supported. */
@@ -77,7 +75,6 @@ export type PositionHistoryView = {
 
   transactions: PositionTransactionView[];
 
-  savings?: { terms: Savings; state: SavingsCalculation | null; error?: string };
   bond?: InternationalBond | null;
   cdi: CdiView | null;
 
@@ -356,7 +353,6 @@ export async function getPositionHistory({
       prices,
       history: asset.quoteSymbol ? await readHistoryState(asset.quoteSymbol) : null,
       transactions: transactions.filter((entry) => entry.accountId === accountId),
-      savings: readSavings(asset.fixedIncomeContract) ? await (async()=>{const terms=readSavings(asset.fixedIncomeContract)!;try{return {terms,state:await savingsState(prisma,terms,toDateKey(new Date(Math.min(+today,+lastDayOf(selected.referenceDate)))))};}catch(error){return{terms,state:null,error:error instanceof Error?error.message:"Savings could not be calculated."};}})() : undefined,
       bond: readInternationalBond(asset.fixedIncomeContract),
       cdi: asset.autoIncome && !asset.quoteSymbol ? await readCdi(accountId, assetId, selected.id, asset.maturityDate, referenceDay, transactions) : null,
       rate: rateOf(positions, accountId, selected.id, asset.autoIncome),

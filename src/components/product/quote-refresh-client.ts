@@ -22,7 +22,7 @@ const SERVER_STATE: QuoteRefreshClientState = { running: false, summary: null, p
 // month rollover. Allow its full budget plus network transit before aborting.
 export const QUOTE_OPEN_CHECK_TIMEOUT_MS = 310 * 1000;
 
-export const QUOTE_OPEN_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+export const QUOTE_OPEN_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 const RUN_NOTICE_ID = "quotes-update";
 const ANNOUNCED_RUN_KEY = "quotes:announced-run";
 

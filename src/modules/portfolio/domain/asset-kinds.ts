@@ -21,6 +21,9 @@ export const ASSET_KINDS = [
   "eur-balance",
 ] as const;
 
+/** Retain legacy taxonomy for backups; exclude retired products from new registrations. */
+export const AVAILABLE_ASSET_KINDS = ASSET_KINDS.filter(kind => kind !== "savings");
+
 export type AssetKind = (typeof ASSET_KINDS)[number];
 
 export type QuoteProvider = "finnhub" | "alpha-vantage" | "yahoo" | "coingecko" | "awesome-api" | "tesouro";

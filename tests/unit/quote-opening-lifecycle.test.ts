@@ -5,6 +5,7 @@ import {runOpenCheck,getQuoteRefreshState,QUOTE_OPEN_CHECK_TIMEOUT_MS,QUOTE_OPEN
 
 test('opening keeps one slow request active, retains failures and clears the notice after recovery',async(t)=>{
  const originalFetch=globalThis.fetch;
+ assert.equal(QUOTE_OPEN_CHECK_INTERVAL_MS,30*60_000,"Visible-page checks use the user-approved 30-minute interval.");
  let now=Date.now(),requests=0,refreshes=0;
  t.mock.method(Date,'now',()=>now);
  let shown:string|undefined,closed:string|undefined;
@@ -24,6 +25,8 @@ test('opening keeps one slow request active, retains failures and clears the not
   finish(new Response('unavailable',{status:500}));
   await new Promise(setImmediate);
   assert.equal(shown,'quotes-unreachable');assert.equal(getQuoteRefreshState().running,false);
+  now+=5*60_000;runOpenCheck(()=>refreshes++);
+  assert.equal(requests,1,"The old five-minute interval must not trigger another database check.");
   now+=QUOTE_OPEN_CHECK_INTERVAL_MS;
   runOpenCheck(()=>refreshes++);
   assert.equal(requests,2);

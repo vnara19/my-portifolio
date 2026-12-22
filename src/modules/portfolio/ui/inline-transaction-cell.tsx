@@ -25,13 +25,20 @@ export function InlineTransactionCell({value, children, label, type="number", di
     catch {setError("Could not save your changes. Please try again.");}
     finally {setBusy(false);}
   };
-  if(!editing)return <span className="inline-flex max-w-full items-center justify-end gap-1"><span className="min-w-0 break-words">{children}</span>{onSave?<button ref={trigger} type="button" className={cn(action,"text-foreground")} disabled={disabled} aria-label={tr("Edit {0}",{"0":tr(label)})} onClick={()=>{setDraft(value);setEditing(true);setError(null);}}>{type==="date"?<CalendarBlankIcon size={13} aria-hidden/>:<PencilSimpleIcon size={12} aria-hidden/>}</button>:null}</span>;
-  return <div className="inline-flex max-w-full flex-col items-end gap-1" onKeyDown={event=>{if(event.key==="Escape"&&!busy){event.stopPropagation();close();}if(event.key==="Enter"&&type!=="date"){event.preventDefault();void save();}}}>
-    <div className="flex items-center gap-0.5">
-      {type==="date"?<DatePicker initialOpen aria-label={tr(label)} value={draft} min={minDate} max={maxDate??new Date().toISOString().slice(0,10)} onChange={setDraft} disabled={busy} className="w-36"/>:<input autoFocus aria-label={tr(label)} aria-invalid={Boolean(error)} aria-describedby={error?errorId:undefined} disabled={busy} type="text" inputMode={type==="number"?"decimal":"text"} maxLength={type==="text"?maxLength:40} value={draft} onChange={event=>setDraft(event.target.value)} className={cn("h-8 w-28 min-w-0 rounded-md border bg-background px-2 text-right text-xs outline-none focus:ring-2 focus:ring-ring",error?"border-destructive":"border-primary/60",type==="text"&&"w-40 text-left")}/>}
-      <button type="button" className={cn(action,"text-primary")} aria-label={tr("Save")} disabled={busy||disabled} onClick={()=>void save()}><CheckIcon aria-hidden size={14}/></button><button type="button" className={cn(action,"text-muted-foreground")} aria-label={tr("Cancel")} disabled={busy} onClick={close}><XIcon aria-hidden size={14}/></button>
-    </div>
-    {busy?<span role="status" className="text-[10px] text-muted-foreground">{tr("Saving…")}</span>:null}
-    {error?<span id={errorId} role="alert" className="max-w-64 whitespace-normal text-left text-[11px] text-destructive">{tr.error(error)}</span>:null}
+  return <div data-inline-cell className="relative flex min-h-7 w-full min-w-0 items-center justify-end" onKeyDown={event=>{if(event.key==="Escape"&&!busy){event.stopPropagation();close();}if(event.key==="Enter"&&type!=="date"){event.preventDefault();void save();}}}>
+    <span aria-hidden={editing||undefined} className={cn("inline-flex max-w-full items-center justify-end gap-1",editing&&"invisible pointer-events-none")}>
+      <span className="min-w-0 break-words">{children}</span>
+      {onSave?<button ref={trigger} tabIndex={editing?-1:0} type="button" className={cn(action,"text-foreground")} disabled={disabled} aria-label={tr("Edit {0}",{"0":tr(label)})} onClick={()=>{setDraft(value);setEditing(true);setError(null);}}>{type==="date"?<CalendarBlankIcon size={13} aria-hidden/>:<PencilSimpleIcon size={12} aria-hidden/>}</button>:null}
+    </span>
+    {editing?<>
+      <div data-inline-editor className="absolute inset-0 z-20 min-w-0">
+        {type==="date"?<DatePicker initialOpen aria-label={tr(label)} value={draft} min={minDate} max={maxDate??new Date().toISOString().slice(0,10)} onChange={setDraft} disabled={busy} className="h-full w-full border-primary/60 bg-background"/>:<input autoFocus aria-label={tr(label)} aria-invalid={Boolean(error)} aria-describedby={error?errorId:undefined} disabled={busy} type="text" inputMode={type==="number"?"decimal":"text"} maxLength={type==="text"?maxLength:40} value={draft} onChange={event=>setDraft(event.target.value)} className={cn("h-full w-full min-w-0 rounded-md border bg-background px-2 text-right text-xs outline-none focus:ring-2 focus:ring-ring",error?"border-destructive":"border-primary/60",type==="text"&&"text-left")}/>}
+      </div>
+      <div className="absolute top-full right-0 z-40 mt-1 flex flex-col items-end gap-1 rounded-md border border-border bg-popover p-1 shadow-lg">
+        <div className="flex items-center gap-1"><button type="button" className={cn(action,"text-primary")} aria-label={tr("Save")} disabled={busy||disabled} onClick={()=>void save()}><CheckIcon aria-hidden size={14}/></button><button type="button" className={cn(action,"text-muted-foreground")} aria-label={tr("Cancel")} disabled={busy} onClick={close}><XIcon aria-hidden size={14}/></button></div>
+        {busy?<span role="status" className="whitespace-nowrap text-[10px] text-muted-foreground">{tr("Saving…")}</span>:null}
+        {error?<span id={errorId} role="alert" className="w-48 max-w-[calc(100vw-3rem)] whitespace-normal text-left text-[11px] text-destructive">{tr.error(error)}</span>:null}
+      </div>
+    </>:null}
   </div>;
 }

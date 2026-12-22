@@ -1,3 +1,5 @@
+import { readRequestFiatHistory } from "@/modules/quotes/application/request-fiat-history";
+import { cache } from "react";
 import { treasuryEntitlements } from "../domain/us-treasury-market";
 import { cashEnabled, getCashState, cashReceiptDivisor } from "./cash";
 import { recordedCashReceiptBrl } from "../domain/cash-receipt-cost";
@@ -14,22 +16,33 @@ import type { MonthPosition } from "./get-month-positions";
 
 type PositionScope = { assetId: string; accountId?: string; valuations: MonthPosition[] };
 
-/** Read only the selected user's ledger, including closed holdings, through the selected month. */
-export async function getPortfolioGains(referenceDate: Date, currentUsdRate: number | null, currency: "USD" | "EUR" | "BRL" = "USD", scope?: PositionScope, nativeValuations?: MonthPosition[]) {
-  const db = await getUserDb();
-  if (!db) return { ...unavailableGains(), composition: null, holdingCompositions: new Map<string, GainComposition>(), nativeHoldingCompositions: new Map<string, GainComposition>(), reportingMovements: [] as GainMovement[], byHolding: new Map<string, ReturnType<typeof portfolioGains>>(), byHoldingNative: new Map<string, ReturnType<typeof portfolioGains>>(), fundedCosts: new Map<string, number>(), nativeFundedCosts: new Map<string, number>(), remainingCosts: new Map<string, number>(), nativeRemainingCosts: new Map<string, number>(), fxHistory: [] as {day:string;currency:string;usdPerUnit:number}[], byAsset: [], realizedHistory: [] as {day:string;value:number}[] };
-  const filter = scope ? { assetId: scope.assetId } : {};
+/** Request-scoped deduplication only: never share a private ledger between users or renders. */
+const readGainInputs = cache(async (referenceKey: string, assetId: string | null) => {
+  const db = (await getUserDb())!;
+  const referenceDate = new Date(referenceKey);
+  const filter = assetId ? { assetId } : {};
   const end = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth() + 1, 1));
-  const [transactions, positions, rates, bondAssets] = await Promise.all([
+  return Promise.all([
     db.positionTransaction.findMany({
       where: { occurredOn: { lt: end }, position: { ...filter, portfolioMonth: { referenceDate: { lte: referenceDate } } } },
       orderBy: [{ occurredOn: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       select: { id: true, kind: true, createdAt: true, occurredOn: true, quantity: true, unitPriceBrl: true, amountBrl: true, transferId: true, note: true, position: { select: { accountId: true, assetId: true } } },
     }),
     db.position.findMany({ where: { ...filter, portfolioMonth: { referenceDate }, quantity: { gt: 0 } }, select: { accountId: true, assetId: true, quantity: true, totalBrl: true, asset: { select: { fixedIncomeContract: true, quoteSymbol: true } } } }),
-    db.dailyQuote.findMany({ where: { symbol: { in: ["USD", "EUR"] }, quoteDate: { lt: end } }, orderBy: { quoteDate: "asc" }, select: { symbol: true, quoteDate: true, valueBrl: true, provider: true, fetchedAt: true } }),
-    db.asset.findMany({ where: scope ? { id: scope.assetId } : {}, select: { id: true, name:true, ticker:true, assetType:true, quoteSymbol:true, fixedIncomeContract: true } }),
+    readRequestFiatHistory().then(rows => rows.filter(row => row.quoteDate < end)),
+    db.asset.findMany({ where: assetId ? { id: assetId } : {}, select: { id: true, name:true, ticker:true, assetType:true, quoteSymbol:true, fixedIncomeContract: true } }),
   ]);
+ });
+
+/** Read only the selected user's ledger, including closed holdings, through the selected month. */
+export async function getPortfolioGains(referenceDate: Date, currentUsdRate: number | null, currency: "USD" | "EUR" | "BRL" = "USD", scope?: PositionScope, nativeValuations?: MonthPosition[]) {
+  const db = await getUserDb();
+  if (!db) return { ...unavailableGains(), composition: null, holdingCompositions: new Map<string, GainComposition>(), nativeHoldingCompositions: new Map<string, GainComposition>(), reportingMovements: [] as GainMovement[], byHolding: new Map<string, ReturnType<typeof portfolioGains>>(), byHoldingNative: new Map<string, ReturnType<typeof portfolioGains>>(), fundedCosts: new Map<string, number>(), nativeFundedCosts: new Map<string, number>(), remainingCosts: new Map<string, number>(), nativeRemainingCosts: new Map<string, number>(), fxHistory: [] as {day:string;currency:string;usdPerUnit:number}[], byAsset: [], realizedHistory: [] as {day:string;value:number}[] };
+  const end = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth() + 1, 1));
+  const [storedTransactions, storedPositions, rates, bondAssets] = await readGainInputs(referenceDate.toISOString(), scope?.assetId ?? null);
+  // Calculation-specific adjustments must not mutate the cached database result.
+  const transactions = [...storedTransactions];
+  const positions = storedPositions.map(position => ({ ...position }));
   const closingValues = await historicalClosingValues(referenceDate, positions.flatMap(p=>p.asset.quoteSymbol?[p.asset.quoteSymbol]:[]));
   for (const position of positions) {
     const close = position.asset.quoteSymbol ? closingValues.get(position.asset.quoteSymbol) : undefined;

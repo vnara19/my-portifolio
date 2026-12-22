@@ -1,3 +1,4 @@
+import { readRequestFiatHistory } from "@/modules/quotes/application/request-fiat-history";
 import { cache } from "react";
 import { getCashState, cashReceiptDivisor } from "./cash";
 import { getCashFx } from "./cash-valuation";
@@ -47,7 +48,12 @@ async function getPerformanceHistories(overview:OverviewData|null,ledger:Portfol
     for(const id of new Set([...saved.keys(),...units.keys()]))if(Math.abs((saved.get(id)??0)-(units.get(id)??0))>1e-7){invalidMonths.add(h.month);invalidAssetMonths.add(`${id}:${h.month}`);}
   }
   const symbols=[...new Set(["USD","EUR",...assets.flatMap(a=>a.quoteSymbol?[a.quoteSymbol]:[])])];
-  const quotes=await db.dailyQuote.findMany({where:{symbol:{in:symbols}},orderBy:{quoteDate:"asc"},select:{symbol:true,quoteDate:true,valueBrl:true,baseCurrency:true,provider:true,fetchedAt:true}});
+  const assetSymbols=symbols.filter(symbol=>symbol!=="USD"&&symbol!=="EUR");
+  const [fiatQuotes,assetQuotes]=await Promise.all([
+    readRequestFiatHistory(),
+    assetSymbols.length?db.dailyQuote.findMany({where:{symbol:{in:assetSymbols}},orderBy:{quoteDate:"asc"},select:{symbol:true,quoteDate:true,valueBrl:true,baseCurrency:true,provider:true,fetchedAt:true}}):[],
+  ]);
+  const quotes=[...fiatQuotes,...assetQuotes].sort((a,b)=>+a.quoteDate-+b.quoteDate);
   const operationRates = reportingFxSeries(quotes);
   const usd=quotes.filter(q=>q.symbol==="USD").map(q=>({day:q.quoteDate.toISOString().slice(0,10),rate:q.valueBrl.toNumber()}));
   const prices=new Map(symbols.map(symbol=>[symbol,quotes.filter(q=>q.symbol===symbol).map(q=>({day:q.quoteDate.toISOString().slice(0,10),rate:q.valueBrl.toNumber(),currency:q.baseCurrency}))]));

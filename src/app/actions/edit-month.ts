@@ -31,7 +31,7 @@ import {
 import { requireMutationUser } from "@/modules/auth/session";
 import { bondDay as day, newInternationalBondSchema } from "@/modules/portfolio/domain/international-bond";
 import { brazilianFixedIncomeSchema } from "@/modules/portfolio/domain/brazilian-fixed-income";
-import { ASSET_KINDS } from "@/modules/portfolio/domain/asset-kinds";
+import { AVAILABLE_ASSET_KINDS } from "@/modules/portfolio/domain/asset-kinds";
 import { ASSET_TYPES } from "@/modules/portfolio/domain/classification";
 import { TRANSACTION_KINDS } from "@/modules/portfolio/domain/position-transactions";
 import { formatMonthCompact } from "@/modules/portfolio/presentation/portfolio-format";
@@ -74,7 +74,7 @@ const newAssetSchema = z.object({
   bondContract: newInternationalBondSchema.optional(),
   treasuryMarketRequested: z.boolean().optional(),
   name: label(80),
-  kind: z.enum(ASSET_KINDS),
+  kind: z.enum(AVAILABLE_ASSET_KINDS),
   ticker: z.string().trim().max(120).nullable(),
   maturityDate: day.nullable(),
   quoteCheckToken: z.string().min(1).max(4096).nullable(),

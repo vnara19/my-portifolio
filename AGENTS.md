@@ -56,9 +56,9 @@ history and authorship. Update current docs when implementation changes.
 
 ## Performance preferences
 
-- Preserve five-minute visible-page quote checks. Do not trade quote freshness or
-  user-facing performance for lower usage without explaining and agreeing on the
-  tradeoff. Neon must retain its original 0.25–2 CU autoscaling range, as clarified by the user on 3 December.
+- Visible-page quote checks run every 30 minutes, permanently authorized by the
+  user on 22 December 2026 to reduce Neon usage. Keep the opening/visibility checks
+  and existing provider retry rules. Further freshness tradeoffs require agreement. Neon must retain its original 0.25–2 CU autoscaling range, as clarified by the user on 3 December.
 
 ## Interface
 

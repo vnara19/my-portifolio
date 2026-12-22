@@ -241,7 +241,7 @@ export async function fixedIncomePurchaseFx(day: string) {
 
 export async function addPosition(input: { monthId: string; addition: PositionAddition; request?: { id: string; hash: string } }) {
   const newAsset = input.addition.newAsset;
-  if (newAsset?.kind === "savings") throw new MonthEditError("Use the Savings form to register a Savings investment.");
+  if (newAsset?.kind === "savings") throw new MonthEditError("Savings accounts are no longer supported. Record cash instead.");
   const cash = newAsset && isCashKind(newAsset.kind) ? newAsset : null;
   if (cash) {
     if (!cash.appliedOn || !/^\d{4}-\d{2}-\d{2}$/.test(cash.appliedOn) || !Number.isFinite(Date.parse(cash.appliedOn)) || new Date(cash.appliedOn).toISOString().slice(0, 10) !== cash.appliedOn || cash.appliedOn < "2000-01-01") throw new MonthEditError("Enter a valid balance date.");
@@ -402,8 +402,10 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
     const addition = input.addition;
     const account = await resolveAdditionAccount(transaction, addition, batch);
     const asset = await resolveAdditionAsset(transaction, addition, account, batch);
+    const selectedAssetType = (await transaction.asset.findUnique({where:{id:asset.id},select:{assetType:true}}))?.assetType;
+    if (selectedAssetType === "savings") throw new MonthEditError("Savings accounts are no longer supported. Record cash instead.");
 
-    if (!bond && (await transaction.asset.findUnique({ where: { id: asset.id }, select: { assetType: true } }))?.assetType === "international-bond") throw new MonthEditError("Use International Bonds to record a separate purchase lot.");
+    if (!bond && selectedAssetType === "international-bond") throw new MonthEditError("Use International Bonds to record a separate purchase lot.");
     const matches = positions.filter((position) => position.assetId === asset.id);
     const held = matches.find((position) => position.accountId === account.id) ?? (purchase && matches.length === 1 ? matches[0] : undefined);
     if (purchase && !held && matches.length > 1) throw new MonthEditError("This asset is held in multiple accounts. Record the transaction from the position you want to change.");
@@ -748,7 +750,7 @@ async function assertIncomeRates(
 export async function removePosition(input: { monthId: string; positionId: string }) {
   const db=await requirePrisma();
   const owned=await db.position.findFirst({where:{id:input.positionId,portfolioMonthId:input.monthId},select:{assetId:true,asset:{select:{assetType:true}}}});
-  if(owned?.asset.assetType === "savings")return (await import("./savings")).removeSavings(owned.assetId);
+  if(owned?.asset.assetType === "savings")throw new MonthEditError("Historical Savings records are read-only.");
   return withUndo(input.monthId, async (transaction, month) => {
     const linkedMovement = await transaction.positionTransaction.findFirst({
       where: {

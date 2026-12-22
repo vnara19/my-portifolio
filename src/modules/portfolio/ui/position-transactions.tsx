@@ -224,7 +224,7 @@ export function PositionTransactions({
 }
 
 
-export function RecordedTotals({ transactions }: { transactions: PositionTransactionView[] }) {
+export function RecordedTotals({ transactions, compact=false }: { transactions: PositionTransactionView[]; compact?:boolean }) {
  const tr = useT();
 
  const { formatBrl } = usePositionMoney();
@@ -245,7 +245,7 @@ export function RecordedTotals({ transactions }: { transactions: PositionTransac
   ];
 
   return (
-    <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="recorded-totals">
+    <dl className={cn("grid grid-cols-2",compact?"mt-2 gap-1.5":"mt-4 gap-2 sm:grid-cols-3")} data-testid="recorded-totals">
       {items.map((item) => (
         <div key={item.label} className="rounded-xl border border-border/70 px-3 py-2">
           <dt className="text-[10px] tracking-[0.08em] text-muted-foreground uppercase">{tr(englishLabel(item.label))}</dt>

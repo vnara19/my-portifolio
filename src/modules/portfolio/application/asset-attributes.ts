@@ -78,7 +78,7 @@ export async function applyAssetAttributes(
 
   if (asset.assetType === "international-bond") throw new AssetAttributeError("Manage this bond from its valuation panel.");
   if (next.assetType && ["brl-cash", "usd-balance", "eur-balance"].includes(next.assetType) && next.assetType !== asset.assetType) throw new AssetAttributeError("Cash-only positions are no longer supported.");
-  if (asset.assetType === "savings" && ((next.assetType && next.assetType !== "savings") || next.maturityDate || next.autoIncome)) throw new AssetAttributeError("Savings has no maturity. Manage its rates and movements in the Savings panel.");
+  if (asset.assetType === "savings" || next.assetType === "savings") throw new AssetAttributeError("Savings accounts are no longer supported. Record cash instead.");
   const name = cleanName(next.name);
   const normalizedName = normalizeKey(name);
 

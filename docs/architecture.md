@@ -72,7 +72,7 @@ skips historical backfills and global rate maintenance and signals the client to
 refresh only when quotes changed. The job uses a
 PostgreSQL execution lock, fetches due symbols and retries failures with backoff.
 Market quotes become due after five minutes; daily reference FX is checked every
-50 minutes. The authenticated visible-page check runs every five minutes and on
+50 minutes. The authenticated visible-page check runs every 30 minutes and on
 return to the tab, with the shared database lock preventing duplicate provider
 requests across users/tabs. A five-minute batched crypto price request is about
 8,928 calls in a 31-day month before retries and separate search/history requests,
@@ -2106,3 +2106,41 @@ unit price using decimal arithmetic, rejecting unsupported price precision.
 Trade notes use a URI-encoded user-note suffix, separate from canonical execution
 and FX markers. Note-only edits preserve legacy fractional-cent settlements.
 No automatic migration or historical data rewrite accompanies these UI changes.
+
+
+### 22 December 2026 — compact transactions and lower database traffic
+
+Inline transaction inputs overlay the unchanged display footprint. Calendar and
+Save/Cancel controls do not participate in table sizing. The main transaction
+list no longer contains vertical overscroll; expanded asset histories keep their
+bounded height but allow scroll chaining back to the page. Summary sections use
+compact groups and filter widths fit the full translated labels. Opening balances
+remain historical records but are not offered as movement-filter choices.
+
+The mobile header retains the portfolio mark, all three navigation destinations,
+and the quote-age button outside the account menu. Desktop structure is preserved.
+
+Savings registrations, product forms, mutation actions, automatic refresh and
+interest/tax engines have been retired for every country/currency. New asset
+schemas and classification changes reject Savings. Only read-only legacy contract
+parsing and stored taxonomy survive for backups and historical presentation. No
+asset, transaction, account, schema migration or personal backup was deleted.
+
+The user permanently approved a 30-minute visible-page quote check interval in
+place of five minutes. Initial/visibility checks share that client cooldown;
+provider freshness rules, retries and daily reference-rate semantics are unchanged.
+This supersedes earlier five-minute visible-page descriptions in this document.
+
+A single authenticated render now shares one daily USD/EUR history read and one
+monthly FX series read across cash, gains, timeline, ledger and performance.
+Original date predicates are applied by consumers. Duplicate gain-input reads for
+the same month/asset also share one result. These are React request-local caches:
+there is no persistent private cache, cross-user sharing or stale data retained
+between requests. Mutable calculation arrays/position values are copied before use.
+
+The reported Neon alert is public network transfer, not compute capacity. The
+changes reduce repeated reads and periodic checks, but cannot recover consumed
+monthly allowance or establish a guaranteed free-plan budget. No new database
+integration tests were run after the 98.5% alert. Vercel remains paused and was
+not deployed; attributing its prior CPU usage requires its Usage/Observability
+breakdown, separate from Neon transfer accounting.

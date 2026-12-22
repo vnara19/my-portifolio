@@ -44,6 +44,7 @@ export async function getEditingCatalog(): Promise<EditingCatalog> {
         select: { id: true },
       }),
       prisma.asset.findMany({
+        where: { OR: [{ assetType: null }, { assetType: { not: "savings" } }] },
         orderBy: { name: "asc" },
         select: {
           id: true,

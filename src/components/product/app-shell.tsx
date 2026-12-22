@@ -54,16 +54,16 @@ export async function AppShell({ active, months, selectedMonth, context, perform
         <header className="sticky top-0 z-30 border-b border-border/70 bg-background/88 backdrop-blur-xl">
 
 
-          <div className="app-header-row grid h-16 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-4 sm:gap-3 sm:px-6">
+          <div className="app-header-row grid h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-2 sm:h-16 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3 sm:px-6">
             {menu ?? (
               <Link prefetch={false}
                 href="/"
+                aria-label={tr("My Portfolio")}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:hidden lg:justify-self-start",
-                  active === "settings" ? "max-[419px]:hidden" : null,
+                  "inline-flex shrink-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50 justify-self-start",
                 )}
               >
-                <span className="brand-mark grid size-9 place-items-center rounded-xl text-primary-foreground">
+                <span className="brand-mark grid size-7 sm:size-9 place-items-center rounded-xl text-primary-foreground">
                   <ChartDonutIcon aria-hidden="true" size={18} weight="bold" />
                 </span>
                 <span className="hidden leading-none sm:block">
@@ -78,9 +78,9 @@ export async function AppShell({ active, months, selectedMonth, context, perform
               <MainTabs active={active} />
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 col-start-3 row-start-1 justify-self-end">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2 col-start-3 row-start-1 justify-self-end">
 
-              <span className="contents max-sm:hidden">
+              <span className="contents">
                 <Suspense fallback={<QuoteStatusLink label="—" description={`${tr("Quotes")} · ${tr("Checking quotes…")}`} checking/>}>
                   <QuoteStatus />
                 </Suspense>

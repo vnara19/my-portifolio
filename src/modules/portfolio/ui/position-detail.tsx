@@ -491,7 +491,7 @@ function PositionDetailContent({
               <Dialog.Title className="text-base font-semibold tracking-[-0.02em]">{tr("Remove") + " "}{editPosition.assetName}?
               </Dialog.Title>
 
-              <Dialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">{editPosition.assetType === "savings" ? tr("Removes this Savings registration from all reporting months. Use Withdraw Money for an actual withdrawal. Undo is available.") : tr("Deletes this position in {0}. Record an actual sale from Positions to preserve its history.", {"0": String(selectedLabel)})}</Dialog.Description>
+              <Dialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">{tr("Deletes this position in {0}. Record an actual sale from Positions to preserve its history.", {"0": String(selectedLabel)})}</Dialog.Description>
               <div className="mt-6 flex flex-wrap justify-end gap-2">
                 <Dialog.Close className={secondaryButtonClass} disabled={isDeleting}>{tr("Cancel")}</Dialog.Close>
                 <button

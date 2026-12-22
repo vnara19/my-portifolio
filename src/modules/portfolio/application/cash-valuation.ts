@@ -1,3 +1,4 @@
+import { readRequestFiatHistory } from "@/modules/quotes/application/request-fiat-history";
 import { getUserDb } from "@/lib/user-db";
 import { cache } from "react";
 import { datedObservationLookup } from "../domain/dated-observation-lookup";
@@ -10,7 +11,7 @@ import { Prisma } from "@/generated/prisma/client";
 
 export const getCashFx = cache(async (): Promise<CashFx> => {
   const db = (await getUserDb())!;
-  const rows = await db.dailyQuote.findMany({ where: { symbol: { in: ["USD", "EUR"] } }, orderBy: { quoteDate: "asc" }, select: { symbol: true, quoteDate: true, valueBrl: true, provider: true, fetchedAt: true } });
+  const rows = await readRequestFiatHistory();
   const cash = await getCashState();
   const sources = cash?.sources ?? await db.positionTransaction.findMany();
   const sourceMap = new Map(sources.map(row => [row.id, row]));

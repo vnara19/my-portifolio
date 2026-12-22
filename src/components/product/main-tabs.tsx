@@ -39,7 +39,7 @@ export function MainTabs({ active }: { active: TabKey | "none" }) {
   const withMonth = (href: string) => (month ? `${href}?mes=${month}` : href);
 
   return (
-    <nav aria-label={tr("Main navigation")} className="flex items-center gap-0.5 [&_a]:max-sm:px-2 [&_a]:max-sm:text-[11px] [&_a]:max-[359px]:px-1.5 [&_a]:max-[359px]:text-[10px] rounded-xl border border-border bg-card/70 p-1">
+    <nav aria-label={tr("Main navigation")} className="flex items-center gap-0.5 [&_a]:max-sm:px-1.5 [&_a]:max-sm:text-[11px] [&_a]:max-[379px]:px-1 [&_a]:max-[379px]:text-[10px] rounded-xl border border-border bg-card/70 p-1">
       {MAIN_TABS.map((tab) => (
         <TabLink key={tab.key} href={withMonth(tab.href)} active={tab.key === active}>
           <tab.icon aria-hidden="true" size={14} weight="duotone" className="shrink-0 max-[419px]:hidden" />

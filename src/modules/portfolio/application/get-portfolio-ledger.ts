@@ -4,7 +4,7 @@ import { getCashFx } from "./cash-valuation";
 import { cashValue, cashValuationFx } from "../domain/cash-reporting";
 import { Prisma } from "@/generated/prisma/client";
 import { getUserDb } from "@/lib/user-db";
-import { readQuoteSeries } from "@/modules/quotes/application/month-quote-values";
+import { readRequestFiatHistory, readRequestFiatMonthSeries } from "@/modules/quotes/application/request-fiat-history";
 import { automaticIncome, readTransactions, type PositionTransactionView } from "./get-position-history";
 import type { PortfolioMonthSummary } from "./get-portfolio-months";
 import { buildHistorySlots } from "../domain/position-history";
@@ -24,8 +24,8 @@ export const getPortfolioLedger = cache(async function getPortfolioLedger(months
  const db=await getUserDb();if(!db || !months.length)return null;
  const [positions,stored,series,daily,cash]=await Promise.all([
   db.position.findMany({select:{id:true,accountId:true,assetId:true,portfolioMonthId:true,quantity:true,openingQuantity:true,totalBrl:true,unitPriceBrl:true,strategy:true,calculationStartDate:true,calculatedIncomeBrl:true,incomeCalculatedThrough:true,portfolioMonth:{select:{referenceDate:true}},asset:{select:{name:true,ticker:true,assetType:true,quoteSymbol:true,baseCurrency:true}},allocations:{select:{assetClass:true,subclass:true,duration:true,weight:true}}}}),
-  readTransactions(),readQuoteSeries(db,["USD","EUR"]),
-  db.dailyQuote.findMany({where:{symbol:{in:["USD","EUR"]}},orderBy:{quoteDate:"asc"},select:{symbol:true,quoteDate:true,valueBrl:true,provider:true,fetchedAt:true}}),
+  readTransactions(),readRequestFiatMonthSeries(),
+  readRequestFiatHistory(),
   getCashState(),
  ]);
  const cashReceipts=new Map((cash?.movements??[]).flatMap(row=>row.sourceTransactionId?[[row.sourceTransactionId,row] as const]:[]));
