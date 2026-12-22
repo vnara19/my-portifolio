@@ -61,3 +61,13 @@ normal local development server in an integrated terminal using the pinned
 runtime already present next to the checkout. It needs no active Codex chat.
 Keep the terminal open while testing and use Control+C to stop the server.
 No preview or production deployment is performed by this task.
+
+## Low-usage local verification
+
+Prefer local unit tests, mocked provider/database tests and server-rendered component
+checks that do not access Neon or Vercel. Use the development database only when
+an integration check genuinely requires PostgreSQL, with disposable isolated data
+for writes. Run builds with a non-routable placeholder database URL when database
+access is unnecessary. Opening the live localhost application still reads Neon;
+local execution alone does not make those reads offline. Keep production and its
+quotas out of routine local verification.

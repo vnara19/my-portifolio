@@ -145,3 +145,9 @@ Do not add fixed-width inputs or action buttons to normal table flow while editi
 Main transaction scrolling chains to the page; only expanded histories have bounded
 vertical scrolling. On phones the brand mark and quote-age control remain visible
 beside compact navigation; Quotes is not duplicated inside the account menu.
+
+Transaction search reserves enough width for its translated placeholder. Movement
+and currency filters size to their selected labels instead of fixed character
+counts; the toolbar wraps before clipping controls. The All transaction view uses
+compact desktop spacing and bounded asset/note labels, with full text available
+on hover and in category views. Keep every monetary column and inline action.
