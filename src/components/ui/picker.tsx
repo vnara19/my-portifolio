@@ -221,7 +221,7 @@ export function Picker({
               <ComboboxItem key={item.value} value={item}>
                 <span className="min-w-0 flex-1 truncate">{optionLabel(item)}</span>
                 {item.hint ? (
-                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{item.hint}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{translateLabels ? tr(item.hint) : item.hint}</span>
                 ) : null}
               </ComboboxItem>
             )

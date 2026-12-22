@@ -2034,5 +2034,14 @@
   "Net Dividend": "Dividendo Líquido",
   "All movements": "Todos os Movimentos",
   "Savings accounts are no longer supported. Record cash instead.": "Aplicações remuneradas não estão mais disponíveis. Registre o valor como caixa.",
-  "Historical Savings records are read-only.": "O histórico de aplicações remuneradas é somente para consulta."
+  "Historical Savings records are read-only.": "O histórico de aplicações remuneradas é somente para consulta.",
+  "Stocks, ETFs, UCITS, REITs, FIIs and ETCs": "Ações, ETFs, UCITS, REITs, FIIs e ETCs",
+  "Bonds & Bank Deposits": "Títulos e Depósitos Bancários",
+  "Coins, Altcoins and Stablecoins": "Moedas, Altcoins e Stablecoins",
+  "account balance": "Saldo da Conta",
+  "Trade Details": "Detalhes da Operação",
+  "Purchase Details": "Detalhes da Compra",
+  "Corporate, Agency & Municipal": "Corporativos, de Agências e Municipais",
+  "Government & Corporate Bonds": "Títulos Públicos e Corporativos",
+  "CDB, LCI & LCA": "CDB, LCI e LCA"
 }
