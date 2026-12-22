@@ -372,3 +372,15 @@ cash basis. Cash realized P&L recognizes the expense once at its captured dated 
 in addition to any FX gain/loss on the units spent. External funding totals remain
 limited to deposits and withdrawals; no expense is attributed to an individual
 holding without an explicit investment linkage.
+
+
+### Native trade settlement precision
+
+New manually recorded trades round the all-in native settlement (quantity times
+execution price, plus purchase fees or minus sale fees) once to two decimal
+places, half up, before dated FX conversion. Exact quantities, execution prices
+and fee inputs remain available. Canonical notes mark cent-rounded settlements;
+legacy notes retain their original sub-cent amounts through replay and restore.
+Funding requests round any remaining shortfall upward to a whole cent, so a
+legacy fractional-cent balance cannot make the proposed deposit insufficient.
+No existing transactions or migration deposits are rewritten.

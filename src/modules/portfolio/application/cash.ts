@@ -80,7 +80,7 @@ export async function validateInvestmentCash(tx: Tx, previousIds?: Set<string>) 
     for (const leg of state.legs.filter(row => row.currency === error.currency)) {
       balance = balance.plus(leg.amount); if (balance.lt(minimum)) minimum = balance;
     }
-    const required = new CashBalanceError(failed.day, error.currency, minimum.neg().toFixed());
+    const required = new CashBalanceError(failed.day, error.currency, minimum.neg().toDecimalPlaces(2, Prisma.Decimal.ROUND_UP).toFixed(2));
     if (!permission || permission.day > failed.day || permission.currency !== required.currency || cashDecimal(permission.amount).lt(required.shortfall)) throw required;
     const fxBrl = await cashRate(tx, permission.currency, permission.day);
     await tx.cashMovement.create({ data: { userId: SCOPED_USER, kind: "DEPOSIT", note: permission.note?.trim() || cashFundingNote(state.sources.find(row => row.id === failed.id)!.position.asset), occurredOn: new Date(permission.day), currency: permission.currency, amount: permission.amount, fxBrl, ...await cashReferenceRates(tx, permission.day), sourceKey: `purchase-funding:${failed.id}` } });

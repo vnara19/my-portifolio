@@ -8,7 +8,7 @@ export async function preparePurchase(input: PurchaseInput, quantity: string, cu
   if (input.currency !== currency) throw new Error("The trade currency must match the verified trading currency.");
   const date = new Date(`${input.occurredOn}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.occurredOn) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== input.occurredOn || input.occurredOn > latestDay) throw new Error("Choose a trade date on or before the reporting date.");
-  purchaseCost(quantity, input.price, input.commission, 1, input.side, input.amountInvested);
+  purchaseCost(quantity, input.price, input.commission, 1, input.side, input.amountInvested, true);
   const usdRequest = fetchReferenceFxLatest("USD", input.occurredOn);
   let [native, usd] = await Promise.all([
     currency === "BRL" ? Promise.resolve({ day: input.occurredOn, value: 1 }) : currency === "USD" ? usdRequest : fetchReferenceFxLatest("EUR", input.occurredOn),
@@ -25,5 +25,5 @@ export async function preparePurchase(input: PurchaseInput, quantity: string, cu
     usdPerUnit: new Prisma.Decimal(native.value).div(usd.value).toFixed(),
     fetchedAt: new Date().toISOString(),
   });
-  return { input, date, native, usd, reportingNote, cost: purchaseCost(quantity, input.price, input.commission, native.value, input.side, input.amountInvested), note: purchaseNote(input, quantity, String(native.value)) + reportingNote };
+  return { input, date, native, usd, reportingNote, cost: purchaseCost(quantity, input.price, input.commission, native.value, input.side, input.amountInvested, true), note: purchaseNote(input, quantity, String(native.value), true) + reportingNote };
 }

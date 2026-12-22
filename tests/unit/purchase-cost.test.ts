@@ -110,3 +110,20 @@ test("USD bond basis and external cash flow preserve the executed all-in payment
   assert.equal(acquisition.price.toString(), "0.99514");
   assert.equal(recordedBondAcquisition({ ...stored, amountBrl: stored.amountBrl.plus("0.01") }), null);
 });
+
+
+test("new cash settlements round the all-in amount once and preserve exact units and legacy notes", () => {
+  for (const currency of ["USD", "EUR", "BRL"] as const) {
+    const input = { price: "45535.79", commission: "1.154", currency, occurredOn: "2026-12-22" };
+    const rounded = purchaseCost("0.00220442", input.price, input.commission, "5.9563", "BUY", undefined, true);
+    assert.equal(rounded.nativeCost.toFixed(2), "101.53");
+    assert.equal(rounded.quantity.toFixed(), "0.00220442");
+    const restored = recordedTradeAmounts({ kind: "CONTRIBUTION", quantity: rounded.quantity, unitPriceBrl: rounded.unitPriceBrl, amountBrl: rounded.amountBrl, note: purchaseNote(input, "0.00220442", "5.9563", true) });
+    assert.equal(restored?.nativeAmount.toFixed(2), "101.53");
+    const legacy = purchaseCost("0.00220442", input.price, input.commission, "5.9563");
+    const old = recordedTradeAmounts({ kind: "CONTRIBUTION", quantity: legacy.quantity, unitPriceBrl: legacy.unitPriceBrl, amountBrl: legacy.amountBrl, note: purchaseNote(input, "0.00220442", "5.9563") });
+    assert.equal(old?.nativeAmount.toFixed(), "101.5340061918");
+  }
+  assert.equal(purchaseCost("1", "1.005", "0", 1, "BUY", undefined, true).nativeCost.toFixed(2), "1.01");
+  assert.equal(purchaseCost("1", "1.005", "0", 1, "SELL", undefined, true).nativeCost.toFixed(2), "1.01");
+});

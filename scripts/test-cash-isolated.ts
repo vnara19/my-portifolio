@@ -104,6 +104,15 @@ async function main() {
         assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("EUR")?.toFixed(),"0");
         await undoChange(funded.undoToken);
         assert.equal(await db.cashMovement.count(),1,"Deposit and purchase remain atomic and undoable together.");
+        const input={price:"45535.79",commission:"1.154",currency:"EUR" as const,occurredOn:"2026-01-01"};
+        const cents=purchaseCost("0.00220442",input.price,input.commission,6,"BUY",undefined,true);
+        const settled=await cashFunding.run({day:input.occurredOn,currency:"EUR",amount:"101.53"},()=>withUndo(month.id,async tx=>{
+          const position=await tx.position.create({data:{userId:user.id,portfolioMonthId:month.id,accountId:account.id,assetId:asset.id,quantity:cents.quantity,totalBrl:cents.amountBrl}});
+          await tx.positionTransaction.create({data:{userId:user.id,positionId:position.id,kind:"CONTRIBUTION",occurredOn:new Date(input.occurredOn),quantity:cents.quantity,unitPriceBrl:cents.unitPriceBrl,amountBrl:cents.amountBrl,note:purchaseNote(input,"0.00220442","6",true)}});
+        }));
+        assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("EUR")?.toFixed(),"0","A cents-only deposit exactly funds a fractional-quantity trade.");
+        await undoChange(settled.undoToken);
+        assert.equal(await db.cashMovement.count(),1);
         console.log("PASS: rejected/cancelled purchase, explicit same-day conversion, native cash replay, no fabricated deposits, protected conversion deletion, atomic deposit funding and undo.");
       });
       return;

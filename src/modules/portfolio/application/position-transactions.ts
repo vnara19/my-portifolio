@@ -111,14 +111,14 @@ export async function updateTransaction(input: TransactionUpdate) {
       const trade = input.nativeTrade;
       if (trade.currency === "BRL" && trade.fxBrl !== "1") throw new MonthEditError("BRL transactions use an exchange rate of 1.");
       const side = kind === "WITHDRAWAL" ? "SELL" : "BUY";
-      const cost = purchaseCost(input.transaction.quantity ?? "", trade.price, trade.commission, trade.fxBrl, side);
+      const cost = purchaseCost(input.transaction.quantity ?? "", trade.price, trade.commission, trade.fxBrl, side, undefined, true);
       const savedNote = entry.note ?? "";
       const metadataStart = savedNote.search(/ USD (?:valuation|execution) FX:/);
       const tradeNote = metadataStart < 0 ? savedNote : savedNote.slice(0, metadataStart);
       const metadata = metadataStart < 0 ? "" : savedNote.slice(metadataStart);
       const suffix = / Treasury .+$/.exec(tradeNote)?.[0] ?? "";
-      const originalNote = tradeNote.replace(/^(?:Purchase|Sale):.*?BRL\/(?:USD|EUR|BRL)\.(?: Invested [A-Z]{3} [\d.]+\.)?(?: Treasury [^;]+?% p\.a\.)?/, "").trim();
-      values = { kind, occurredOn: parseOccurredOn(input.transaction.occurredOn, month.referenceDate), quantity: cost.quantity, unitPriceBrl: cost.unitPriceBrl, amountBrl: cost.amountBrl, note: `${purchaseNote({ ...trade, occurredOn: input.transaction.occurredOn, side }, cost.quantity.toString(), trade.fxBrl)}${suffix}${originalNote ? ` ${originalNote}` : ""}` };
+      const originalNote = tradeNote.replace(" Settlement rounded to cents.", "").replace(/^(?:Purchase|Sale):.*?BRL\/(?:USD|EUR|BRL)\.(?: Invested [A-Z]{3} [\d.]+\.)?(?: Treasury [^;]+?% p\.a\.)?/, "").trim();
+      values = { kind, occurredOn: parseOccurredOn(input.transaction.occurredOn, month.referenceDate), quantity: cost.quantity, unitPriceBrl: cost.unitPriceBrl, amountBrl: cost.amountBrl, note: `${purchaseNote({ ...trade, occurredOn: input.transaction.occurredOn, side }, cost.quantity.toString(), trade.fxBrl, true)}${suffix}${originalNote ? ` ${originalNote}` : ""}` };
       if (values.note.length > MAX_NOTE_LENGTH) throw new MonthEditError("The corrected trade note is too long. Shorten the note before saving.");
       values.note += metadata;
     } else values = parseValues(position, month.referenceDate, kind, input.transaction);
