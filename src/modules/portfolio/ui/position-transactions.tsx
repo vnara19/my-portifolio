@@ -191,7 +191,7 @@ export function PositionTransactions({
                               onClick={() => onEdit(entry)}
                               className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-40"
                             >
-                              <PencilSimpleIcon aria-hidden="true" size={14} weight="bold" />
+                              <PencilSimpleIcon aria-hidden="true" size={14} weight="bold" className="text-foreground" />
                             </button>
                           )}
                           {!entry.locked || entry.bondPurchase ? <button
@@ -201,7 +201,7 @@ export function PositionTransactions({
                             onClick={() => setToRemove(entry)}
                             className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-40"
                           >
-                            <TrashIcon aria-hidden="true" size={14} />
+                            <TrashIcon aria-hidden="true" size={14} className="text-destructive" />
                           </button> : null}
                         </span>
                       ) : null}

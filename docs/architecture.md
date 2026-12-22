@@ -2037,3 +2037,32 @@ Cash withdrawals and expenses select only enabled currencies with positive nativ
 balances, like conversions. Deposits offer every enabled currency. The form checks
 the entered principal against the displayed balance; the server independently
 replays dated balances under lock and rejects any negative cash boundary.
+
+## Funding choices and coupon corrections — 22 December 2026
+
+A rejected purchase retains its entered fields and offers Deposit plus Convert
+Currency when an enabled other currency has a positive native balance on the
+purchase date. Balances load on demand, only for this prompt. Both paths reuse
+the cash forms, prefill the missing amount/date, and validate minimum funding;
+conversion locks the receiving currency and requires actual paid/received values.
+The investment's own trading currency and execution fields are unchanged.
+Deposit confirmation still authorizes the existing atomic deposit-plus-purchase
+transaction, with optional user notes. Conversion is a separately confirmed cash
+movement; after saving it the client retries the original purchase. If that
+purchase fails validation, the saved conversion remains and the original error
+is preserved. Cancelling either funding form creates no cash or purchase.
+
+Confirmed coupons expose the cash editor in All and Cash. Under the portfolio
+lock, an edit changes the linked income transaction, actual cash date/amount,
+operation-date FX, and the matching cost-recovery event together. Cross-month
+corrections move income to the appropriate position/month; positive held cost
+snapshots are revalued from the earliest affected month. Same-date edits retain
+captured FX. Deletion removes the linked income/cash/cost event and makes the
+scheduled receipt pending again. Every change replays all historical cash
+balances; stale revisions, foreign ownership and unfunded earlier purchases
+roll back the entire correction. Existing purchases and migration deposits are
+never rewritten to finance an edit. No schema migration is required.
+
+Transaction controls use white edit icons and red delete icons in every view.
+Coupon Received, Currency Exchange and liquidated-position counts use the
+reviewed bilingual labels rather than untranslated interpolated fragments.

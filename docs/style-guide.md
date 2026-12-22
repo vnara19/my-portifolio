@@ -114,3 +114,9 @@ submenu selects the movement before opening the form. Cash, conversion and cash
 expense forms label Notes and Fee without an optional suffix; required-field
 feedback supplies the existing red validation treatment. Conversion notes are
 available in the Conversions history alongside the monetary fields.
+
+Transaction edit icons stay foreground-white and delete icons stay destructive-red,
+including their idle state. Use Cupom Recebido, Conversão de Moedas and Liquidada /
+Liquidadas in Brazilian Portuguese. Funding prompts reuse cash forms rather than
+adding a payment currency to the investment form. Conversion instructions are
+not repeated above the self-labeled fields.

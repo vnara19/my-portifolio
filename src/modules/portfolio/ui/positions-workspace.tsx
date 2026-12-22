@@ -311,7 +311,7 @@ export function PositionsWorkspace({
           <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] sm:text-[2.65rem]">{tr("Holdings")}</h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground" data-testid="positions-count">
             {activeCount} {activeCount === 1 ? tr("Position") : tr("Positions")}
-            {liquidatedCount > 0 ? ` · ${liquidatedCount} ${liquidatedCount === 1 ? "liquidated" : "liquidated"}` : ""}
+            {liquidatedCount > 0 ? ` · ${liquidatedCount} ${liquidatedCount === 1 ? tr("Liquidated") : tr("Liquidated positions")}` : ""}
           </p>
         </div>
           <dl aria-label={tr("Portfolio summary")} className="flex flex-wrap gap-x-6 gap-y-3 text-xs">

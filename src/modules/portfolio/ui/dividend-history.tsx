@@ -22,7 +22,7 @@ const iconClass = "grid size-8 place-items-center rounded-md text-muted-foregrou
 export function DividendActionButtons({ record, actions }: { record: EditableDividend; actions: DividendRowActions }) {
  const tr = useT();
 
-  return <span className="flex justify-end"><button aria-label={tr("Edit dividend")} className={iconClass} onClick={() => actions.onEdit(record)}><PencilSimpleIcon size={14} weight="bold" aria-hidden="true"/></button><button aria-label={tr("Delete dividend")} className={`${iconClass} hover:text-destructive`} onClick={() => actions.onRemove(record)}><TrashIcon size={14} aria-hidden="true"/></button></span>;
+  return <span className="flex justify-end"><button aria-label={tr("Edit dividend")} className={iconClass} onClick={() => actions.onEdit(record)}><PencilSimpleIcon size={14} weight="bold" aria-hidden="true" className="text-foreground"/></button><button aria-label={tr("Delete dividend")} className={`${iconClass} text-destructive hover:text-destructive`} onClick={() => actions.onRemove(record)}><TrashIcon size={14} aria-hidden="true" className="text-destructive"/></button></span>;
 }
 export function DividendTotal({ rows }: { rows: CashRow[] }) {
  const { formatCurrency } = useFormatters();

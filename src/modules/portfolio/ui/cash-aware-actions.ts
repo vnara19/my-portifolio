@@ -16,6 +16,9 @@ export async function cashAwareAction(action: (input: unknown) => Promise<EditAc
   }
   if (!result.ok && result.cashRequest) {
     const permission = await requestCashFunding(result.cashRequest);
+    // The user explicitly saved a standalone conversion; retain the original
+    // purchase validation message (including quote-expiry recovery) on retry.
+    if (permission && "retry" in permission) return action(input);
     if (permission) return action({ ...(input as object), cashFunding: permission });
   }
   return result;

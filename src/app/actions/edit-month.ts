@@ -121,7 +121,7 @@ const editSchema = z.object({
 });
 
 export async function addPositionAction(input: unknown): Promise<EditActionResult> {
-  const permission = z.object({ cashFunding: z.object({ day, currency: z.enum(["USD", "EUR", "BRL"]), amount: value }).optional() }).safeParse(input);
+  const permission = z.object({ cashFunding: z.object({ day, currency: z.enum(["USD", "EUR", "BRL"]), amount: value, note: z.string().trim().max(128).optional() }).optional() }).safeParse(input);
   return cashFundingContext.run(permission.success ? permission.data.cashFunding : undefined, () => addPositionCore(input));
 }
 async function addPositionCore(input: unknown): Promise<EditActionResult> {
@@ -189,7 +189,7 @@ const TRANSACTION_DONE: Record<(typeof TRANSACTION_KINDS)[number], string> = {
 
 
 export async function addTransactionAction(input: unknown): Promise<EditActionResult> {
-  const permission = z.object({ cashFunding: z.object({ day, currency: z.enum(["USD", "EUR", "BRL"]), amount: value }).optional() }).safeParse(input);
+  const permission = z.object({ cashFunding: z.object({ day, currency: z.enum(["USD", "EUR", "BRL"]), amount: value, note: z.string().trim().max(128).optional() }).optional() }).safeParse(input);
   return cashFundingContext.run(permission.success ? permission.data.cashFunding : undefined, () => addTransactionCore(input));
 }
 async function addTransactionCore(input: unknown): Promise<EditActionResult> {

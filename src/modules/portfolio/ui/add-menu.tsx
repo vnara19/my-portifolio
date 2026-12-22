@@ -1,6 +1,7 @@
 "use client";
 import { useT } from "@/lib/i18n/provider";
 
+import type { EditActionResult } from "@/app/actions/edit-month";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Menu } from "@base-ui/react/menu";
@@ -12,7 +13,7 @@ import { conversionSourceCurrencies } from "../domain/conversion-currencies";
 import { type CashCurrency } from "../domain/cash-ledger";
 import type { DividendAsset } from "../domain/dividends";
 import { CashBalanceSummary } from "./cash-balance-summary";
-import { CashMovementForm } from "./cash-movement-form";
+import { type CashFormPreset, type CashMovementDraft, CashMovementForm } from "./cash-movement-form";
 import { DividendDialog } from "./dividend-dialog";
 import { Field, backdropClass, centeredPopupClass, headerPrimaryButtonClass, primaryButtonClass, secondaryButtonClass } from "./edit-dialogs";
 export function AddMenu({ onTrade, assets, disabled = false, balances }: { onTrade: () => void; assets: DividendAsset[]; disabled?: boolean; balances?: {currency:CashCurrency;amount:string}[] }) {
@@ -26,15 +27,15 @@ export function AddMenu({ onTrade, assets, disabled = false, balances }: { onTra
     {cash ? <CashDialog movementKind={cash} balances={balances} onClose={() => setCash(null)}/> : null}{conversion ? <CashDialog conversion balances={balances} onClose={() => setConversion(false)}/> : null}{dividend ? <DividendDialog assets={assets} onClose={() => setDividend(false)}/> : null}
   </>;
 }
-export function CashDialog({ onClose, conversion = false, movementKind = "DEPOSIT", balances }: { onClose: () => void; conversion?: boolean; movementKind?: "DEPOSIT" | "WITHDRAWAL" | "TAX_FEE"; balances?: {currency:CashCurrency;amount:string}[] }) {
+export function CashDialog({ onClose, conversion = false, movementKind = "DEPOSIT", balances, preset, onPrepared, onSaved }: { onClose: () => void; conversion?: boolean; preset?: CashFormPreset & {currency?:CashCurrency}; onPrepared?: (data:CashMovementDraft)=>Promise<EditActionResult>; onSaved?: ()=>void; movementKind?: "DEPOSIT" | "WITHDRAWAL" | "TAX_FEE"; balances?: {currency:CashCurrency;amount:string}[] }) {
  const tr = useT();
 
   const { enabled } = useCurrencySettings();
   const router = useRouter(), id = useId();
   const needsBalance = conversion || movementKind !== "DEPOSIT";
-  const sources = needsBalance ? conversionSourceCurrencies(enabled, balances ?? []) : enabled;
+  const sources = needsBalance ? conversionSourceCurrencies(enabled, balances ?? []).filter(code => code !== preset?.toCurrency) : preset?.currency ? enabled.filter(code => code === preset.currency) : enabled;
   const [chosenCurrency, setCurrency] = useState<CashCurrency>(sources[0] ?? enabled[0]), [busy, setBusy] = useState(false), [issues, setIssues] = useState<string[]>(["Amount"]);
   const currency = sources.includes(chosenCurrency) ? chosenCurrency : sources[0] ?? enabled[0];
   const available = sources.length > 0;
-  return <Dialog.Root open onOpenChange={open => { if (!open && !busy) onClose(); }}><Dialog.Portal><Dialog.Backdrop className={backdropClass}/><Dialog.Popup className={`${centeredPopupClass} max-h-[85dvh] overflow-y-auto`}><Dialog.Title className="text-base font-semibold">{conversion ? tr("Convert currency") : tr(movementKind === "DEPOSIT" ? "Deposit" : movementKind === "WITHDRAWAL" ? "Withdrawal" : "Taxes and Fees")}</Dialog.Title><Dialog.Description className="mt-1 text-xs text-muted-foreground">{conversion ? tr("Record the amounts sold and received, including any separate fee.") : tr("Record the amount and date of this cash movement.")}</Dialog.Description><div className="mt-5 space-y-4"><CashBalanceSummary balances={balances}/><Field label={tr("Currency")}><Picker aria-label={tr("Cash currency")} value={available ? currency : null} onValueChange={value => setCurrency(value as CashCurrency)} disabled={!available || busy} options={sources.map(value => ({ value, label: value }))}/></Field>{available ? <CashMovementForm key={currency} conversion={conversion} movementKind={movementKind} balances={balances} currency={currency} formId={id} onSaved={() => { onClose(); router.refresh(); }} onPendingChange={setBusy} onValidationChange={setIssues}/> : <p role="status" className="text-xs text-muted-foreground">{tr("No cash balance")}</p>}</div><div className="mt-6 flex justify-end gap-2"><button className={secondaryButtonClass} disabled={busy} onClick={onClose}>{tr("Cancel")}</button><button className={primaryButtonClass} type="submit" form={id} disabled={busy || !available || issues.length > 0}>{busy ? tr("Saving…") : tr("Save")}</button></div></Dialog.Popup></Dialog.Portal></Dialog.Root>;
+  return <Dialog.Root open onOpenChange={open => { if (!open && !busy) onClose(); }}><Dialog.Portal><Dialog.Backdrop className={backdropClass}/><Dialog.Popup className={`${centeredPopupClass} max-h-[85dvh] overflow-y-auto`}><Dialog.Title className="text-base font-semibold">{conversion ? tr("Convert currency") : tr(movementKind === "DEPOSIT" ? "Deposit" : movementKind === "WITHDRAWAL" ? "Withdrawal" : "Taxes and Fees")}</Dialog.Title><Dialog.Description className={conversion ? "sr-only" : "mt-1 text-xs text-muted-foreground"}>{conversion ? tr("Currency exchange") : tr("Record the amount and date of this cash movement.")}</Dialog.Description><div className="mt-5 space-y-4"><CashBalanceSummary balances={balances}/><Field label={tr("Currency")}><Picker aria-label={tr("Cash currency")} value={available ? currency : null} onValueChange={value => setCurrency(value as CashCurrency)} disabled={!available || busy} options={sources.map(value => ({ value, label: value }))}/></Field>{available ? <CashMovementForm key={currency} preset={preset} onPrepared={onPrepared} conversion={conversion} movementKind={movementKind} balances={balances} currency={currency} formId={id} onSaved={() => { if (onSaved) onSaved(); else { onClose(); router.refresh(); } }} onPendingChange={setBusy} onValidationChange={setIssues}/> : <p role="status" className="text-xs text-muted-foreground">{tr("No cash balance")}</p>}</div><div className="mt-6 flex justify-end gap-2"><button className={secondaryButtonClass} disabled={busy} onClick={onClose}>{tr("Cancel")}</button><button className={primaryButtonClass} type="submit" form={id} disabled={busy || !available || issues.length > 0}>{busy ? tr("Saving…") : tr("Save")}</button></div></Dialog.Popup></Dialog.Portal></Dialog.Root>;
 }

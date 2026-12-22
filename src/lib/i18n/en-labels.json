@@ -136,5 +136,8 @@
   "USD exchange rate": "USD Exchange Rate",
   "Unrealized gain · Remaining cost": "Unrealized Gain · Remaining Cost",
   "Update quotes (dev)": "Update Quotes (Dev)",
-  "Volatility series": "Volatility Series"
+  "Volatility series": "Volatility Series",
+  "Coupon received": "Coupon Received",
+  "Redemption received": "Redemption Received",
+  "Currency exchange": "Currency Exchange"
 }

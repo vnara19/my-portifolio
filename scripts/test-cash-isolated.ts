@@ -63,6 +63,46 @@ async function main() {
     isolated = getPrismaClient(); assert.ok(isolated);
     const user = await isolated.user.create({ data: { name: "Cash test", enabledCurrencies: ["USD","EUR","BRL"], email: `cash-${randomUUID()}@example.invalid` } });
     const other = await isolated.user.create({ data: { name: "Other cash test", enabledCurrencies: ["USD","EUR","BRL"], email: `cash-${randomUUID()}@example.invalid` } });
+    if (process.argv.includes("--funding-only")) {
+      await runAsUser(user.id,async()=>{
+        const db=(await getUserDb())!;
+        const institution=await db.institution.create({data:{userId:user.id,name:"Funding fixture",normalizedName:"funding-fixture"}});
+        const account=await db.account.create({data:{userId:user.id,institutionId:institution.id,name:"Main"}});
+        const month=await db.portfolioMonth.create({data:{userId:user.id,referenceDate:new Date("2026-01-01")}});
+        const asset=await db.asset.create({data:{userId:user.id,name:"EUR fixture",normalizedKey:"eur-funding",assetType:"eu-market",baseCurrency:"EUR"}});
+        await db.cashBook.create({data:{userId:user.id}});
+        await db.cashMovement.create({data:{userId:user.id,kind:"DEPOSIT",occurredOn:new Date("2026-01-01"),currency:"USD",amount:20,fxBrl:5,usdRateBrl:5,eurRateBrl:6}});
+        for(const [symbol,value] of [["USD",5],["EUR",6]] as const) await db.dailyQuote.create({data:{symbol,quoteDate:new Date("2026-01-01"),instrumentType:"FIAT",baseCurrency:symbol,valueBrl:value,provider:"isolated-test",fetchedAt:new Date()}});
+        const buy=()=>withUndo(month.id,async tx=>{
+          const position=await tx.position.create({data:{userId:user.id,portfolioMonthId:month.id,accountId:account.id,assetId:asset.id,quantity:1,totalBrl:30}});
+          await tx.positionTransaction.create({data:{userId:user.id,positionId:position.id,kind:"CONTRIBUTION",occurredOn:new Date("2026-01-01"),quantity:1,amountBrl:30,unitPriceBrl:30,note:"Purchase: 1 × EUR 5; commission EUR 0; FX 6 BRL/EUR."}});
+        });
+        await assert.rejects(buy,/Insufficient EUR/);
+        assert.equal(await db.positionTransaction.count(),0);
+        assert.equal(await db.cashMovement.count(),1,"Cancelling a funding choice writes neither cash nor a trade.");
+        const exchange=await withCashLock(async tx=>{
+          const row=await tx.cashMovement.create({data:{userId:user.id,kind:"EXCHANGE",occurredOn:new Date("2026-01-01"),currency:"USD",amount:10,fxBrl:5,usdRateBrl:5,eurRateBrl:6,toCurrency:"EUR",toAmount:8,toFxBrl:6,feeCurrency:"USD",fee:1,note:"Explicit conversion before EUR purchase"}});
+          replayCash((await readCashLedger(tx)).legs);return row;
+        });
+        const purchased=await buy();
+        const state=replayCash((await readCashLedger(db)).legs);
+        assert.equal(state.balances.get("USD")?.toFixed(),"9");
+        assert.equal(state.balances.get("EUR")?.toFixed(),"3");
+        assert.equal(await db.cashMovement.count(),2,"Conversion funding does not create a fictitious deposit.");
+        let edit=editableCashMovement(exchange)!;
+        await assert.rejects(()=>changeCashMovement(edit.id,edit.revision,null),/Insufficient EUR/);
+        await undoChange(purchased.undoToken);
+        edit=editableCashMovement(await db.cashMovement.findUniqueOrThrow({where:{id:exchange.id}}))!;
+        await changeCashMovement(edit.id,edit.revision,null);
+        const funded=await cashFunding.run({day:"2026-01-01",currency:"EUR",amount:"5",note:"EUR fixture"},buy);
+        assert.equal((await db.cashMovement.findFirstOrThrow({where:{currency:"EUR",kind:"DEPOSIT"}})).note,"EUR fixture");
+        assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("EUR")?.toFixed(),"0");
+        await undoChange(funded.undoToken);
+        assert.equal(await db.cashMovement.count(),1,"Deposit and purchase remain atomic and undoable together.");
+        console.log("PASS: rejected/cancelled purchase, explicit same-day conversion, native cash replay, no fabricated deposits, protected conversion deletion, atomic deposit funding and undo.");
+      });
+      return;
+    }
     if (!process.argv.includes("--declared-only") && !process.argv.includes("--dividends-only") && !process.argv.includes("--currency-only") && !process.argv.includes("--receipts-only")) await runAsUser(user.id, async () => {
       const db = (await getUserDb())!;
       const institution = await db.institution.create({ data: { userId: user.id, name: "Portfolio", normalizedName: "portfolio" } });
@@ -316,12 +356,40 @@ async function main() {
       await confirmCashReceipt(month.id, { key: coupon.key, amount: "1.5", date: "2026-07-02" });
       assert.equal(await db.cashMovement.count({ where: { kind: "COUPON" } }), 1, "Confirming twice cannot duplicate cash.");
       assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(), "1.5");
+      let editableCoupon = editableCashMovement(await db.cashMovement.findFirstOrThrow({where:{kind:"COUPON"}}))!;
+      assert.equal(editableCoupon.kind,"COUPON");
+      const originalPurchase = await db.positionTransaction.findFirstOrThrow({where:{kind:"CONTRIBUTION"}});
+      await runAsUser(other.id,async()=>assert.rejects(()=>changeCashMovement(editableCoupon.id,editableCoupon.revision,null)));
+      await changeCashMovement(editableCoupon.id,editableCoupon.revision,{date:"2026-07-02",amount:"0.5"});
+      assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(),"0.5");
+      assert.equal((await db.position.findUniqueOrThrow({where:{id:carried.id}})).totalBrl.toFixed(),"502.5");
+      await assert.rejects(()=>changeCashMovement(editableCoupon.id,editableCoupon.revision,null),/changed/);
+      editableCoupon = editableCashMovement(await db.cashMovement.findFirstOrThrow({where:{kind:"COUPON"}}))!;
+      for(const symbol of ["USD","EUR"]) await db.dailyQuote.create({data:{symbol,quoteDate:new Date("2026-08-02"),instrumentType:"FIAT",baseCurrency:symbol,valueBrl:symbol === "USD" ? 6 : 8,provider:"isolated-test",fetchedAt:new Date()}});
+      await changeCashMovement(editableCoupon.id,editableCoupon.revision,{date:"2026-08-02",amount:"1.5"});
+      const correctedCoupon = await db.cashMovement.findFirstOrThrow({where:{kind:"COUPON"}});
+      assert.equal(correctedCoupon.fxBrl.toFixed(),"6");
+      assert.equal((await db.position.findUniqueOrThrow({where:{id:position.id}})).totalBrl.toFixed(),"505");
+      assert.equal((await db.positionTransaction.findUniqueOrThrow({where:{id:correctedCoupon.sourceTransactionId!}})).positionId,carried.id);
+      editableCoupon = editableCashMovement(correctedCoupon)!;
+      await changeCashMovement(editableCoupon.id,editableCoupon.revision,{date:"2026-07-02",amount:"1.5"});
+      editableCoupon = editableCashMovement(await db.cashMovement.findFirstOrThrow({where:{kind:"COUPON"}}))!;
+      await changeCashMovement(editableCoupon.id,editableCoupon.revision,null);
+      assert.equal((await db.position.findUniqueOrThrow({where:{id:carried.id}})).totalBrl.toFixed(),"505");
+      assert.ok((await pendingCashReceipts(db,"2026-07-03")).some(row=>row.key === coupon.key));
+      await confirmCashReceipt(month.id,{key:coupon.key,amount:"1.5",date:"2026-07-02"});
+      assert.deepEqual(await db.positionTransaction.findUniqueOrThrow({where:{id:originalPurchase.id}}),originalPurchase);
+      console.log("PASS: coupon amount/date edits, cross-month income linkage, cost recovery, stale revisions, ownership, deletion, pending receipts and unchanged purchase.");
       const reinvest = await db.asset.create({ data: { userId: receiver.id, name: "Coupon reinvestment", normalizedKey: "coupon-reinvest", assetType: "us-stock", baseCurrency: "USD" } });
       const purchase = await withUndo(month.id, async tx => {
         const held = await tx.position.create({ data: { userId: receiver.id, accountId: account.id, assetId: reinvest.id, portfolioMonthId: month.id, quantity: "1.5", totalBrl: "7.5" } });
         await tx.positionTransaction.create({ data: { userId: receiver.id, positionId: held.id, kind: "CONTRIBUTION", occurredOn: new Date("2026-07-02"), quantity: "1.5", amountBrl: "7.5", unitPriceBrl: 5, note: "Purchase: 1.5 × USD 1; commission USD 0; FX 5 BRL/USD." } });
       });
       assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(), "0", "A confirmed coupon is investable on its actual receipt day.");
+      const spentCoupon = editableCashMovement(await db.cashMovement.findFirstOrThrow({where:{kind:"COUPON"}}))!;
+      await assert.rejects(()=>changeCashMovement(spentCoupon.id,spentCoupon.revision,{date:"2026-07-02",amount:"0.5"}),/Insufficient USD/);
+      await assert.rejects(()=>changeCashMovement(spentCoupon.id,spentCoupon.revision,null),/Insufficient USD/);
+      assert.equal((await db.cashMovement.findUniqueOrThrow({where:{id:spentCoupon.id}})).amount.toFixed(),"1.5");
       await undoChange(purchase.undoToken);
       await db.dailyQuote.update({ where: { symbol_quoteDate: { symbol: "EUR", quoteDate: new Date("2026-07-02") } }, data: { valueBrl: 7 } });
       const receivedGains = await getPortfolioGains(new Date("2026-07-01"), 6, "EUR");
