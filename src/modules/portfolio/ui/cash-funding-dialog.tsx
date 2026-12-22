@@ -1,12 +1,13 @@
 "use client";
 import {useEffect,useState,useSyncExternalStore} from "react";
 import {Dialog} from "@base-ui/react/dialog";
+import {Button} from "@/components/ui/button";
 import {useT} from "@/lib/i18n/provider";
 import {useFormatters} from "@/lib/i18n/formatters";
 import type {CashCurrency} from "../domain/cash-ledger";
 import type {CashFundingRequest} from "../domain/cash-funding-options";
 import {CashDialog} from "./add-menu";
-import {backdropClass,centeredPopupClass,secondaryButtonClass} from "./edit-dialogs";
+import {backdropClass,centeredPopupClass} from "./edit-dialogs";
 
 type Funding = {day:string;currency:CashCurrency;amount:string;note?:string};
 type Choice = Funding | {retry:true};
@@ -35,7 +36,7 @@ function FundingPrompt({request}:{request:Request}){
   return <Dialog.Root open onOpenChange={open=>{if(!open)finish();}}><Dialog.Portal><Dialog.Backdrop className={backdropClass}/><Dialog.Popup className={centeredPopupClass}>
     <Dialog.Title className="text-base font-semibold">{tr("Insufficient Cash")}</Dialog.Title>
     <Dialog.Description className="mt-2 text-sm text-muted-foreground">{tr("Missing: {0}",{0:formatCurrency(Number(request.amount),request.currency)})}</Dialog.Description>
-    <div className="mt-5 grid grid-cols-2 gap-2"><button className={secondaryButtonClass} onClick={()=>setMode("deposit")}>{tr("Deposit")}</button><button className={secondaryButtonClass} title={tr("Estimated using reference exchange rates. Confirm the actual conversion amounts and fees.")} onClick={()=>setMode("conversion")}>{tr("Convert currency")}</button></div>
-    <div className="mt-4 flex justify-end"><button className={secondaryButtonClass} onClick={()=>finish()}>{tr("Cancel")}</button></div>
+    <div className="mt-5 grid grid-cols-2 gap-2"><Button size="lg" className="text-xs" onClick={()=>setMode("deposit")}>{tr("Deposit")}</Button><Button variant="outline" size="lg" className="border-primary/50 bg-transparent text-xs text-foreground hover:border-primary hover:bg-primary/10 dark:border-primary/50 dark:bg-transparent dark:hover:bg-primary/10" title={tr("Estimated using reference exchange rates. Confirm the actual conversion amounts and fees.")} onClick={()=>setMode("conversion")}>{tr("Convert currency")}</Button></div>
+    <div className="mt-4 flex justify-end"><Button variant="ghost" size="lg" className="text-xs text-muted-foreground" onClick={()=>finish()}>{tr("Cancel")}</Button></div>
   </Dialog.Popup></Dialog.Portal></Dialog.Root>;
 }

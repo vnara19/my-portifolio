@@ -124,6 +124,7 @@ not repeated above the self-labeled fields.
 Required-field feedback appears from the initial render and remains red until
 valid, including pretranslated labels, currency/percentage suffixes, dropdowns
 and calendars. Optional fields must not acquire required styling. Funding choices
-use equal secondary buttons and a short localized missing-amount line. Open the
+use a primary green Deposit button, a green-outlined Convert Currency button with
+foreground text, and a borderless ghost Cancel button. Keep the missing-amount line short. Open the
 prefilled deposit directly when no single other currency can cover the shortfall;
 never add a loading stage inside the funding popup.

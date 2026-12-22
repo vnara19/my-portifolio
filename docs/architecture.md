@@ -2044,8 +2044,9 @@ A rejected purchase retains its entered fields. Its server response includes
 native balances and only the enabled currencies whose reference equivalent can
 cover the entire shortfall on the purchase date. No client-side balance request
 or progressive loading is used. If none qualifies, the prefilled deposit opens
-immediately; otherwise a compact choice shows Deposit and Convert Currency with
-the same shared secondary-button style. Conversion source choices are restricted
+immediately; otherwise a compact choice shows a primary green Deposit action,
+a green-outlined Convert Currency action, and a borderless ghost Cancel action,
+using the shared button primitive. Conversion source choices are restricted
 to the eligible currencies. Both paths reuse the cash forms, prefill the missing
 amount/date, and validate minimum funding; conversion locks the receiving currency
 and requires actual paid/received values.
