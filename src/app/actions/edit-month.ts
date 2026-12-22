@@ -181,7 +181,7 @@ const transactionSchema = z.object({
 });
 
 const transactionRemovalSchema = z.object({ ...monthScope, transactionId: z.string().uuid() });
-const transactionUpdateSchema = transactionSchema.extend({ transactionId: z.string().uuid(), fixedIncome: z.object({ contract: brazilianFixedIncomeSchema.required({ purchaseQuantity: true }), maturityDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).optional(), nativeTrade: z.object({ currency: z.enum(["BRL", "USD", "EUR"]), price: value, commission: value, fxBrl: value }).optional() });
+const transactionUpdateSchema = transactionSchema.extend({ transactionId: z.string().uuid(), fixedIncome: z.object({ contract: brazilianFixedIncomeSchema.required({ purchaseQuantity: true }), maturityDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).optional(), nativeTrade: z.object({ currency: z.enum(["BRL", "USD", "EUR"]), price: value, commission: value, fxBrl: value, userNote: z.string().trim().max(128).optional(), amountInvested: value.optional() }).optional() });
 
 const TRANSACTION_DONE: Record<(typeof TRANSACTION_KINDS)[number], string> = {
   CONTRIBUTION: "Contribution recorded.",

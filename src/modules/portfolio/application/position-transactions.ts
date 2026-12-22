@@ -76,7 +76,7 @@ type TransactionUpdate = {
   transactionId: string;
   transaction: TransactionInput;
   fixedIncome?: { contract: BrazilianFixedIncome; maturityDate: string };
-  nativeTrade?: { currency: "BRL" | "USD" | "EUR"; price: string; commission: string; fxBrl: string };
+  nativeTrade?: { currency: "BRL" | "USD" | "EUR"; price: string; commission: string; fxBrl: string; userNote?: string; amountInvested?: string };
 };
 
 export async function updateTransaction(input: TransactionUpdate) {
@@ -109,17 +109,28 @@ export async function updateTransaction(input: TransactionUpdate) {
     if (input.nativeTrade) {
       if (!position.asset.quoteSymbol || (kind !== "CONTRIBUTION" && kind !== "WITHDRAWAL")) throw new MonthEditError("This transaction is not a trade.");
       const trade = input.nativeTrade;
+      const nativeCurrency = position.asset.assetType === "crypto" ? "USD" : position.asset.baseCurrency;
+      if (trade.currency !== nativeCurrency) throw new MonthEditError("The trade currency must match the verified trading currency.");
       if (trade.currency === "BRL" && trade.fxBrl !== "1") throw new MonthEditError("BRL transactions use an exchange rate of 1.");
       const side = kind === "WITHDRAWAL" ? "SELL" : "BUY";
-      const cost = purchaseCost(input.transaction.quantity ?? "", trade.price, trade.commission, trade.fxBrl, side, undefined, true);
+      const unrounded = purchaseCost(input.transaction.quantity ?? "", trade.price, trade.commission, trade.fxBrl, side, trade.amountInvested);
+      const previous = recordedTradeAmounts(entry);
+      // A note/date-only correction must not rewrite a legacy fractional-cent payment.
+      const settleInCents = !previous || Boolean(entry.note?.includes(" Settlement rounded to cents.")) ||
+        !unrounded.nativeCost.eq(previous.nativeAmount) || !unrounded.quantity.eq(entry.quantity) ||
+        !unrounded.unitPriceBrl.eq(entry.unitPriceBrl ?? 0) || !unrounded.feeBrl.eq(previous.feeBrl.toDecimalPlaces(8));
+      const cost = settleInCents ? purchaseCost(input.transaction.quantity ?? "", trade.price, trade.commission, trade.fxBrl, side, trade.amountInvested, true) : unrounded;
       const savedNote = entry.note ?? "";
-      const metadataStart = savedNote.search(/ USD (?:valuation|execution) FX:/);
-      const tradeNote = metadataStart < 0 ? savedNote : savedNote.slice(0, metadataStart);
-      const metadata = metadataStart < 0 ? "" : savedNote.slice(metadataStart);
-      const suffix = / Treasury .+$/.exec(tradeNote)?.[0] ?? "";
-      const originalNote = tradeNote.replace(" Settlement rounded to cents.", "").replace(/^(?:Purchase|Sale):.*?BRL\/(?:USD|EUR|BRL)\.(?: Invested [A-Z]{3} [\d.]+\.)?(?: Treasury [^;]+?% p\.a\.)?/, "").trim();
-      values = { kind, occurredOn: parseOccurredOn(input.transaction.occurredOn, month.referenceDate), quantity: cost.quantity, unitPriceBrl: cost.unitPriceBrl, amountBrl: cost.amountBrl, note: `${purchaseNote({ ...trade, occurredOn: input.transaction.occurredOn, side }, cost.quantity.toString(), trade.fxBrl, true)}${suffix}${originalNote ? ` ${originalNote}` : ""}` };
-      if (values.note.length > MAX_NOTE_LENGTH) throw new MonthEditError("The corrected trade note is too long. Shorten the note before saving.");
+      const storedUserNote = / User note \(encoded\): \S+/.exec(savedNote)?.[0] ?? / User note: ("(?:\\.|[^"\\])*")/.exec(savedNote)?.[0] ?? "";
+      const financialNote = storedUserNote ? savedNote.replace(storedUserNote, "") : savedNote;
+      const metadataStart = financialNote.search(/ USD (?:valuation|execution) FX:/);
+      const tradeNote = metadataStart < 0 ? financialNote : financialNote.slice(0, metadataStart);
+      const metadata = metadataStart < 0 ? "" : financialNote.slice(metadataStart);
+      const suffix = / Treasury [^;]+?% p\.a\./.exec(tradeNote)?.[0] ?? "";
+      const userNote = trade.userNote === undefined ? storedUserNote : trade.userNote ? ` User note (encoded): ${encodeURIComponent(trade.userNote)}` : "";
+      const originalNote = tradeNote.replace(/ User note: "(?:\\.|[^"\\])*"/, "").replace(" Settlement rounded to cents.", "").replace(/^(?:Purchase|Sale):.*?BRL\/(?:USD|EUR|BRL)\.(?: Invested [A-Z]{3} [\d.]+\.)?(?: Treasury [^;]+?% p\.a\.)?/, "").trim();
+      values = { kind, occurredOn: parseOccurredOn(input.transaction.occurredOn, month.referenceDate), quantity: cost.quantity, unitPriceBrl: cost.unitPriceBrl, amountBrl: cost.amountBrl, note: `${purchaseNote({ ...trade, occurredOn: input.transaction.occurredOn, side }, cost.quantity.toString(), trade.fxBrl, settleInCents)}${suffix}${originalNote ? ` ${originalNote}` : ""}${userNote}` };
+      if (values.note.length - userNote.length > MAX_NOTE_LENGTH * 2) throw new MonthEditError("The corrected trade note is too long. Shorten the note before saving.");
       values.note += metadata;
     } else values = parseValues(position, month.referenceDate, kind, input.transaction);
     await transaction.positionTransaction.update({ where: { id: entry.id }, data: values });
@@ -364,7 +375,7 @@ async function findPosition(transaction: Transaction, monthId: string, positionI
 async function findMonthTransaction(transaction: Transaction, monthId: string, transactionId: string) {
   const entry = await transaction.positionTransaction.findFirst({
     where: { id: transactionId, position: { portfolioMonthId: monthId } },
-    select: { id: true, kind: true, occurredOn: true, positionId: true, transferId: true, note: true, position: { select: { asset: { select: { assetType: true } } } } },
+    select: { id: true, kind: true, occurredOn: true, positionId: true, quantity: true, amountBrl: true, unitPriceBrl: true, transferId: true, note: true, position: { select: { asset: { select: { assetType: true } } } } },
   });
 
   if (!entry) {

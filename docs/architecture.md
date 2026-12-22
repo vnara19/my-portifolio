@@ -2084,3 +2084,25 @@ and key set rather than repeated for every keystroke. Invalid required controls
 show their red outline immediately in both languages; valid controls clear the
 outline, and optional fields remain neutral. Required-field counts use complete
 localized singular/plural messages.
+
+### Holdings and transaction workspace
+
+Positions keeps portfolio totals, cash wallets and Add above two primary tabs:
+Holdings (Ativos in pt-BR) and Transactions. Holdings retains Position, Price,
+Performance and Risk views, filters, column preferences and sold-position toggle.
+Month By Month remains below Holdings. Transactions mounts on its first visit,
+then remains mounted while hidden so category, search and currency filters survive
+switching tabs without another data fetch. Asset rows lazily expand an account-
+and asset-scoped trade history with its own bounded scroll area; cash is not an
+investment position.
+
+The transaction workspace uses category-specific columns and native execution
+currencies, while aggregate trade contributions and withdrawals remain in USD.
+Dates use a small calendar; editable cells have explicit Save/Cancel and localized
+inline failure messages. Cash, dividends, coupon receipts and bonds reuse their
+existing revision/ownership/cash-replay correction actions; quoted trades reuse
+transaction corrections. Total edits preserve quantity and commission and derive
+unit price using decimal arithmetic, rejecting unsupported price precision.
+Trade notes use a URI-encoded user-note suffix, separate from canonical execution
+and FX markers. Note-only edits preserve legacy fractional-cent settlements.
+No automatic migration or historical data rewrite accompanies these UI changes.

@@ -27,6 +27,7 @@ import { nativeUnitPrice } from "../presentation/position-display";
 import { englishLabel } from "@/lib/english-labels";
 
 import {
+  CaretRightIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   ArrowsDownUpIcon,
@@ -130,6 +131,9 @@ export function PositionsWorkspace({
       document.removeEventListener("keydown", dismissWithEscape);
     };
   }, []);
+  const [workspaceTab,setWorkspaceTab]=useState<"holdings"|"transactions">("holdings");
+  const [transactionsVisited,setTransactionsVisited]=useState(false);
+  const selectWorkspaceTab=(next:"holdings"|"transactions")=>{setWorkspaceTab(next);if(next==="transactions")setTransactionsVisited(true);};
   const [view,setView]=useState<HoldingView>("position");
   const reportingCurrency=useReportingCurrency();
   const { enabled: enabledCurrencies } = useCurrencySettings();
@@ -228,8 +232,16 @@ export function PositionsWorkspace({
     return (
       <>
         {cash ? <div className="mx-auto w-full max-w-[1472px] px-5 sm:px-7 xl:px-12"><CashBalances data={cash} /></div> : null}
-        <EmptyPositions month={month} catalog={catalog} dividendAssets={dividendAssets} balances={cashHistory?.available ? cashHistory.balances : undefined} />
-        {ledger && month ? <div className="mx-auto w-full max-w-[1472px] px-5 pb-24 sm:px-7 xl:px-12"><PortfolioLedgerPanel ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} cash={cashHistory} dividendAssets={dividendAssets} /></div> : null}
+        <div className="mx-auto w-full max-w-[1472px] px-5 pb-24 sm:px-7 xl:px-12">
+          <WorkspaceRecordsTabs value={workspaceTab} onChange={selectWorkspaceTab}/>
+          <div id="workspace-holdings-panel" role="tabpanel" aria-labelledby="workspace-holdings-tab" hidden={workspaceTab!=="holdings"}>
+            <EmptyPositions month={month} catalog={catalog} dividendAssets={dividendAssets} balances={cashHistory?.available ? cashHistory.balances : undefined} />
+            {ledger&&month?<PortfolioLedgerPanel section="months" ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)}/>:null}
+          </div>
+          <div id="workspace-transactions-panel" role="tabpanel" aria-labelledby="workspace-transactions-tab" hidden={workspaceTab!=="transactions"} className="premium-panel mt-4 overflow-hidden rounded-[24px]">
+            {transactionsVisited&&ledger&&month?<PortfolioLedgerPanel section="transactions" ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} cash={cashHistory} dividendAssets={dividendAssets}/>:null}
+          </div>
+        </div>
         <EditToast toast={toast} onDismiss={dismissToast} onUndo={undo} undoing={isUndoing} />
       </>
     );
@@ -297,6 +309,7 @@ export function PositionsWorkspace({
       currency={view==="position"?positionCurrency:undefined}
       shownColumns={shownColumns}
       analytics={analytics[position.id]}
+      history={ledger ? <PortfolioLedgerPanel ledger={ledger} section="transactions" compact cash={cashHistory} assetId={position.assetId} accountId={position.accountId} selectedMonth={toMonthParam(month.referenceDate)} /> : undefined}
     />
   );
 
@@ -338,6 +351,8 @@ export function PositionsWorkspace({
         </div>
       </header>
       {cash ? <CashBalances data={cash} /> : null}
+      <WorkspaceRecordsTabs value={workspaceTab} onChange={selectWorkspaceTab}/>
+      <div id="workspace-holdings-panel" role="tabpanel" aria-labelledby="workspace-holdings-tab" hidden={workspaceTab!=="holdings"}>
       <section aria-label={tr("Filters")} className="mt-6 flex flex-wrap items-center gap-2">
         <div className="flex w-full flex-wrap items-center gap-2 sm:contents">
           <label className="relative flex h-10 min-w-0 flex-1 items-center sm:h-8 sm:w-[152px] sm:flex-none">
@@ -406,7 +421,7 @@ export function PositionsWorkspace({
       </section>
 
       <section className="holdings-panel premium-panel mt-5 rounded-[24px]" aria-label={tr("Positions for the reporting month")}>
-        <div className="holdings-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+        <div className="holdings-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2">
           <div role="tablist" aria-label={tr("Holdings view")} className="flex flex-wrap gap-1">{(['position','price','performance','risk'] as const).map(item=><button key={item} type="button" role="tab" aria-selected={view===item} onClick={()=>setView(item)} className={cn("rounded-lg px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary",view===item?"bg-primary/15 text-primary":"text-muted-foreground hover:text-foreground")}>{tr(item[0].toUpperCase()+item.slice(1))}</button>)}</div>
           {view==='position' ? <div role="group" data-position-currency aria-label={tr("Position currency")} className="flex items-center rounded-lg border border-border p-1">{([{value:'USD',label:reportingCurrency},{value:'native',label:'Asset Currency'}] as const).map(item=><button key={item.value} type="button" aria-pressed={positionCurrency===item.value} onClick={()=>setPositionCurrency(item.value)} className={cn("min-h-8 rounded-md px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary",positionCurrency===item.value?"bg-primary/15 text-primary":"text-muted-foreground")}>{tr(item.label)}</button>)}</div> : null}
           <div className="holdings-secondary-controls flex items-center gap-4"><label className="flex items-center gap-2 text-xs text-muted-foreground">{tr("Display Sold")}<button type="button" role="switch" aria-label={tr("Display Sold")} aria-checked={displaySold} onClick={()=>setDisplaySold(old=>!old)} className={cn("relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",displaySold?"bg-primary":"bg-muted")}><span className={cn("inline-block size-3.5 rounded-full transition-transform",displaySold?"translate-x-[18px] bg-primary-foreground":"translate-x-0.5 bg-muted-foreground")}/></button></label>{view==='position' ? <details ref={columnsMenuRef} className="relative"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"><TableIcon aria-hidden size={13}/>{tr("Columns")}</summary><fieldset className="absolute right-0 top-full z-30 mt-2 max-h-96 w-64 space-y-2 overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xl"><legend className="sr-only">{tr("Customize Position Columns")}</legend>{currencyColumns.map(column=><label key={column.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={visibleColumns.includes(column.id)} onChange={e=>changeColumns(e.target.checked?[...visibleColumns,column.id]:visibleColumns.filter(id=>id!==column.id))} className="accent-primary"/>{tr(column.label)}</label>)}</fieldset></details> : null}</div>
@@ -450,7 +465,11 @@ export function PositionsWorkspace({
         </div>
       </section>
 
-      {ledger ? <PortfolioLedgerPanel ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} cash={cashHistory} dividendAssets={dividendAssets} /> : null}
+      {ledger ? <PortfolioLedgerPanel section="months" ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} /> : null}
+      </div>
+      <div id="workspace-transactions-panel" role="tabpanel" aria-labelledby="workspace-transactions-tab" hidden={workspaceTab!=="transactions"} className="premium-panel mt-4 overflow-hidden rounded-[24px]">
+        {transactionsVisited&&ledger ? <PortfolioLedgerPanel section="transactions" ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} cash={cashHistory} dividendAssets={dividendAssets} /> : null}
+      </div>
 
       <PositionFormDialog
         open={form.open}
@@ -483,7 +502,9 @@ function PositionRow({
   shownColumns,
   currency,
   analytics,
+  history,
 }: {
+  history?: ReactNode;
   position: MonthPosition;
   shownColumns: HoldingColumn[];
   currency?: PositionCurrency;
@@ -497,6 +518,7 @@ function PositionRow({
 
  const tr = useT();
  const benchmarkLabel=useBenchmarkLabel();
+ const [expanded,setExpanded]=useState(false);
 
 
 
@@ -534,6 +556,7 @@ function PositionRow({
         )}
       >
         <Cell id="assetName">
+          {history ? <button type="button" aria-label={tr("Show asset transactions")} aria-expanded={expanded} onClick={()=>setExpanded(old=>!old)} className="mr-1 inline-grid size-6 place-items-center rounded-md align-middle text-muted-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"><CaretRightIcon aria-hidden size={12} className={cn("transition-transform motion-reduce:transition-none",expanded&&"rotate-90")}/></button> : null}
           <Link prefetch={false}
             href={href}
             onClick={(event) => {
@@ -565,6 +588,7 @@ function PositionRow({
         </Cell>
         {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['priceGain','fxGain','unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={tr(column.label)} title={currency && ["daily","dailyPercent"].includes(column.id) ? tr("Change in {0} between the latest two available valuations. {1}", {"0": String(currency==="USD"?`${analytics?.positionMoney?.USD.currency??"USD"}, including FX`:"asset currency"), "1": String(analytics?.positionMoney?.[currency].dailyDate??"")}) : tr(holdingMetricDescription(column,position,value,analytics,tr(benchmarkLabel)))} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{currency ? positionCellText(column,position,analytics,currency,intl) : tr(holdingCellText(column,position,analytics,intl))}</td>;})}
       </tr>
+      {expanded && history ? <tr data-record-details><td colSpan={shownColumns.length+1} className="p-2 sm:p-3"><section aria-label={tr("Asset transactions")} className="overflow-hidden rounded-xl border border-border bg-card"><h3 className="border-b border-border px-3 py-2 text-xs font-semibold">{tr("Transactions")}</h3>{history}</section></td></tr> : null}
     </>
   );
 }
@@ -710,5 +734,14 @@ function EmptyPositions({ month, catalog, dividendAssets, balances }: { month: M
       ) : null}
       <EditToast toast={toast} onDismiss={dismissToast} onUndo={() => undefined} undoing={false} />
     </>
+  );
+}
+
+function WorkspaceRecordsTabs({value,onChange}:{value:"holdings"|"transactions";onChange:(value:"holdings"|"transactions")=>void}) {
+  const tr=useT();
+  return (
+      <div role="tablist" aria-label={tr("Portfolio records")} className="mt-5 flex gap-5 border-b border-border/70" onKeyDown={event=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(event.key)){event.preventDefault();const next=event.key==="Home"?"holdings":event.key==="End"?"transactions":value==="holdings"?"transactions":"holdings";onChange(next);document.getElementById(`workspace-${next}-tab`)?.focus();}}}>
+        {([['holdings','Holdings'],['transactions','Transactions']] as const).map(([key,label])=><button key={key} id={`workspace-${key}-tab`} role="tab" type="button" aria-selected={value===key} aria-controls={`workspace-${key}-panel`} tabIndex={value===key?0:-1} onClick={()=>onChange(key)} className={cn("-mb-px border-b-2 px-1 py-3 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring",value===key?"border-primary text-foreground":"border-transparent text-muted-foreground hover:text-foreground")}>{tr(label)}</button>)}
+      </div>
   );
 }

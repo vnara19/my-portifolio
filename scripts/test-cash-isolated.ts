@@ -1,3 +1,5 @@
+import { updateTransaction } from "../src/modules/portfolio/application/position-transactions";
+import { executionPriceFromTotal } from "../src/modules/portfolio/domain/inline-trade";
 import { cashFundingOptions } from "../src/modules/portfolio/application/cash-funding-options";
 import { reconcileConfirmedCoupons } from "../src/modules/portfolio/application/reconcile-confirmed-coupons";
 import { recordMcpTrade } from "../src/modules/mcp/trade-tools";
@@ -64,6 +66,44 @@ async function main() {
     isolated = getPrismaClient(); assert.ok(isolated);
     const user = await isolated.user.create({ data: { name: "Cash test", enabledCurrencies: ["USD","EUR","BRL"], email: `cash-${randomUUID()}@example.invalid` } });
     const other = await isolated.user.create({ data: { name: "Other cash test", enabledCurrencies: ["USD","EUR","BRL"], email: `cash-${randomUUID()}@example.invalid` } });
+    if(process.argv.includes("--inline-only")) {
+      await runAsUser(user.id,async()=>{
+        const db=(await getUserDb())!;
+        const institution=await db.institution.create({data:{userId:user.id,name:"Inline fixture",normalizedName:"inline-fixture"}});
+        const account=await db.account.create({data:{userId:user.id,institutionId:institution.id,name:"Main"}});
+        const month=await db.portfolioMonth.create({data:{userId:user.id,referenceDate:new Date("2026-01-01")}});
+        const asset=await db.asset.create({data:{userId:user.id,name:"Inline stock",normalizedKey:"inline-stock",assetType:"us-stock",baseCurrency:"USD",quoteSymbol:"INLINE"}});
+        const position=await db.position.create({data:{userId:user.id,portfolioMonthId:month.id,accountId:account.id,assetId:asset.id,quantity:10,totalBrl:1000,unitPriceBrl:100}});
+        const input={currency:"USD" as const,price:"20",commission:"2",occurredOn:"2026-01-02"};
+        const cost=purchaseCost("10","20","2",5,"BUY",undefined,true);
+        const row=await db.positionTransaction.create({data:{userId:user.id,positionId:position.id,kind:"CONTRIBUTION",occurredOn:new Date(input.occurredOn),quantity:10,unitPriceBrl:cost.unitPriceBrl,amountBrl:cost.amountBrl,note:purchaseNote(input,"10","5",true)}});
+        await db.cashBook.create({data:{userId:user.id}});
+        await db.cashMovement.create({data:{userId:user.id,kind:"DEPOSIT",occurredOn:new Date("2026-01-01"),currency:"USD",amount:212,fxBrl:5,usdRateBrl:5,eurRateBrl:6}});
+        const payload={monthId:month.id,transactionId:row.id,transaction:{positionId:position.id,kind:"CONTRIBUTION" as const,occurredOn:input.occurredOn,quantity:"10",unitPriceBrl:null,amountBrl:cost.amountBrl.toFixed(),note:null},nativeTrade:{currency:"USD" as const,price:executionPriceFromTotal("212","10","2",false),commission:"2",fxBrl:"5",userNote:'Actual "fill"'}};
+        const changed=await updateTransaction(payload);
+        const saved=await db.positionTransaction.findUniqueOrThrow({where:{id:row.id}});
+        assert.equal(saved.quantity.toFixed(),"10");assert.equal(saved.amountBrl.toFixed(),"1060");assert.equal(saved.unitPriceBrl?.toFixed(),"105");
+        assert.ok(saved.note?.includes('commission USD 2; FX 5 BRL/USD.'));
+        assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(),"0");
+        await assert.rejects(()=>updateTransaction({...payload,nativeTrade:{...payload.nativeTrade,price:"22"}}),/Insufficient USD/);
+        assert.equal((await db.positionTransaction.findUniqueOrThrow({where:{id:row.id}})).amountBrl.toFixed(),"1060");
+        await assert.rejects(()=>updateTransaction({...payload,nativeTrade:{...payload.nativeTrade,currency:"EUR" as const}}),/currency/);
+        await assert.rejects(()=>runAsUser(other.id,()=>updateTransaction(payload)),/month|portfolio|transaction/i);
+        await undoChange(changed.undoToken);
+        assert.equal((await db.positionTransaction.findUniqueOrThrow({where:{id:row.id}})).amountBrl.toFixed(),"1010");
+        // Metadata-only corrections retain a legacy fractional-cent payment.
+        const legacy=purchaseCost("10","20.00001","2",5);
+        await db.positionTransaction.update({where:{id:row.id},data:{amountBrl:legacy.amountBrl,unitPriceBrl:legacy.unitPriceBrl,note:purchaseNote({...input,price:"20.00001"},"10","5")}});
+        const before=replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed();
+        await updateTransaction({...payload,nativeTrade:{...payload.nativeTrade,price:"20.00001",userNote:"Legacy note"}});
+        const after=await db.positionTransaction.findUniqueOrThrow({where:{id:row.id}});
+        assert.equal(replayCash((await readCashLedger(db)).legs).balances.get("USD")?.toFixed(),before);
+        assert.ok(!after.note?.includes(" Settlement rounded to cents."));
+        assert.ok(after.note?.includes(' User note (encoded): Legacy%20note'));
+        console.log("PASS: inline total corrections preserve quantity, fees and FX; insufficient funds and foreign ownership roll back; undo and legacy note-only precision remain intact.");
+      });
+      return;
+    }
     if (process.argv.includes("--funding-only")) {
       await runAsUser(user.id,async()=>{
         const db=(await getUserDb())!;

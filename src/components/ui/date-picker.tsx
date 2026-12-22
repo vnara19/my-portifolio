@@ -26,6 +26,7 @@ function useCalendarLabels() {
 const YEARS_PER_PAGE = 12;
 
 export type DatePickerProps = {
+  initialOpen?: boolean;
   /** YYYY-MM-DD, or empty. */
   value: string;
   onChange: (value: string) => void;
@@ -52,10 +53,11 @@ export function DatePicker({
   invalid = false,
   disabled = false,
   className,
+  initialOpen = false,
 }: DatePickerProps) {
  const tr = useT();
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
 
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? (value ? toDisplay(value) : "");

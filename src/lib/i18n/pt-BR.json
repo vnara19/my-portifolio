@@ -757,7 +757,7 @@
   "Historical {0} exchange rate is missing for {1}.": "Falta a taxa de câmbio histórica de {0} para {1}.",
   "Historical {0}/BRL rates are unavailable for {1}.": "As taxas históricas de {0}/BRL estão indisponíveis para {1}.",
   "Holding Value": "Valor da Posição",
-  "Holdings": "Posições",
+  "Holdings": "Ativos",
   "Holdings Display": "Exibição das Posições",
   "Holdings Performance": "Desempenho das Posições",
   "Holdings Performance settings": "Configurações do desempenho das posições",
@@ -2023,5 +2023,14 @@
   "{0} required fields remaining": "{0} campos obrigatórios restantes",
   "Insufficient Cash": "Saldo Insuficiente",
   "Missing: {0}": "Faltam: {0}",
-  "Estimated using reference exchange rates. Confirm the actual conversion amounts and fees.": "Estimativa pelo câmbio de referência. Confirme os valores e as taxas da conversão."
+  "Estimated using reference exchange rates. Confirm the actual conversion amounts and fees.": "Estimativa pelo câmbio de referência. Confirme os valores e as taxas da conversão.",
+  "Portfolio records": "Registros da Carteira",
+  "Show asset transactions": "Mostrar Operações do Ativo",
+  "Asset transactions": "Operações do Ativo",
+  "Search transactions": "Buscar Transações",
+  "Delete transaction": "Excluir Transação",
+  "Could not save your changes. Please try again.": "Não foi possível salvar as alterações. Tente novamente.",
+  "Fill Price": "Preço Executado",
+  "Net Dividend": "Dividendo Líquido",
+  "All movements": "Todos os Movimentos"
 }

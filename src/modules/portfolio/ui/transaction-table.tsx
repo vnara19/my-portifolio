@@ -1,0 +1,95 @@
+"use client";
+import { useState } from "react";
+import { TrashIcon } from "@phosphor-icons/react/dist/ssr";
+import { editCashMovementAction, saveDividendAction } from "@/app/actions/cash";
+import type { EditActionResult } from "@/app/actions/edit-month";
+import type { PositionTransactionView } from "../application/get-position-history";
+import type { CashPanelData, CashRow } from "../application/get-cash-panel";
+import type { CashRowActions } from "./cash-panel";
+import type { DividendRowActions } from "./dividend-history";
+import { inlineTradeValues, tradeUserNote, type TradeCell } from "../domain/inline-trade";
+import { cashDecimal } from "../domain/cash-ledger";
+import { transactionCashRows } from "../domain/transaction-groups";
+import { saveInlineTrade } from "./inline-trade-edit";
+import { InlineTransactionCell } from "./inline-transaction-cell";
+import { AssetIcon, CurrencyIcon } from "./asset-icon";
+import { MovementBadge } from "./movement-badge";
+import { useT } from "@/lib/i18n/provider";
+import { useFormatters, useIntlLocale } from "@/lib/i18n/formatters";
+import { cn } from "@/lib/utils";
+export type TransactionCategory = "all" | "trades" | "cash" | "dividends" | "conversions";
+const columns = {
+  all: ["Date","Asset / Currency","Movement","Quantity","Fill Price","Commission","Amount","Cash Balance","Notes"],
+  trades: ["Date","Asset","Movement","Quantity","Fill Price","Commission","Amount","Notes"],
+  cash: ["Date","Asset / Currency","Movement","Amount","Cash Balance","Notes"],
+  dividends: ["Date","Asset","Net Dividend","Cash Balance","Notes"],
+  conversions: ["Date","Sold","Bought","Exchange Rate","Fee","Notes"],
+} satisfies Record<TransactionCategory,string[]>;
+export function TransactionTable({category,trades,cashRows,originals,nativeEntries,tradeBalances,cashActions,dividendActions,removing,onRemoveTrade,onSaved,compact=false}: {
+  category: TransactionCategory; trades:PositionTransactionView[]; cashRows:CashRow[]; originals:PositionTransactionView[]; nativeEntries:PositionTransactionView[];
+  tradeBalances?:CashPanelData["tradeBalances"]; cashActions:CashRowActions; dividendActions:DividendRowActions; removing:boolean;
+  onRemoveTrade:(entry:PositionTransactionView)=>void; onSaved:(result:EditActionResult)=>void; compact?:boolean;
+}) {
+  const tr=useT();
+  const rows=[...trades.map(trade=>({id:`trade:${trade.id}`,day:trade.occurredOn,trade,cash:null as CashRow|null})),...transactionCashRows(cashRows).map(cash=>({id:cash.id,day:cash.day,cash,trade:null as PositionTransactionView|null}))].sort((a,b)=>b.day.localeCompare(a.day)||b.id.localeCompare(a.id));
+  const originalMap=new Map(originals.map(entry=>[entry.id,entry])),nativeMap=new Map(nativeEntries.map(entry=>[entry.id,entry]));
+  return <div className={cn("overflow-auto overscroll-contain",compact&&"max-h-[420px]")} tabIndex={compact?0:undefined} aria-label={compact?tr("Transactions"):undefined}>
+    <table className="mobile-record-table transaction-record-table w-full min-w-[600px] border-collapse text-left text-xs" data-testid="workspace-transactions"><thead className="sticky top-0 z-10 bg-card text-muted-foreground"><tr>{columns[category].map(label=><th key={label} title={label==="Amount"?tr("Value of this transaction in the displayed currency."):label==="Cash Balance"?tr("Balance in this currency immediately after the transaction."):undefined} className={cn("px-3 py-3 whitespace-nowrap font-medium",!["Date","Asset","Asset / Currency","Movement","Notes"].includes(label)&&"text-right")}>{tr(label)}</th>)}<th className="w-9 px-2"><span className="sr-only">{tr("Actions")}</span></th></tr></thead><tbody>
+      {rows.map(row=><TransactionTableRow key={row.id} category={category} trade={row.trade} cash={row.cash} original={row.trade?originalMap.get(row.trade.id):undefined} native={row.trade?nativeMap.get(row.trade.id):undefined} balance={row.trade?tradeBalances?.[row.trade.id]:undefined} cashRows={cashRows} cashActions={cashActions} dividendActions={dividendActions} removing={removing} onRemoveTrade={onRemoveTrade} onSaved={onSaved}/>)}
+      {!rows.length?<tr><td colSpan={columns[category].length+1} className="px-5 py-8 text-center text-muted-foreground">{tr("No transactions recorded.")}</td></tr>:null}
+    </tbody></table>
+  </div>;
+}
+function TransactionTableRow({category,trade:t,cash:c,original,native,balance,cashRows,cashActions,dividendActions,removing,onRemoveTrade,onSaved}: {
+  category:TransactionCategory; trade:PositionTransactionView|null; cash:CashRow|null; original?:PositionTransactionView; native?:PositionTransactionView;
+  balance?:{currency:"USD"|"EUR"|"BRL";balance:string};cashRows:CashRow[];cashActions:CashRowActions;dividendActions:DividendRowActions;removing:boolean;onRemoveTrade:(entry:PositionTransactionView)=>void;onSaved:(result:EditActionResult)=>void;
+}) {
+  const tr=useT(), {formatCurrency,formatUnitPrice}=useFormatters(),intl=useIntlLocale(),[busy,setBusy]=useState(false);
+  const exact=original?inlineTradeValues(original):null;
+  const currency=exact?.currency??(t?.assetType==="crypto"?"USD":t?.baseCurrency==="EUR"?"EUR":t?.baseCurrency==="USD"?"USD":t?"BRL":c!.currency);
+  const editable=Boolean(t&&original&&native&&!native.moneyUnavailable&&!t.transferId&&(!t.locked||t.bondPurchase)&&t.positionId&&t.assetType!=="savings");
+  const rowDay=t?.occurredOn??c!.day;
+  const quantity=exact?.quantity??(t?.bondPurchase?String(Number(t.bondPurchase.faceAmount)/Number(t.bondPurchase.faceValuePerBond??1000)):t?.fixedIncomePurchase?.quantity??(t?.quoteSymbol?String(t.quantity):null));
+  const nativeTotal=exact?.amount??t?.bondPurchase?.totalPaid??(native&&!native.moneyUnavailable?String(Math.abs(native.amountBrl)):null);
+  const price=exact?.price??((t?.bondPurchase||t?.fixedIncomePurchase)&&quantity&&nativeTotal?cashDecimal(nativeTotal).div(quantity).toFixed():native&&!native.moneyUnavailable&&native.unitPriceBrl!==null?String(native.unitPriceBrl):null);
+  const note=exact?.note??(t?tradeUserNote(t.note):c?.note??"");
+  const perform=async(action:()=>Promise<EditActionResult>)=>{setBusy(true);try{return await action();}finally{setBusy(false);}};
+  const saveTrade=(field:TradeCell)=>(value:string)=>perform(()=>saveInlineTrade(original!,native!,field,value));
+  const saveCash=(field:"date"|"amount"|"toAmount"|"fee"|"note")=>(value:string)=>perform(()=>c!.dividend?saveDividendAction({...c!.dividend,[field]:value}):editCashMovementAction({...c!.edit,[field]:value}));
+  const saveMoney=c?.edit||c?.dividend?saveCash:undefined;
+  const number=(value:string)=>new Intl.NumberFormat(intl,{maximumFractionDigits:12}).format(Number(value));
+  const boundedDate=t&&!t.bondPurchase&&!t.fixedIncomePurchase;
+  const monthEnd=t?new Date(Date.UTC(Number(t.month.slice(0,4)),Number(t.month.slice(5,7)),0)).toISOString().slice(0,10):undefined;
+  const cell=(label:string,value:string|null,display:React.ReactNode,save?: (value:string)=>Promise<EditActionResult>,type:"date"|"text"|"number"="number")=><InlineTransactionCell label={label} value={value??""} type={type} minDate={type==="date"&&boundedDate?`${t!.month}-01`:undefined} maxDate={type==="date"&&boundedDate&&monthEnd&&monthEnd<new Date().toISOString().slice(0,10)?monthEnd:undefined} disabled={busy||removing} onSave={save} onSaved={onSaved}>{display}</InlineTransactionCell>;
+  const money=(value:string|null,code=currency)=>value===null?"—":formatCurrency(Number(value),code);
+  const render=(label:string):React.ReactNode=>{
+    switch(label){
+      case "Date": return cell(label,rowDay,rowDay.split("-").reverse().join("/"),editable?saveTrade("date"):saveMoney?.("date"),"date");
+      case "Asset":case "Asset / Currency": return <span className="flex items-center gap-2">{t?<AssetIcon compact symbol={t.ticker??t.assetName??""} name={t.assetName} assetType={t.assetType} quoteSymbol={t.quoteSymbol}/>:c?.asset?<AssetIcon compact symbol={c.asset.symbol} name={c.asset.name} assetType={c.asset.assetType} quoteSymbol={c.asset.quoteSymbol}/>:<CurrencyIcon compact currency={currency}/>}<span>{t?.assetName??c?.asset?.name??currency}</span></span>;
+      case "Movement": return <MovementBadge direction={c?.kind==="EXCHANGE"?"neutral":t?t.kind==="WITHDRAWAL"?"out":"in":Number(c!.amount)<0?"out":"in"}>{t?tr(t.kind==="CONTRIBUTION"?"Buy":t.kind==="WITHDRAWAL"?"Sell":t.kind==="OPENING"?"Opening Balance":"Income"):tr(c!.label)}</MovementBadge>;
+      case "Quantity": return cell(label,quantity,quantity===null?"—":number(quantity),editable&&quantity!==null&&(exact||t?.bondPurchase||t?.fixedIncomePurchase)?saveTrade("quantity"):undefined);
+      case "Fill Price": return cell(label,price,price===null?"—":formatUnitPrice(Number(price),currency),editable&&(exact||t?.bondPurchase)?saveTrade("price"):undefined);
+      case "Commission":case "Fee": {
+        const fee=exact?.commission??(c?.kind==="EXCHANGE"?c.edit?.fee??"0":null),code=c?.edit?.feeCurrency??currency;
+        return cell(label,fee,money(fee,code),exact&&editable?saveTrade("commission"):c?.kind==="EXCHANGE"?saveMoney?.("fee"):undefined);
+      }
+      case "Amount":case "Net Dividend": {
+        if(t)return cell(label,nativeTotal,money(nativeTotal),editable?saveTrade("amount"):undefined);
+        if(c?.kind==="EXCHANGE"&&c.edit)return <span className="inline-grid gap-0.5">{cell("Sold",c.edit.amount,money(c.edit.amount),saveMoney?.("amount"))}{cell("Bought",c.edit.toAmount??null,money(c.edit.toAmount??null,c.edit.toCurrency),saveMoney?.("toAmount"))}</span>;
+        return cell(label,c?.edit?.amount??c?.dividend?.amount??c?.amount??null,formatCurrency(Number(c!.amount),currency,true),saveMoney?.("amount"));
+      }
+      case "Cash Balance": {
+        if(t)return balance?formatCurrency(Number(balance.balance),balance.currency):"—";
+        if(c?.kind==="EXCHANGE"&&c.edit)return <span className="inline-grid gap-0.5">{cashRows.filter(leg=>leg.id.startsWith(`cash:${c.edit!.id}:`)&&!leg.id.endsWith(":fee")).map(leg=><span key={leg.id}>{formatCurrency(Number(cashRows.find(fee=>fee.id===`cash:${c.edit!.id}:fee`&&fee.currency===leg.currency)?.balance??leg.balance),leg.currency)}</span>)}</span>;
+        return money(c!.balance);
+      }
+      case "Notes": return cell(label,note,note||"—",exact&&editable?saveTrade("note"):saveMoney?.("note"),"text");
+      case "Sold": return cell(label,c!.edit!.amount,money(c!.edit!.amount),saveMoney?.("amount"));
+      case "Bought": return cell(label,c!.edit!.toAmount!,money(c!.edit!.toAmount!,c!.edit!.toCurrency),saveMoney?.("toAmount"));
+      case "Exchange Rate": return c?.edit?.toAmount&&cashDecimal(c.edit.amount).gt(0)?`1 ${currency} = ${cashDecimal(c.edit.toAmount).div(c.edit.amount).toDecimalPlaces(6).toFixed()} ${c.edit.toCurrency}`:"—";
+      default:return "—";
+    }
+  };
+  const remove=()=>{if(t)onRemoveTrade(t);else if(c?.dividend)dividendActions.onRemove(c.dividend);else if(c?.edit)cashActions.onRemove(c.edit);};
+  return <tr className="border-t border-border/60 hover:bg-white/[0.018]" aria-busy={busy||undefined}>{columns[category].map(label=><td key={label} data-record-heading={label==="Asset"||label==="Asset / Currency"||label==="Sold"?"":undefined} data-label={label==="Date"?undefined:tr(label)} className={cn("px-3 py-2 align-middle",!["Asset","Asset / Currency","Movement","Notes"].includes(label)&&"text-right font-mono",label==="Date"&&"whitespace-nowrap",label==="Notes"&&"max-w-[200px] text-muted-foreground")}>{render(label)}</td>)}<td data-record-actions className="px-2 py-2">{(t?(!t.locked||t.bondPurchase)&&t.positionId&&t.assetType!=="savings":c?.edit||c?.dividend)?<button type="button" className="grid size-8 place-items-center rounded-md text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40" aria-label={tr("Delete transaction")} disabled={busy||removing} onClick={remove}><TrashIcon aria-hidden size={14}/></button>:null}</td></tr>;
+}

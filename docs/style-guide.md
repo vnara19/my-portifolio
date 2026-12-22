@@ -128,3 +128,12 @@ use a primary green Deposit button, a green-outlined Convert Currency button wit
 foreground text, and a borderless ghost Cancel button. Keep the missing-amount line short. Open the
 prefilled deposit directly when no single other currency can cover the shortfall;
 never add a loading stage inside the funding popup.
+
+Holdings and Transactions use a primary underlined tab row below the unchanged
+cash summary. Their secondary views use compact rounded controls. Keep the search,
+class filters and dropdown filters in their existing compact order. Inline
+transaction editors show a calendar for dates and small pencils for editable
+values; explicit green Save and neutral Cancel controls stay beside the field.
+Only red Delete remains at the end of each row. Failed edits remain local to the
+field and preserve the saved value. Expanded asset histories have bounded scroll
+and render only when requested. Reuse the same table and edit rules in both places.
