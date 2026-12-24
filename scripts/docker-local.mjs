@@ -54,6 +54,7 @@ export function main(command = "help") {
   }
   if (command === "demo") {
     run(process.execPath, ["--import", "tsx", path.join(root, "scripts/seed-local-demo.ts")], localEnv);
+    run(process.execPath, ["--import", "tsx", path.join(root, "scripts/complete-local-demo.ts")], localEnv);
   }
   if (command === "start") {
     run("docker", [...compose, "exec", "-T", "postgres", "psql", "--username", config.POSTGRES_USER, "--dbname", config.POSTGRES_DB,

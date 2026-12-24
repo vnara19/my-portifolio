@@ -25,7 +25,7 @@ const fx = { USD: 5, EUR: 6, BRL: 1 };
 type Currency = keyof typeof fx;
 type Fixture = { name: string; kind: AssetKind; currency: Currency; symbol?: string; instrument: string; price: string; quantity: string; subclass?: string; contract?: object; maturity?: string; allocation?: {assetClass:string;subclass:string;duration:string} };
 const listed = (name:string,kind:AssetKind,currency:Currency,symbol:string,instrument:string,price:string,quantity:string):Fixture => ({name:`Demo ${name}`,kind,currency,symbol,instrument,price,quantity});
-const fixtures:Fixture[] = [
+export const fixtures:Fixture[] = [
   listed("Apple", "us-market", "USD", "AAPL", "ACAO", "200", "5"),
   listed("S&P 500 ETF", "us-market", "USD", "VOO", "ETF", "500", "2"),
   listed("Realty Income REIT", "us-market", "USD", "O", "REIT", "50", "20"),
@@ -66,7 +66,7 @@ async function main() {
   try {
     if(await db.user.count({where:{email:{not:email}}})) throw new Error("Demo setup requires a dedicated local database without real accounts.");
     const existing=await db.user.findUnique({where:{email}});
-    if(existing && await db.institution.findFirst({where:{userId:existing.id,normalizedName:"local-demo-v1"}})) {
+    if(existing && await db.institution.findFirst({where:{userId:existing.id,normalizedName:{in:["local-demo-v1","local-demo-v2"]}}})) {
       await runAsUser(existing.id, async () => { const state=await getCashState(); assert.ok(state); replayCash(state.legs,today); });
       console.info("Demo portfolio already exists; cash validated and no balances or transactions changed."); return;
     }
@@ -113,4 +113,4 @@ async function main() {
     });
   } finally {await db.$disconnect();}
 }
-main().catch(error=>{console.error(error instanceof Error?error.message:"Demo setup failed.");process.exitCode=1;});
+if(process.argv[1]?.endsWith("seed-local-demo.ts")) main().catch(error=>{console.error(error instanceof Error?error.message:"Demo setup failed.");process.exitCode=1;});

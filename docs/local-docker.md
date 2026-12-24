@@ -86,8 +86,9 @@ The explicitly requested demo uses `demo@portfolio.test`, normal Better Auth log
 and a random password stored only in ignored `backups/local-demo-login.json`.
 The script refuses a database with any other account and validates the loopback
 connection. It creates 27 fictional holdings spanning current supported product
-families, six monthly snapshots, synthetic daily prices/rates labeled `local-demo`
-and native USD/EUR/BRL deposits. It never imports Victor's portfolio. Demo prices,
+families, 36 monthly snapshots, synthetic daily prices/rates labeled `local-demo`
+and native USD/EUR/BRL deposits, recurring buys, sales, dividends, coupons,
+withdrawals, fees and conversions. It never imports Victor's portfolio. Demo prices,
 quantities, identifiers and returns are fixtures, not investment information.
 Normal provider updates may subsequently replace current quotes.
 
@@ -103,3 +104,29 @@ Docker startup uses Next.js 16's default Turbopack compiler and a separate
 `.next-docker` development cache. This avoids the repeated Webpack module-factory
 failure observed when opening multiple local routes. The non-Docker launcher
 retains its previous Webpack default; production build configuration is unchanged.
+
+The chart-complete v2 fixtures reconcile fixed-income monetary quantities and
+rounded monthly accruals to their closing balances. CDI observations are limited
+to Brazilian business days and have an explicit coverage window. Fixture quote
+registry entries defer automatic provider replacement so real prices cannot be
+mixed into a synthetic history; this does not change application refresh rules
+or prevent verification of newly added symbols. The read-only audit is:
+
+```sh
+# Run with the Docker environment selected by the script itself.
+node --import tsx scripts/audit-local-demo.ts
+```
+
+The audit requires complete daily NAV/TWR and per-asset histories, available
+monetary profit, cash history and positive recorded dividends for every chart
+period in USD, EUR and BRL. The initial incomplete demo was saved as an ignored
+PostgreSQL dump before the authorized upgrade. The upgrade refuses extra user
+transactions and does not touch authentication records or any remote database.
+
+Validation on 24 December 2026: 1,089/1,089 daily NAV and TWR points were available
+in each reporting currency, with no missing per-asset histories. The example has
+132 purchases, eight sales, 108 dividends and 30 coupons across 36 months. Cash and
+dividend series passed all six standard chart periods. The optional
+`scripts/audit-local-demo-risk.ts` also checked the normal public S&P 500 provider,
+36 monthly returns and finite beta, Sharpe and Sortino values in all three
+currencies. It requires internet for the public benchmark but never reads Neon.
