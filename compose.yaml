@@ -2,7 +2,10 @@ services:
   postgres:
     image: postgres:18-alpine
     container_name: my-portifolio-postgres
-    restart: unless-stopped
+    restart: "no"
+    cpus: 1.0
+    mem_limit: 512m
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-my_portifolio}
       POSTGRES_USER: ${POSTGRES_USER:-my_portifolio}

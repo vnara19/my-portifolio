@@ -76,9 +76,9 @@ Use a fresh `BETTER_AUTH_SECRET` for local development. `AUTH_ALLOWED_EMAILS`
 controls registration; an empty value disables signup. The application uses
 Better Auth directly rather than Neon Auth.
 
-For local PostgreSQL instead of Neon, use `pnpm db:up` and the local connection
-from `.env.example`. Apply existing migrations with `pnpm exec prisma migrate deploy`.
-Create new migrations only in an isolated development database.
+For Docker PostgreSQL, follow [local Docker setup](docs/local-docker.md). Use
+`./scripts/docker-local.sh start` to select the local database explicitly without
+overwriting the Neon connection. Create new migrations only in an isolated development database.
 
 ## Verification
 

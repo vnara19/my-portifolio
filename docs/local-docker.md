@@ -1,0 +1,76 @@
+# Local PostgreSQL with Docker
+
+Authorized on 24 December 2026 after the Neon transfer allowance was exhausted.
+Docker runs PostgreSQL; Next.js stays on the host for fast editing and lower overhead.
+No database engine rewrite or production change is required.
+
+## Install once
+
+Install and open Docker Desktop for Mac (Apple Silicon on this workstation).
+A VS Code extension is optional and is not the container runtime. Complete Docker's
+first-run steps yourself, then run these commands from this checkout:
+
+```sh
+./scripts/docker-local.sh prepare
+./scripts/docker-local.sh up
+```
+
+`prepare` creates an ignored, permission-600 `.env.docker` with a random password.
+It does not overwrite `.env` or `.env.local`. The dedicated Compose project uses
+loopback port 5433 and a persistent named volume. PostgreSQL is capped at one CPU
+and 512 MiB of container memory; Docker Desktop's Linux VM has additional overhead.
+It does not restart automatically on login. Stop it when not needed:
+
+```sh
+./scripts/docker-local.sh status
+./scripts/docker-local.sh stop
+```
+
+Do not run `docker compose down --volumes`, delete the volume, or use database reset
+commands. Stopping containers preserves their data. A volume is not itself a backup.
+
+## Bring the existing portfolio across
+
+Starting Docker creates an empty database, not a copy of Neon. A complete copy
+requires a readable source or an existing PostgreSQL dump. While Neon compute is
+suspended, do not repeatedly retry exports or invent missing records. Prepare the
+container now and export once access is restored. A CSV is not a full database dump.
+
+The eventual transfer procedure is:
+
+1. Verify the source is the intended Neon development branch, not production.
+2. Export a full custom-format `pg_dump`, including authentication, portfolio data,
+   quote history and migration records; store it under ignored `backups/` with
+   restricted permissions. Never put a connection URL in command arguments or logs.
+3. Restore with compatible PostgreSQL client tools into a verified empty local
+   target, using no-owner/no-ACL options. Do not clear an existing local portfolio.
+   Inspect source extensions and roles before restoration; verify compatibility
+   rather than skipping restore errors.
+4. Compare source/export and restored row counts, holdings, cash, receipts and
+   migration state. Retain the source and dump; do not delete the Neon branch.
+5. Deploy pending reviewed migrations against the loopback target only if needed:
+   `./scripts/docker-local.sh migrate`. This command never resets or seeds data.
+6. Launch with `./scripts/docker-local.sh start` and validate sign-in and balances.
+
+Do not use `migrate` to recreate a missing portfolio. It creates schema only. An
+empty local database can be used for separately identified test accounts while
+waiting for a source export, but it does not contain Victor's existing portfolio.
+
+## Run the copied portfolio
+
+```sh
+./scripts/docker-local.sh start
+```
+
+The wrapper requires Docker and the migration table, injects only the dedicated
+loopback DATABASE_URL and fails without falling back to Neon. Existing local auth
+secrets and provider configuration remain in their current environment files.
+`./scripts/start-local.sh` alone still uses the original configured database; use
+the Docker wrapper for offline database development. The browser remains at
+http://localhost:3000. Quote providers still require internet, but local database
+traffic does not consume Neon or Vercel quotas.
+
+Production remains on its separately configured database. Git pushes and code
+releases never synchronize local portfolio transactions into production. Decide
+which environment holds the authoritative real portfolio before entering new
+real transactions in both places.

@@ -20,11 +20,11 @@ longer the source of truth. Do not act on archived account identifiers.
 ## Environments and authorization
 
 - Repository: `vnara19/my-portifolio`.
-- Local testing: the working Git branch and Neon `development`; no Preview deployment is needed.
+- Local testing: Docker PostgreSQL is authorized from 24 December 2026. Until a verified copy is restored, retain Neon `development` unchanged; no Preview deployment is needed.
 - `main`: Vercel Production and Neon `production`.
 - Workflow clarified on 17 December 2026: retain both Neon branches to isolate
   local testing from production. Keep only the production website on Vercel;
-  do not merge/delete Neon development or install a separate local PostgreSQL.
+  do not merge/delete Neon development. The later 24 December request authorizes Docker PostgreSQL for local development.
   Publishing code does not copy test portfolio transactions into production.
 - Current user workflow (2 December 2026): implement, verify and commit locally. Do not automatically publish Vercel Preview deployments. Production remains a separately approved manual release.
 - Data entered in the Vercel test environment is real user data. Preserve all holdings, transactions, authentication records and backups. Never reset, reseed, replace or delete it for testing.
@@ -103,7 +103,7 @@ code. This repository uses Next.js 16; do not assume older APIs or conventions.
   LLM community labeling. Do not run costly semantic extraction or rebuild the
   entire graph for every question. Keep secrets, databases and personal exports
   excluded by `.graphifyignore`; do not commit generated graph output.
-- Runtime and manual testing: `./scripts/start-local.sh`; browser localhost:3000.
+- Runtime and manual testing: `./scripts/docker-local.sh start` selects Docker explicitly; `./scripts/start-local.sh` retains the configured environment. Browser localhost:3000.
   Graph viewer: `./scripts/graphify-local.sh serve`, localhost:8766/graph.html.
 - For financial changes, consult the relevant sections of
   `docs/performance-methodology.md`, `docs/reporting-currency-validation.md`, and

@@ -71,3 +71,9 @@ for writes. Run builds with a non-routable placeholder database URL when databas
 access is unnecessary. Opening the live localhost application still reads Neon;
 local execution alone does not make those reads offline. Keep production and its
 quotas out of routine local verification.
+
+On 24 December 2026 the user authorized Docker PostgreSQL for local development.
+This supersedes the earlier requirement to use Neon development for all local
+execution. See `docs/local-docker.md`. Retain both Neon branches until a verified
+copy is restored and a separate removal is approved. Docker setup does not itself
+copy data, change production, or authorize deleting any source database.

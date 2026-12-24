@@ -2144,3 +2144,12 @@ monthly allowance or establish a guaranteed free-plan budget. No new database
 integration tests were run after the 98.5% alert. Vercel remains paused and was
 not deployed; attributing its prior CPU usage requires its Usage/Observability
 breakdown, separate from Neon transfer accounting.
+
+## Docker development database
+
+From 24 December 2026, `scripts/docker-local.sh` provides a dedicated loopback-only
+PostgreSQL development target using the existing Compose service. Next.js runs on
+the host. The wrapper validates `.env.docker`, never overwrites remote environment
+files and never falls back to Neon. The persistent local volume must be restored
+and verified separately; container startup does not migrate a remote portfolio.
+Production connections and migrations remain separately authorized.
