@@ -74,3 +74,27 @@ Production remains on its separately configured database. Git pushes and code
 releases never synchronize local portfolio transactions into production. Decide
 which environment holds the authoritative real portfolio before entering new
 real transactions in both places.
+
+## Temporary fictional development portfolio
+
+```sh
+./scripts/docker-local.sh demo
+./scripts/docker-local.sh start
+```
+
+The explicitly requested demo uses `demo@portfolio.test`, normal Better Auth login
+and a random password stored only in ignored `backups/local-demo-login.json`.
+The script refuses a database with any other account and validates the loopback
+connection. It creates 27 fictional holdings spanning current supported product
+families, six monthly snapshots, synthetic daily prices/rates labeled `local-demo`
+and native USD/EUR/BRL deposits. It never imports Victor's portfolio. Demo prices,
+quantities, identifiers and returns are fixtures, not investment information.
+Normal provider updates may subsequently replace current quotes.
+
+Re-running `demo` validates cash but does not reset or overwrite an existing demo
+portfolio. All acquisition/cash fixtures use the existing financial schemas,
+canonical transaction-note formats and cash replay checks. VS Code's
+`Portfolio: Start Local` task now uses the Docker wrapper; the existing
+`Portfolio: Open Local Browser` launch configuration opens localhost:3000.
+Do not overwrite this volume with a future Neon restore: use a fresh target and
+validate the real copy separately so that demo transactions cannot be mixed in.

@@ -30,8 +30,8 @@ function run(binary, args, env = process.env) {
 }
 
 export function main(command = "help") {
-  if (!["prepare", "up", "stop", "status", "migrate", "start"].includes(command)) {
-    console.info("Usage: ./scripts/docker-local.sh prepare|up|stop|status|migrate|start");
+  if (!["prepare", "up", "stop", "status", "migrate", "start", "demo"].includes(command)) {
+    console.info("Usage: ./scripts/docker-local.sh prepare|up|stop|status|migrate|start|demo");
     return;
   }
   if (!existsSync(envFile)) {
@@ -43,14 +43,17 @@ export function main(command = "help") {
     console.info("Docker configuration prepared in ignored .env.docker. Existing environment files are unchanged.");
     return;
   }
-  const localEnv = { ...process.env, ...config };
+  const localEnv = { ...process.env, ...config, PORTFOLIO_TEST_DIST_DIR: ".next-docker" };
   const compose = ["compose", "--project-name", "portfolio-local", "--env-file", envFile, "--file", path.join(root, "compose.yaml")];
   if (command === "stop") return run("docker", [...compose, "stop", "postgres"], localEnv);
   if (command === "status") return run("docker", [...compose, "ps"], localEnv);
   run("docker", [...compose, "up", "--detach", "--wait", "postgres"], localEnv);
-  if (command === "migrate") {
+  if (command === "migrate" || command === "demo") {
     // Explicit, additive migration deploy; never reset or seed a portfolio.
     run(process.execPath, [path.join(root, "node_modules/prisma/build/index.js"), "migrate", "deploy"], localEnv);
+  }
+  if (command === "demo") {
+    run(process.execPath, ["--import", "tsx", path.join(root, "scripts/seed-local-demo.ts")], localEnv);
   }
   if (command === "start") {
     run("docker", [...compose, "exec", "-T", "postgres", "psql", "--username", config.POSTGRES_USER, "--dbname", config.POSTGRES_DB,

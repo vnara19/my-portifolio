@@ -28,7 +28,7 @@ if [[ ! -f .env && ! -f .env.local ]]; then
   exit 1
 fi
 
-export PORTFOLIO_TEST_DIST_DIR=".next-vscode"
+export PORTFOLIO_TEST_DIST_DIR="${PORTFOLIO_TEST_DIST_DIR:-.next-vscode}"
 export BETTER_AUTH_URL="http://localhost:3000"
 export AUTH_ALLOWED_HOSTS="localhost:3000,127.0.0.1:3000"
 echo "Starting local portfolio at http://localhost:3000"

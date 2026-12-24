@@ -30,7 +30,9 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts",
     ".next-vscode/types/**/*.ts",
-    ".next-vscode/dev/types/**/*.ts"
+    ".next-vscode/dev/types/**/*.ts",
+    ".next-docker/types/**/*.ts",
+    ".next-docker/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules", "artifacts"]
 }

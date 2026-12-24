@@ -6,7 +6,8 @@
       "type": "process",
       "command": "/bin/bash",
       "args": [
-        "${workspaceFolder}/scripts/start-local.sh"
+        "${workspaceFolder}/scripts/docker-local.sh",
+        "start"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
