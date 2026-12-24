@@ -2153,3 +2153,16 @@ the host. The wrapper validates `.env.docker`, never overwrites remote environme
 files and never falls back to Neon. The persistent local volume must be restored
 and verified separately; container startup does not migrate a remote portfolio.
 Production connections and migrations remain separately authorized.
+
+### Cash rows in Holdings — 24 December 2026
+
+Holdings projects existing dated cash balances into currency rows; it does not
+create cash assets or change financial accounting. The top summary remains. The
+closed-position toggle includes zero cash balances. Expansions use the cash replay
+already read by Positions, including security payments and proceeds, so the Cash
+transaction filter continues to contain explicit cash movements only. Quote/FX
+queries remain request-cached. Native amounts, converted values and weights use
+matching reporting-month references with the existing dated FX fallback. Unsupported
+security statistics display unavailable values. Product Type, Market, Country and
+Currency can be selected as columns; issuer country remains unavailable where it
+has not been recorded and is never inferred from listing venue.

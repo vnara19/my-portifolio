@@ -4,6 +4,9 @@ import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
 
+import { cashHoldingVisible } from "../domain/cash-holding-visibility";
+import { cashDecimal } from "../domain/cash-ledger";
+import { CashHoldingRows } from "./cash-holding-rows";
 import { AssetIcon } from "./asset-icon";
 import { useCurrencySettings } from "./currency-settings-context";
 import { CashBalances } from "./cash-panel";
@@ -18,7 +21,7 @@ import type { PositionCurrency } from "../domain/holding-currency-metrics";
 import type { HoldingAnalytics } from "../application/get-holdings-analytics";
 import { PortfolioLedgerPanel } from "./portfolio-ledger";
 import type { PortfolioLedger } from "../application/get-portfolio-ledger";
-import { positionTitle, showPositionTicker } from "../presentation/position-display";
+import { positionTitle } from "../presentation/position-display";
 
 import { nativeUnitPrice } from "../presentation/position-display";
 
@@ -54,7 +57,6 @@ import { categoryColor } from "@/modules/portfolio/presentation/category-colors"
 import {
   primaryClassOf,
   typeOf,
-  marketOf,
   normalizeTypeFilter,
   filterOptions,
   filterPositions,
@@ -226,9 +228,14 @@ export function PositionsWorkspace({
 
 
   const options = filterOptions(positions, filters);
+  if(cash?.available&&cash.balances.length){
+    if(!options.classes.includes("Caixa"))options.classes.push("Caixa");
+    if(!options.types.includes("Cash"))options.types.push("Cash");
+    for(const row of cash.balances)if(!options.currencies.includes(row.currency))options.currencies.push(row.currency);
+  }
   const sorting = parseSorting(query.ordem);
 
-  if (!month || month.positions.length === 0) {
+  if (!month || (month.positions.length === 0 && !cash?.balances.length)) {
     return (
       <>
         {cash ? <div className="mx-auto w-full max-w-[1472px] px-5 sm:px-7 xl:px-12"><CashBalances data={cash} /></div> : null}
@@ -262,7 +269,12 @@ export function PositionsWorkspace({
     if(left==null)return right==null?0:1;if(right==null)return -1;
     return (typeof left==='number'&&typeof right==='number'?left-right:String(left).localeCompare(String(right)))*(sort?.desc?-1:1);
   });
-  const filteredTotal = sortedPositions.reduce((total, position) => total + position.totalBrl, 0);
+  const visibleCash = cash?.available ? cash.balances.filter(row=>cashHoldingVisible(row.currency,row.amount,displaySold,filters,tr("Cash"))) : [];
+  const cashTotal = visibleCash.reduce((total,row)=>{
+    const rate=row.currency==="BRL"?1:row.currency==="USD"?month.usdRate??cash?.ratesBrl?.USD:month.eurRate??cash?.ratesBrl?.EUR;
+    return rate==null?total:total+cashDecimal(row.amount).mul(rate).toNumber();
+  },0);
+  const filteredTotal = sortedPositions.reduce((total, position) => total + position.totalBrl, cashTotal);
   const activeFilterCount =
     filters.classes.length +
     (filters.markets?.length ?? 0) +
@@ -424,7 +436,7 @@ export function PositionsWorkspace({
         <div className="holdings-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2">
           <div role="tablist" aria-label={tr("Holdings view")} className="flex flex-wrap gap-1">{(['position','price','performance','risk'] as const).map(item=><button key={item} type="button" role="tab" aria-selected={view===item} onClick={()=>setView(item)} className={cn("rounded-lg px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary",view===item?"bg-primary/15 text-primary":"text-muted-foreground hover:text-foreground")}>{tr(item[0].toUpperCase()+item.slice(1))}</button>)}</div>
           {view==='position' ? <div role="group" data-position-currency aria-label={tr("Position currency")} className="flex items-center rounded-lg border border-border p-1">{([{value:'USD',label:reportingCurrency},{value:'native',label:'Asset Currency'}] as const).map(item=><button key={item.value} type="button" aria-pressed={positionCurrency===item.value} onClick={()=>setPositionCurrency(item.value)} className={cn("min-h-8 rounded-md px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary",positionCurrency===item.value?"bg-primary/15 text-primary":"text-muted-foreground")}>{tr(item.label)}</button>)}</div> : null}
-          <div className="holdings-secondary-controls flex items-center gap-4"><label className="flex items-center gap-2 text-xs text-muted-foreground">{tr("Display Sold")}<button type="button" role="switch" aria-label={tr("Display Sold")} aria-checked={displaySold} onClick={()=>setDisplaySold(old=>!old)} className={cn("relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",displaySold?"bg-primary":"bg-muted")}><span className={cn("inline-block size-3.5 rounded-full transition-transform",displaySold?"translate-x-[18px] bg-primary-foreground":"translate-x-0.5 bg-muted-foreground")}/></button></label>{view==='position' ? <details ref={columnsMenuRef} className="relative"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"><TableIcon aria-hidden size={13}/>{tr("Columns")}</summary><fieldset className="absolute right-0 top-full z-30 mt-2 max-h-96 w-64 space-y-2 overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xl"><legend className="sr-only">{tr("Customize Position Columns")}</legend>{currencyColumns.map(column=><label key={column.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={visibleColumns.includes(column.id)} onChange={e=>changeColumns(e.target.checked?[...visibleColumns,column.id]:visibleColumns.filter(id=>id!==column.id))} className="accent-primary"/>{tr(column.label)}</label>)}</fieldset></details> : null}</div>
+          <div className="holdings-secondary-controls flex items-center gap-4"><label className="flex items-center gap-2 text-xs text-muted-foreground">{tr("Show Closed and Zero Balances")}<button type="button" role="switch" aria-label={tr("Show Closed and Zero Balances")} aria-checked={displaySold} onClick={()=>setDisplaySold(old=>!old)} className={cn("relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",displaySold?"bg-primary":"bg-muted")}><span className={cn("inline-block size-3.5 rounded-full transition-transform",displaySold?"translate-x-[18px] bg-primary-foreground":"translate-x-0.5 bg-muted-foreground")}/></button></label>{view==='position' ? <details ref={columnsMenuRef} className="relative"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"><TableIcon aria-hidden size={13}/>{tr("Columns")}</summary><fieldset className="absolute right-0 top-full z-30 mt-2 max-h-96 w-64 space-y-2 overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xl"><legend className="sr-only">{tr("Customize Position Columns")}</legend>{currencyColumns.map(column=><label key={column.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={visibleColumns.includes(column.id)} onChange={e=>changeColumns(e.target.checked?[...visibleColumns,column.id]:visibleColumns.filter(id=>id!==column.id))} className="accent-primary"/>{tr(column.label)}</label>)}</fieldset></details> : null}</div>
         </div>
         {view==='position'&&columnsSaving ? <p role="status" className="px-4 py-1 text-[10px] text-muted-foreground">{tr("Saving columns…")}</p> : null}
         {view==='position'&&columnsSaveError ? <p role="alert" className="px-4 py-2 text-xs text-destructive">{columnsSaveError} <button type="button" className="underline" onClick={()=>changeColumns(visibleColumns)}>{tr("Retry")}</button></p> : null}
@@ -441,20 +453,21 @@ export function PositionsWorkspace({
               <tr className="border-b border-border/60 text-[10px] font-semibold text-muted-foreground">{[{id:'assetName',label:'Asset'},...shownColumns].map(column=><th key={column.id} className={cn("px-4 py-3 whitespace-nowrap",column.id!=='assetName'&&"text-right")} aria-sort={sort?.id===column.id?(sort.desc?'descending':'ascending'):'none'}><button type="button" onClick={()=>void setQuery({ordem:`${column.id}.${sort?.id===column.id&&!sort.desc?'desc':'asc'}`})} className="inline-flex items-center gap-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">{tr(column.label)}{sort?.id===column.id ? (sort.desc ? <ArrowDownIcon size={10}/> : <ArrowUpIcon size={10}/>) : <ArrowsDownUpIcon size={10} className="opacity-50"/>}</button></th>)}</tr>
             </thead>
             <tbody className="divide-y divide-border/55">
-              {sortedPositions.length === 0 ? (
+              {sortedPositions.length === 0 && visibleCash.length === 0 ? (
                 <tr>
                   <td colSpan={columnCount} className="px-6 py-10 text-center text-sm text-muted-foreground">{tr("No positions match the filters.")}</td>
                 </tr>
               ) : (
                 sortedPositions.map((position) => renderRow(position, position.id))
               )}
+              {cash?.available ? <CashHoldingRows data={cash} columns={shownColumns} native={view!=="position"||positionCurrency==="native"} showZero={displaySold} reportingCurrency={reportingCurrency} usdRate={month.usdRate} eurRate={month.eurRate??null} totalBrl={month.totalBrl} filters={filters}/> : null}
             </tbody>
             <tfoot>
               <tr className="border-t border-border/70 text-xs">
                 <td colSpan={columnCount} className="px-5 py-4 sm:px-6">
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                     <span className="text-muted-foreground">
-                      {sortedPositions.length} {" " + tr("of") + " "}{positions.length} {" " + tr("Positions")}</span>
+                      {sortedPositions.length + visibleCash.length} {" " + tr("of") + " "}{positions.length + (cash?.balances.length??0)} {" " + tr("Positions")}</span>
                     {enabledCurrencies.map(code => <FooterValue key={code} label={tr("Total {0}", {"0": String(code)})} value={portfolioEquivalent(filteredTotal, code, month.usdRate, month.eurRate ?? null)} />)}
                     <FooterValue label={tr("Weight")} value={formatSharePercent(month.totalBrl === 0 ? 0 : (filteredTotal / month.totalBrl) * 100)} />
                   </div>
@@ -567,9 +580,10 @@ function PositionRow({
               event.preventDefault();
               onOpen(position, href);
             }}
-            className="rounded-sm text-sm font-medium text-foreground/90 underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+            title={position.assetName}
+            className="rounded-sm text-xs font-medium text-foreground/90 underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <span className="mr-2 inline-flex align-middle"><AssetIcon compact symbol={position.ticker ?? position.assetName} name={position.assetName} assetType={position.assetType} quoteSymbol={position.quoteSymbol}/></span>{positionTitle(position.assetName, position.ticker, position.bondIssuer)}
+            <span className="mr-2 inline-flex items-center gap-1 align-middle"><AssetClassDot position={position}/><AssetIcon compact symbol={position.ticker ?? position.assetName} name={position.assetName} assetType={position.assetType} quoteSymbol={position.quoteSymbol}/></span>{position.ticker && !position.ticker.startsWith("TD:") && position.assetType !== "international-bond" ? <span className="mr-2 inline-block rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{position.ticker.replace(/\.(SAO|SA)$/i, "")}</span> : null}{position.ticker && !position.ticker.startsWith("TD:") && position.assetType !== "international-bond" ? null : positionTitle(position.assetName, position.ticker, position.bondIssuer)}
           </Link>
           {position.fixedIncomeEstimate ? <span className="ml-2 text-[10px] text-muted-foreground">{tr("Published IPCA")}</span> : null}
           {position.liquidated ? (
@@ -578,15 +592,9 @@ function PositionRow({
               className="ml-2 inline-flex items-center rounded-full border border-border px-1.5 py-px align-middle text-[9px] font-semibold tracking-[0.08em] text-muted-foreground uppercase"
             >{tr("Liquidated")}</span>
           ) : null}
-          <p className="mt-1 flex flex-wrap items-center gap-x-1 font-sans text-[10px] text-muted-foreground">
-            <AssetClassDot position={position} className="mr-1" />{[position.assetType !== "international-bond" && showPositionTicker(position.assetName, position.ticker) && position.ticker !== position.valueCurrency ? position.ticker : null,
-              typeOf(position)?.toLowerCase() !== positionTitle(position.assetName, position.ticker, position.bondIssuer).toLowerCase() ? tr(typeOf(position) || "Review Product Type") : null,
-              marketOf(position) !== "Other Markets" ? tr(marketOf(position)) : null,
-              position.valueCurrency].filter(Boolean).join(" · ")}
-          </p>
           {position.maturityDate ? <p className={cn("mt-1.5 font-mono text-[10px] text-muted-foreground", position.assetType !== "international-bond" && !["CDB", "LCI", "LCA"].includes(typeOf(position) ?? "") && "xl:hidden")}>{formatDay(parseDay(position.maturityDate))}</p> : null}
         </Cell>
-        {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['priceGain','fxGain','unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={tr(column.label)} title={currency && ["daily","dailyPercent"].includes(column.id) ? tr("Change in {0} between the latest two available valuations. {1}", {"0": String(currency==="USD"?`${analytics?.positionMoney?.USD.currency??"USD"}, including FX`:"asset currency"), "1": String(analytics?.positionMoney?.[currency].dailyDate??"")}) : tr(holdingMetricDescription(column,position,value,analytics,tr(benchmarkLabel)))} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{currency ? positionCellText(column,position,analytics,currency,intl) : tr(holdingCellText(column,position,analytics,intl))}</td>;})}
+        {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['priceGain','fxGain','unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={tr(column.label)} title={currency && ["daily","dailyPercent"].includes(column.id) ? tr("Change in {0} between the latest two available valuations. {1}", {"0": String(currency==="USD"?`${analytics?.positionMoney?.USD.currency??"USD"}, including FX`:"asset currency"), "1": String(analytics?.positionMoney?.[currency].dailyDate??"")}) : tr(holdingMetricDescription(column,position,value,analytics,tr(benchmarkLabel)))} className={cn("px-4 py-4 text-right align-top font-mono text-xs whitespace-nowrap",signed&&typeof value==='number'?(value<0?'text-destructive':value>0||column.id==='unrealized'||column.id==='unrealizedPercent'?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{currency ? column.format==="text"?tr(positionCellText(column,position,analytics,currency,intl)):positionCellText(column,position,analytics,currency,intl) : tr(holdingCellText(column,position,analytics,intl))}</td>;})}
       </tr>
       {expanded && history ? <tr data-record-details><td colSpan={shownColumns.length+1} className="p-2 sm:p-3"><section aria-label={tr("Asset transactions")} className="overflow-hidden rounded-xl border border-border bg-card"><h3 className="border-b border-border px-3 py-2 text-xs font-semibold">{tr("Transactions")}</h3>{history}</section></td></tr> : null}
     </>

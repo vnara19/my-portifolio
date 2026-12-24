@@ -2051,5 +2051,6 @@
   "100% CDI before taxes.": "100% do CDI antes dos impostos.",
   "US dollars without interest.": "Dólar americano sem juros.",
   "Annual rate used to calculate risk metrics in {0}.": "Taxa anual usada nos indicadores de risco em {0}.",
-  "Connect a chatbot to your portfolio.": "Conecte um chatbot à sua carteira."
+  "Connect a chatbot to your portfolio.": "Conecte um chatbot à sua carteira.",
+  "Show Closed and Zero Balances": "Mostrar Encerradas e Saldos Zerados"
 }

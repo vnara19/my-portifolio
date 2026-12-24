@@ -157,3 +157,14 @@ repeat currency locks already shown by disabled controls and In Use labels. Cash
 summaries use USD, EUR, BRL order everywhere. Transaction summaries show Cash,
 Trades, then Dividends with content-sized cards and nearby labels/values; avoid
 full-width metrics and stretched summary sections with empty space.
+
+Holdings also displays the existing cash ledger as one expandable row per currency,
+without creating investment records or adding its value to NAV again. The existing
+closed-position control also reveals zero cash balances. Cash rows use the same
+valuation-date FX and portfolio-wide weight denominator; unsupported investment
+metrics remain unavailable. Expanded currency histories include security cash legs,
+receipts and both conversion legs in their respective currencies. Cash accounts
+with custom names remain deferred. Asset identities use compact ticker badges,
+issuer icons and class dots, with maturity below fixed-income names. Product Type,
+Market, Country (when recorded) and Currency are optional columns instead of a
+repeated metadata subtitle. Saved names and investment transactions are unchanged.

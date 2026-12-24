@@ -1,0 +1,33 @@
+"use client";
+import { cashHoldingVisible } from "../domain/cash-holding-visibility";
+import { Fragment, useState } from "react";
+import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr";
+import { useFormatters } from "@/lib/i18n/formatters";
+import { useT } from "@/lib/i18n/provider";
+import type { CashPanelData } from "../application/get-cash-panel";
+import { CASH_CURRENCIES, cashDecimal } from "../domain/cash-ledger";
+import type { PositionFilters } from "../presentation/position-filters";
+import type { HoldingColumn } from "./holding-table-columns";
+import { CurrencyIcon } from "./asset-icon";
+
+type Props = { data: CashPanelData; columns: HoldingColumn[]; native: boolean; showZero: boolean; reportingCurrency: "USD"|"EUR"|"BRL"; usdRate: number|null; eurRate: number|null; totalBrl: number; filters: PositionFilters };
+/** Display existing cash balances only; these rows never become investment positions. */
+export function CashHoldingRows({data,columns,native,showZero,reportingCurrency,usdRate,eurRate,totalBrl,filters}:Props) {
+ const tr=useT(), {formatCurrency,formatDay,formatSharePercent}=useFormatters();
+ const [expanded,setExpanded]=useState<string|null>(null);
+ const rates={BRL:1,USD:usdRate??data.ratesBrl?.USD??null,EUR:eurRate??data.ratesBrl?.EUR??null};
+ return CASH_CURRENCIES.map(currency=>{
+  const balance=data.balances.find(row=>row.currency===currency);
+  if(!balance||!cashHoldingVisible(currency,balance.amount,showZero,filters,tr("Cash")))return null;
+  const amount=Number(balance.amount),rate=rates[currency];
+  const brl=rate!==null?cashDecimal(balance.amount).mul(rate).toNumber():null;
+  const target=native?currency:reportingCurrency,targetRate=rates[target];
+  const value=target===currency?amount:brl!==null&&targetRate!==null&&targetRate>0?cashDecimal(String(brl)).div(targetRate).toNumber():null;
+  const history=data.holdingMovements?.filter(row=>row.currency===currency)??[];
+  const open=expanded===currency;
+  return <Fragment key={currency}><tr data-testid="cash-holding-row" className="hover:bg-white/[0.018]">
+   <td data-record-heading className="px-4 py-3 align-top"><button type="button" aria-label={`${tr("Show asset transactions")} · ${currency}`} aria-expanded={open} onClick={()=>setExpanded(open?null:currency)} className="inline-flex items-center gap-2 rounded text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"><CaretRightIcon aria-hidden size={12} className={open?"rotate-90":""}/><CurrencyIcon compact currency={currency}/><span className="rounded bg-muted px-1.5 py-0.5 font-mono">{currency}</span>{tr("Cash")}</button></td>
+   {columns.map(column=>{let text="—";switch(column.id){case 'totalBrl':text=value===null?'—':formatCurrency(value,target);break;case 'share':text=brl===null?'—':formatSharePercent(totalBrl===0?0:brl/totalBrl*100);break;case 'quantity':text=formatCurrency(amount,currency);break;case 'assetClass':case 'productType':text=tr('Cash');break;case 'currency':text=currency;break;}return <td key={column.id} data-label={tr(column.label)} className="px-4 py-3 text-right align-top font-mono text-xs whitespace-nowrap text-foreground/85">{text}</td>;})}
+  </tr>{open?<tr data-record-details><td colSpan={columns.length+1} className="p-2 sm:p-3"><section className="overflow-hidden rounded-xl border border-border bg-card" aria-label={`${tr("Transactions")} · ${currency}`}><h3 className="border-b border-border px-3 py-2 text-xs font-semibold">{tr("Transactions")} · {currency}</h3><div className="max-h-[420px] overflow-auto"><table className="mobile-record-table w-full text-left text-xs"><thead><tr>{['Date','Movement','Amount','Cash Balance','Notes'].map(label=><th key={label} className="px-3 py-2 text-muted-foreground">{tr(label)}</th>)}</tr></thead><tbody>{history.map(row=><tr key={row.id} className="border-t border-border/55"><td className="px-3 py-2 font-mono">{formatDay(new Date(`${row.day}T00:00:00Z`))}</td><td data-label={tr('Movement')} className="px-3 py-2">{tr(row.label)}</td><td data-label={tr('Amount')} className={`px-3 py-2 font-mono whitespace-nowrap ${cashDecimal(row.amount).lt(0)?'text-destructive':'text-primary'}`}>{formatCurrency(Number(row.amount),currency)}</td><td data-label={tr('Cash Balance')} className="px-3 py-2 font-mono whitespace-nowrap">{formatCurrency(Number(row.balance),currency)}</td><td data-label={tr('Notes')} className="max-w-40 px-3 py-2 wrap-anywhere text-muted-foreground">{row.note||'—'}</td></tr>)}</tbody></table></div></section></td></tr>:null}</Fragment>;
+ });
+}
