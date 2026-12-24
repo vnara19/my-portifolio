@@ -98,3 +98,8 @@ canonical transaction-note formats and cash replay checks. VS Code's
 `Portfolio: Open Local Browser` launch configuration opens localhost:3000.
 Do not overwrite this volume with a future Neon restore: use a fresh target and
 validate the real copy separately so that demo transactions cannot be mixed in.
+
+Docker startup uses Next.js 16's default Turbopack compiler and a separate
+`.next-docker` development cache. This avoids the repeated Webpack module-factory
+failure observed when opening multiple local routes. The non-Docker launcher
+retains its previous Webpack default; production build configuration is unchanged.

@@ -43,7 +43,7 @@ export function main(command = "help") {
     console.info("Docker configuration prepared in ignored .env.docker. Existing environment files are unchanged.");
     return;
   }
-  const localEnv = { ...process.env, ...config, PORTFOLIO_TEST_DIST_DIR: ".next-docker" };
+  const localEnv = { ...process.env, ...config, PORTFOLIO_TEST_DIST_DIR: ".next-docker", PORTFOLIO_DEV_BUNDLER: "turbopack" };
   const compose = ["compose", "--project-name", "portfolio-local", "--env-file", envFile, "--file", path.join(root, "compose.yaml")];
   if (command === "stop") return run("docker", [...compose, "stop", "postgres"], localEnv);
   if (command === "status") return run("docker", [...compose, "ps"], localEnv);
