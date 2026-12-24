@@ -2,7 +2,7 @@ import { fixedIncomeCashLabel } from "../domain/cash-funding-note";
 import { getCashState, cashSchemaAvailable } from "./cash";
 import { getUserDb } from "@/lib/user-db";
 import { editableCashMovement, type EditableCashMovement } from "./cash-editing";
-import { replayCash, type CashCurrency } from "../domain/cash-ledger";
+import { CASH_CURRENCIES, replayCash, type CashCurrency } from "../domain/cash-ledger";
 import { editableDividend } from "./dividends";
 import type { EditableDividend, DividendAsset, DividendPayment } from "../domain/dividends";
 
@@ -25,5 +25,5 @@ export async function getCashPanel(on = new Date().toISOString().slice(0, 10)): 
   }
   // Trades still determine spendable balances; the Cash list contains only
   // explicit money movements, while security trades stay in Transactions.
-  return { available: true, tradeBalances: Object.fromEntries(replay.rows.filter(row => !labels.has(row.id)).map(row => [row.id, { currency: row.currency, balance: row.balance }])), balances: [...replay.balances].map(([currency, amount]) => ({ currency, amount: amount.toFixed() })), rows: replay.rows.filter(row => labels.has(row.id)).map(row => ({ id: row.id, day: row.day, currency: row.currency, amount: row.amount, balance: row.balance, label: labels.get(row.id)!, ...records.get(row.id)! })).reverse() };
+  return { available: true, tradeBalances: Object.fromEntries(replay.rows.filter(row => !labels.has(row.id)).map(row => [row.id, { currency: row.currency, balance: row.balance }])), balances: CASH_CURRENCIES.filter(currency=>replay.balances.has(currency)).map(currency=>({currency,amount:replay.balances.get(currency)!.toFixed()})), rows: replay.rows.filter(row => labels.has(row.id)).map(row => ({ id: row.id, day: row.day, currency: row.currency, amount: row.amount, balance: row.balance, label: labels.get(row.id)!, ...records.get(row.id)! })).reverse() };
 }

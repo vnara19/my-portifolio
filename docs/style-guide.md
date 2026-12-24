@@ -151,3 +151,9 @@ and currency filters size to their selected labels instead of fixed character
 counts; the toolbar wraps before clipping controls. The All transaction view uses
 compact desktop spacing and bounded asset/note labels that wrap to show their full text. Notes use less
 width than asset names. Keep every monetary column and inline action.
+
+Settings helper copy is brief and user-facing. Do not explain deployment state or
+repeat currency locks already shown by disabled controls and In Use labels. Cash
+summaries use USD, EUR, BRL order everywhere. Transaction summaries show Cash,
+Trades, then Dividends with content-sized cards and nearby labels/values; avoid
+full-width metrics and stretched summary sections with empty space.

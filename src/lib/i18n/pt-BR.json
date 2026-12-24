@@ -2043,5 +2043,13 @@
   "Purchase Details": "Detalhes da Compra",
   "Corporate, Agency & Municipal": "Corporativos, de Agências e Municipais",
   "Government & Corporate Bonds": "Títulos Públicos e Corporativos",
-  "CDB, LCI & LCA": "CDB, LCI e LCA"
+  "CDB, LCI & LCA": "CDB, LCI e LCA",
+  "Choose your portfolio language.": "Escolha o idioma da carteira.",
+  "Choose the main currency for your portfolio.": "Escolha a moeda principal da carteira.",
+  "Choose your currencies. Crypto trades use USD.": "Escolha as moedas da carteira. Operações com cripto usam USD.",
+  "Choose a reference to compare your returns.": "Escolha uma referência para comparar seus retornos.",
+  "100% CDI before taxes.": "100% do CDI antes dos impostos.",
+  "US dollars without interest.": "Dólar americano sem juros.",
+  "Annual rate used to calculate risk metrics in {0}.": "Taxa anual usada nos indicadores de risco em {0}.",
+  "Connect a chatbot to your portfolio.": "Conecte um chatbot à sua carteira."
 }

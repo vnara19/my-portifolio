@@ -30,7 +30,7 @@ export function DividendTotal({ rows }: { rows: CashRow[] }) {
  const tr = useT();
 
   const currency = useReportingCurrency(), total = dividendIncomeTotal(rows.map(row => row.payment), new Date().toISOString().slice(0, 10), currency);
-  return <dl className="rounded-xl border border-border/70 px-3 py-2"><dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{tr("Total dividends ·") + " "}{currency}</dt><dd className="mt-1 font-mono text-sm">{total === null ? "—" : formatCurrency(total, currency)}</dd></dl>;
+  return <dl className="w-fit max-w-full rounded-xl border border-border/70 px-3 py-2"><dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{tr("Total dividends ·") + " "}{currency}</dt><dd className="mt-1 font-mono text-sm">{total === null ? "—" : formatCurrency(total, currency)}</dd></dl>;
 }
 export function DividendHistory({ rows, assets, renderContent }: { rows: CashRow[]; assets: DividendAsset[]; renderContent?: (actions: DividendRowActions) => ReactNode }) {
  const { formatCurrency } = useFormatters();
