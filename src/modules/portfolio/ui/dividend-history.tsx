@@ -24,13 +24,13 @@ export function DividendActionButtons({ record, actions }: { record: EditableDiv
 
   return <span className="flex justify-end"><button aria-label={tr("Edit dividend")} className={iconClass} onClick={() => actions.onEdit(record)}><PencilSimpleIcon size={14} weight="bold" aria-hidden="true" className="text-foreground"/></button><button aria-label={tr("Delete dividend")} className={`${iconClass} text-destructive hover:text-destructive`} onClick={() => actions.onRemove(record)}><TrashIcon size={14} aria-hidden="true" className="text-destructive"/></button></span>;
 }
-export function DividendTotal({ rows }: { rows: CashRow[] }) {
+export function DividendTotal({ rows, stretch=false }: { rows: CashRow[]; stretch?:boolean }) {
  const { formatCurrency } = useFormatters();
 
  const tr = useT();
 
   const currency = useReportingCurrency(), total = dividendIncomeTotal(rows.map(row => row.payment), new Date().toISOString().slice(0, 10), currency);
-  return <dl className="w-fit max-w-full rounded-xl border border-border/70 px-3 py-2"><dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{tr("Total dividends ·") + " "}{currency}</dt><dd className="mt-1 font-mono text-sm">{total === null ? "—" : formatCurrency(total, currency)}</dd></dl>;
+  return <dl className={`${stretch?"w-full min-w-0":"w-fit max-w-full"} rounded-xl border border-border/70 px-3 py-2`}><dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{tr("Total dividends ·") + " "}{currency}</dt><dd className="mt-1 font-mono text-sm">{total === null ? "—" : formatCurrency(total, currency)}</dd></dl>;
 }
 export function DividendHistory({ rows, assets, renderContent }: { rows: CashRow[]; assets: DividendAsset[]; renderContent?: (actions: DividendRowActions) => ReactNode }) {
  const { formatCurrency } = useFormatters();

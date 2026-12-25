@@ -245,9 +245,9 @@ export function RecordedTotals({ transactions, compact=false }: { transactions: 
   ];
 
   return (
-    <dl className={cn(compact?"mt-2 flex max-w-full flex-wrap gap-2":"mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3")} data-testid="recorded-totals">
+    <dl className={cn(compact?"mt-0 grid w-full grid-cols-2 gap-2":"mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3")} data-testid="recorded-totals">
       {items.map((item) => (
-        <div key={item.label} className={cn("rounded-xl border border-border/70 px-3 py-2",compact&&"min-w-32 max-w-full")}>
+        <div key={item.label} className={cn("rounded-xl border border-border/70 px-3 py-2",compact&&"min-w-0")}>
           <dt className="text-[10px] tracking-[0.08em] text-muted-foreground uppercase">{tr(englishLabel(item.label))}</dt>
           <dd className="mt-0.5 font-mono text-xs text-foreground">{transactions.some(entry => entry.moneyUnavailable) ? "—" : formatBrl(item.value)}</dd>
         </div>

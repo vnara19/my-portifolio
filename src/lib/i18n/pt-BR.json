@@ -2052,5 +2052,9 @@
   "US dollars without interest.": "Dólar americano sem juros.",
   "Annual rate used to calculate risk metrics in {0}.": "Taxa anual usada nos indicadores de risco em {0}.",
   "Connect a chatbot to your portfolio.": "Conecte um chatbot à sua carteira.",
-  "Show Closed and Zero Balances": "Mostrar Encerradas e Saldos Zerados"
+  "Show Closed and Zero Balances": "Mostrar Encerradas e Saldos Zerados",
+  "Data unavailable; displayed as zero.": "Dado indisponível; exibido como zero.",
+  "Payments": "Pagamentos",
+  "Sold": "Vendido",
+  "No conversions.": "Nenhuma Conversão."
 }

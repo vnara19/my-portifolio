@@ -27,8 +27,8 @@ export function CashBalances({ data }: { data: CashPanelData }) {
  const tr = useT();
 
   if (!data.available) return null;
-  return <section aria-label={tr("Cash balances")} className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-border px-5 py-4"><h2 className="text-sm font-semibold">{tr("Cash")}</h2>
-    {data.balances.length ? data.balances.map(balance => <div key={balance.currency} className="flex items-baseline gap-2"><span className="text-xs text-muted-foreground">{balance.currency}</span><span className="font-mono text-sm">{formatCurrency(Number(balance.amount), balance.currency)}</span></div>) : <span className="text-xs text-muted-foreground">{tr("No cash balance")}</span>}
+  return <section aria-label={tr("Cash balances")} className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-border px-4 py-3"><h2 className="text-sm font-semibold">{tr("Cash")}</h2>
+    {data.balances.length ? data.balances.map(balance => <div key={balance.currency} className="flex items-baseline gap-2"><span className="font-mono text-sm">{formatCurrency(Number(balance.amount), balance.currency)}</span></div>) : <span className="text-xs text-muted-foreground">{tr("No cash balance")}</span>}
   </section>;
 }
 export type CashRowActions = { onEdit: (record: EditableCashMovement) => void; onRemove: (record: EditableCashMovement) => void };

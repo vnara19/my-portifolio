@@ -168,3 +168,21 @@ with custom names remain deferred. Asset identities use compact ticker badges,
 issuer icons and class dots, with maturity below fixed-income names. Product Type,
 Market, Country (when recorded) and Currency are optional columns instead of a
 repeated metadata subtitle. Saved names and investment transactions are unchanged.
+
+Holding identity follows icon, ticker badge, then full saved asset name. Currency
+rows follow the same structure using the currency name and blue Cash class dot.
+Quantity is numeric without a currency prefix; Value retains its currency. Numeric
+zero values are neutral gray, including values rounding to zero at display precision.
+At the user's request, unavailable numeric cells display zero as a placeholder,
+with an accessible label and hover explanation explicitly identifying missing data.
+Their source value stays null for calculations, sorting and statistics; missing
+country, maturity and other text fields remain unavailable rather than becoming zero.
+
+Positions uses a tighter top rhythm: reduced page padding, a compact title/count,
+then cash, record tabs and filters with consistent short gaps. Controls retain their
+positions and touch targets. Cash amounts show the currency once. Transaction
+summaries fill the available width with responsive grids: native-currency cash and
+conversion cards, two trade metrics, and dividend total/payment/asset counts.
+All uses balanced summary columns; phone layouts stack without horizontal overflow.
+Conversions summarize sold, received and fees separately per currency, never as a
+cross-currency grand total.

@@ -2166,3 +2166,15 @@ matching reporting-month references with the existing dated FX fallback. Unsuppo
 security statistics display unavailable values. Product Type, Market, Country and
 Currency can be selected as columns; issuer country remains unavailable where it
 has not been recorded and is never inferred from listing venue.
+
+Holdings numeric unavailable values use a user-requested zero display placeholder,
+with explicit unavailable hover/accessibility text. This presentation convention
+never changes null metrics, financial calculations, sorting or provider coverage.
+Numeric zero tones are neutral; identities retain both ticker and saved asset name.
+
+Transaction conversion summaries deduplicate the existing out/in/fee legs by
+movement ID and sum sold principal, received principal and fees in separate native
+currency buckets using Decimal arithmetic. They follow transaction search/movement/
+currency filtering and never change balances, trades or FX rates. Dividend summary
+counts use the filtered receipt records and distinct linked assets. These summaries
+reuse Positions data already in memory and introduce no additional database reads.
