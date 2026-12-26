@@ -44,7 +44,13 @@ export function transactionRows(records:string[][],limit=TRANSACTION_ROW_LIMIT):
  if(header.some(h=>!TRANSACTION_FILE_HEADERS.includes(h as typeof TRANSACTION_FILE_HEADERS[number])))throw new Error('The file contains unknown columns. Use the portfolio example.');
  return records.slice(1).map((cells,i)=>{
   if(cells.length!==header.length)throw new Error(`Row ${i+2}: the number of cells does not match the header.`);
-  return Object.fromEntries([['row',i+2],...keys.map((key,j)=>[key,cells[header.indexOf(TRANSACTION_FILE_HEADERS[j])]??''])]) as TransactionFileRow;
+  const row=Object.fromEntries([['row',i+2],...keys.map((key,j)=>[key,cells[header.indexOf(TRANSACTION_FILE_HEADERS[j])]??''])]) as TransactionFileRow;
+  const cash=/^CASH:(USD|EUR|BRL)$/.exec(row.symbol);
+  if(cash){
+   if(row.currency&&row.currency!==cash[1])throw new Error('The cash symbol and currency must match.');
+   row.currency=cash[1] as TransactionFileRow['currency'];row.symbol=cash[1];
+  }
+  return row;
  });
 }
 const cashFieldOnly=(side:string)=>['Deposit','Withdrawal','Taxes and Fees','Conversion','Dividend','Coupon','Redemption'].includes(side);
@@ -61,9 +67,37 @@ export function fileRowIssue(row:TransactionFileRow):string|null{
  return null;
 }
 export function transactionFileCsv(rows:TransactionFileRow[]){return '\uFEFF'+[TRANSACTION_FILE_HEADERS,...rows.map(row=>keys.map(key=>row[key]))].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';}
+/** Public worksheet: common fields first, meaningful optional data only, no database IDs. */
+export function transactionDownloadCsv(canonical:string){
+ const records=csvRecords(canonical,1_000_001),header=records[0];
+ const rows=records.slice(1).map(cells=>Object.fromEntries(header.map((key,i)=>[key,cells[i]??''])));
+ const included=[...TRANSACTION_FILE_HEADERS.slice(0,9),...(['To Currency','To Amount','Fee Currency','Scheduled Date','Account'] as const).filter(key=>rows.some(row=>{
+  if(key==='Scheduled Date')return row[key]&&row[key]!==row['Closing Time'].slice(0,10);
+  if(key==='Account')return row[key]&&row[key]!=='Main';
+  return Boolean(row[key]);
+ }))];
+ return '\uFEFF'+[included,...rows.map(row=>{
+  if(['Deposit','Withdrawal','Taxes and Fees','Conversion'].includes(row.Side)){
+   row.Symbol=`CASH:${row.Currency}`;row.Currency='';
+  }
+  if(row.Account==='Main')row.Account='';
+  if(row['Scheduled Date']===row['Closing Time'].slice(0,10))row['Scheduled Date']='';
+  return included.map(key=>row[key]);
+ })].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
+}
+/** Reuse exact owned records during replacement without exposing identifiers in a worksheet. */
+export function matchDownloadReplacement(rows:TransactionFileRow[],originals:TransactionFileRow[]){
+ if(!originals.length)return rows;
+ const visible=transactionRows(csvRecords(transactionDownloadCsv(transactionFileCsv(originals)),1_000_001),1_000_000);
+ const signature=(row:TransactionFileRow)=>JSON.stringify({...row,row:0,id:'',date:Number.isFinite(transactionTime(row.date))?new Date(transactionTime(row.date)).toISOString():row.date,...Object.fromEntries((['quantity','price','commission','amount','toAmount'] as const).map(key=>[key,/^\d+(?:\.\d+)?$/.test(row[key])?new Prisma.Decimal(row[key]).toFixed():row[key]]))});
+ const candidates=new Map<string,TransactionFileRow[]>();
+ const reserved=new Set(rows.filter(row=>row.id).map(row=>row.id));
+ visible.forEach((row,i)=>{if(reserved.has(originals[i].id))return;const key=signature(row);const bucket=candidates.get(key)??[];bucket.push(originals[i]);candidates.set(key,bucket);});
+ return rows.map(row=>{if(row.id)return row;const match=candidates.get(signature(row))?.shift();return match?{...match,row:row.row}:row;});
+}
 export function transactionExample(){
  const blank={row:2,symbol:'',quantity:'',price:'',commission:'0',date:'2026-01-05',currency:'USD',amount:'',notes:'',toCurrency:'',toAmount:'',feeCurrency:'',scheduledDate:'',id:'',account:''} as const;
- return transactionFileCsv([
+ return transactionDownloadCsv(transactionFileCsv([
  {...blank,side:'Deposit',amount:'1500'},
  {...blank,symbol:'AAPL',side:'Buy',quantity:'2',price:'200',amount:'400'},
  {...blank,symbol:'AAPL',side:'Sell',quantity:'1',price:'210',amount:'210'},
@@ -76,5 +110,5 @@ export function transactionExample(){
  {...blank,side:'Conversion',amount:'100',toCurrency:'EUR',toAmount:'90',feeCurrency:'USD',commission:'1'},
  {...blank,side:'Taxes and Fees',amount:'2'},
  {...blank,side:'Withdrawal',amount:'50'},
- ]);
+ ]));
 }

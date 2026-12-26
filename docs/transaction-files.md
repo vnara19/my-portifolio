@@ -7,6 +7,17 @@ contracts remain unchanged.
 
 ## Format
 
+Downloads use `portfolio-YYYY-MM-DD.csv`; the example uses `portfolio-example.csv`.
+The public sheet contains the first nine columns below. Transaction ID is excluded.
+Conversion columns appear only when populated, Scheduled Date only when it differs
+from the receipt date, and Account only when a named account other than Main is
+present. Cash movements use `CASH:USD`, `CASH:EUR` or `CASH:BRL` in Symbol and leave
+Currency blank; the parser restores the explicit cash currency before validation.
+Currency stays explicit for investments and receipts, and Amount keeps actual
+cash settlement rather than inferring it from a rounded displayed unit price.
+Older full-format files, including their identifiers, remain accepted.
+
+
 CSV uses UTF-8, comma separators, RFC 4180 quoting and an optional BOM. XLSX uses a
 Transactions worksheet, or the first worksheet. Both share the following English
 protocol headers, independently of the account's display language:
@@ -26,7 +37,7 @@ protocol headers, independently of the account's display language:
 | To Amount | Actual amount received in a conversion |
 | Fee Currency | Explicit conversion fee currency |
 | Scheduled Date | Contractual payment date for coupons or redemptions, when different from receipt date |
-| Transaction ID | Retain unchanged for exact reimport into the same portfolio |
+| Transaction ID | Legacy full-format input only; not included in public downloads |
 | Account | Existing account name or ID; blank uses Main; cash leaves it blank |
 
 The first nine headers are required; optional headers may be omitted. Numbers use
@@ -71,11 +82,14 @@ Confirmation checks both again under the same advisory locks. Changed input,
 stale portfolio state, disabled currencies, overselling or negative dated cash
 balances reject the entire batch. Nothing is silently partially imported.
 
-Append skips unchanged owned Transaction IDs and rejects conflicting or unavailable
-IDs. Clearing IDs explicitly treats rows as new events; identical economic trades
-without IDs are not assumed to be duplicates. This preserves legitimate repeated
-fills. IDs from another portfolio must be cleared and its asset details completed
-or matched before importing as new history.
+Append skips unchanged owned Transaction IDs from legacy files and rejects
+conflicting or unavailable IDs. Rows without IDs are new events in append mode;
+identical economic trades are not assumed to be duplicates. This preserves
+legitimate repeated fills. In replacement mode, the server matches exact public
+download rows against the user's current records as a multiset, preserving each
+original at most once without exposing database identifiers. Changed or unmatched
+rows undergo ordinary import validation. IDs from another portfolio must be
+cleared and its asset details completed or matched before importing as new history.
 
 Replace requires a second explicit confirmation in the preview and offers a link
 to download the current JSON backup first. It replaces the dated transaction

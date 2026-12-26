@@ -236,3 +236,8 @@ Settings does not repeat this export action. Import preview uses the existing
 asset forms without writing incomplete positions. Rows or whole assets can be
 excluded; only reviewed complete selections can be committed. Conversion summary
 headings omit their count in both All and Conversions; category-tab counts remain.
+
+Transaction file dialogs start as compact centered panels: narrow download actions
+and a bounded upload chooser, with an adjacent example link and 25 MB hint. Expand
+only the populated preview to accommodate its table. Keep compact typography,
+shared footer actions, keyboard focus and the primary-green drop-zone hover state.

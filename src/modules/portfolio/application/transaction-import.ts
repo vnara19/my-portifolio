@@ -5,7 +5,7 @@ import {MONTH_ROLLOVER_LOCK_KEY} from '@/lib/advisory-locks';
 import {getEditingCatalog} from './get-editing-catalog';
 import {readMonthQuoteValues} from '@/modules/quotes/application/month-quote-values';
 import {exportTransactionFile} from './transaction-file-export';
-import {csvRecords,transactionRows,fileRowIssue,transactionTime,type TransactionFileRow} from '../domain/transaction-file';
+import {csvRecords,transactionRows,fileRowIssue,transactionTime,matchDownloadReplacement,type TransactionFileRow} from '../domain/transaction-file';
 import {transactionImportRequest,type TransactionImportRequest} from '../domain/transaction-import';
 import {treasuryUnitPriceFromTotal} from '../domain/purchase-cost';
 import {normalizeTicker} from '../domain/asset-kinds';
@@ -54,9 +54,10 @@ async function execute(input:TransactionImportRequest,check:boolean,revision?:st
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user}),hashtext(${'portfolio-edits'}))`;
   const before=await snapshot(),fingerprint=hash(before);
   if(revision&&revision!==fingerprint)throw new Error('The portfolio changed. Review the import again.');
-  const exportedRecords=input.rows.some(row=>row.id)?csvRecords(await exportTransactionFile(),1_000_001):[];
+  const exportedRecords=input.replace||input.rows.some(row=>row.id)?csvRecords(await exportTransactionFile(),1_000_001):[];
   const exported=exportedRecords.length>1?transactionRows(exportedRecords,1_000_000):[];
   const originals=new Map(exported.filter(row=>row.id).map(row=>[row.id,row]));
+  if(input.replace)input={...input,rows:matchDownloadReplacement(input.rows,exported)};
   const duplicate=new Set<string>(),selected=new Set<string>();
   for(const row of input.rows){
    if(duplicate.has(`row:${row.row}`)||row.id&&duplicate.has(row.id))throw new Error('The import contains duplicate row or transaction identifiers.');

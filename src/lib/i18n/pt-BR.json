@@ -2186,5 +2186,8 @@
   "Enter the commission, or 0 if none.": "Informe a taxa da operação, ou 0 se não houver.",
   "CSV or XLSX · Up to 25 MB · 5,000 Rows per Batch": "CSV ou XLSX · Até 25 MB · 5.000 Linhas por Lote",
   "Previous": "Anterior",
-  "Next": "Próxima"
+  "Next": "Próxima",
+  "CSV or XLSX · Up to 25 MB": "CSV ou XLSX · Até 25 MB",
+  "Export your complete history as CSV.": "Exporte seu histórico completo em CSV.",
+  "The cash symbol and currency must match.": "O símbolo do caixa e a moeda devem corresponder."
 }
