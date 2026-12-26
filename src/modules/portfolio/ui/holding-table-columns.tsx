@@ -1,5 +1,6 @@
 export { DEFAULT_POSITION_COLUMNS } from '../domain/position-column-preferences';
 import type { PositionCurrency, PositionMoneyMetrics } from '../domain/holding-currency-metrics';
+import {listingVenue} from '@/modules/quotes/domain/listing-venue';
 import { englishLabel } from '@/lib/english-labels';
 import { typeOf, marketOf, primaryClassOf } from '../presentation/position-filters';
 import type { MonthPosition } from '../application/get-month-positions';
@@ -9,7 +10,14 @@ export type HoldingView='position'|'price'|'performance'|'risk';
 export type HoldingColumn={id:string;label:string;format:'money'|'percent'|'number'|'text';get:(p:MonthPosition,m:HoldingAnalytics|undefined)=>number|string|null;description?:string};
 const metric=(id:string,label:string,field:keyof HoldingAnalytics,format:HoldingColumn['format']='money',description?:string):HoldingColumn=>({id,label,format,get:(_p,m)=>typeof m?.[field]==='number'||typeof m?.[field]==='string'?m[field] as number|string:null,description});
 export const POSITION_COLUMNS:HoldingColumn[]=[
- metric('exchange','Exchange','exchange','text'),
+ {id:'exchange',label:'Exchange',format:'text',get:(p,m)=>{
+  if(p.assetType==='treasury')return 'Tesouro Direto';
+  if(p.assetType==='crypto')return 'Crypto';
+  if(['brl-cash','usd-balance','eur-balance'].includes(p.assetType))return 'Cash';
+  if(p.assetType==='international-bond')return p.bondFamily==='Sovereign'&&p.issuerCountry==='US'?'US Treasury':null;
+  if(p.assetType==='fixed-income')return null;
+  return p.quoteSymbol?listingVenue(p.quoteSymbol,m?.exchange)?.exchange??null:null;
+ }},
  {id:'productType',label:'Product Type',format:'text',get:p=>typeOf(p)},
  {id:'market',label:'Market',format:'text',get:p=>marketOf(p)},
  {id:'country',label:'Country',format:'text',get:p=>p.issuerCountry??null},

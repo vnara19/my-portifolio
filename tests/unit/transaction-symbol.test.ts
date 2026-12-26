@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {transactionAssetSymbol,matchingFileAssets,fillFileTradeCurrencies,type FileAsset} from '@/modules/portfolio/domain/transaction-symbol';
 const stock:FileAsset={name:'Apple',ticker:'AAPL',quoteSymbol:'AAPL',assetType:'us-stock',baseCurrency:'USD'};
-test('origin-qualified symbols use observed venues only, with an explicit generic fallback',()=>{
- assert.equal(transactionAssetSymbol(stock),'MARKET:AAPL');assert.equal(transactionAssetSymbol(stock,'NasdaqGS'),'NASDAQ:AAPL');
- assert.equal(transactionAssetSymbol({...stock,quoteSymbol:'CSH2.PA'},'Paris'),'EURONEXT:CSH2');
- assert.equal(transactionAssetSymbol({...stock,quoteSymbol:'SAP.DE'},'XETRA'),'XETRA:SAP');
- assert.equal(transactionAssetSymbol(stock,'Unknown'),'MARKET:AAPL');
- assert.equal(transactionAssetSymbol({...stock,quoteSymbol:'GETTEX:UETW'}),'GETTEX:UETW');
+test('listed assets use verified exchange and ticker, without provider suffixes or MARKET',()=>{
+ assert.equal(transactionAssetSymbol({...stock,listingExchange:'NasdaqGS'}),'NASDAQ:AAPL');
+ assert.equal(transactionAssetSymbol(stock),null);
+ assert.equal(transactionAssetSymbol({...stock,quoteSymbol:'CSH2.PA'}),'EURONEXT:CSH2');
+ assert.equal(transactionAssetSymbol({...stock,quoteSymbol:'SAP.DE'}),'XETRA:SAP');
+ assert.equal(transactionAssetSymbol({...stock,quoteSymbol:'PETR4.SAO'}),'B3:PETR4');
  assert.equal(transactionAssetSymbol({...stock,assetType:'crypto',ticker:'BTC'}),'CRYPTO:BTCUSD');
  assert.equal(transactionAssetSymbol({...stock,assetType:'crypto',ticker:'BUSD'}),'CRYPTO:BUSDUSD');
 });
@@ -18,11 +18,19 @@ test('fixed-income symbols have one maturity date and no acquisition date or cur
  assert.equal(transactionAssetSymbol({...fixed,assetType:'international-bond',bondIdentifier:'US91282CFV81'}),'BOND:US91282CFV81');
 });
 test('owned trade currencies resolve exactly while unknown or ambiguous listings and receipts stay pending',()=>{
- const assets=[{...stock,fileSymbol:'NASDAQ:AAPL'}];
+ const assets=[{...stock,fileSymbol:'NASDAQ:AAPL',listingExchange:'NASDAQ'}];
  assert.equal(matchingFileAssets('NASDAQ:AAPL',assets).length,1);assert.equal(matchingFileAssets('MARKET:AAPL',assets).length,1);
  const rows=[{symbol:'NASDAQ:AAPL',side:'Buy',currency:''},{symbol:'NASDAQ:AAPL',side:'Dividend',currency:''},{symbol:'OTHER',side:'Buy',currency:''}];
  const resolved=fillFileTradeCurrencies(rows,assets);assert.deepEqual(resolved.map(row=>row.currency),['USD','','']);
  assert.equal(fillFileTradeCurrencies(resolved,assets),resolved);
  assert.equal(matchingFileAssets('GETTEX:SAME',[{...stock,ticker:'SAME',quoteSymbol:'SAME.DE'},{...stock,ticker:'SAME',quoteSymbol:'SAME.PA'}]).length,0);
  assert.equal(matchingFileAssets('NYSE:AAPL',assets).length,0);
+});
+
+test('qualified exchange symbols keep US, Brazilian and German listings separate',()=>{
+ const assets=[{...stock,listingExchange:'NASDAQ'},{...stock,name:'Petrobras',ticker:'PETR4',quoteSymbol:'PETR4.SAO',assetType:'br-stock',baseCurrency:'BRL'},{...stock,name:'German listing',ticker:'FUND',quoteSymbol:'FUND.DE',assetType:'eu-market',baseCurrency:'EUR'}];
+ const rows=assets.map(asset=>({symbol:transactionAssetSymbol(asset)!,side:'Buy',currency:''}));
+ assert.deepEqual(rows.map(row=>row.symbol),['NASDAQ:AAPL','B3:PETR4','XETRA:FUND']);
+ assert.deepEqual(fillFileTradeCurrencies(rows,assets).map(row=>row.currency),['USD','BRL','EUR']);
+ assert.equal(matchingFileAssets('MARKET:FUND',assets).length,0);
 });

@@ -11,7 +11,7 @@ export async function savePositionColumnsAction(input:unknown){
  if(columns===null)return {ok:false,message:'Invalid column selection.'};
  try{
   const db=getPrismaClient();if(!db)throw Error('Database unavailable');
-  await db.user.update({where:{id:user.id},data:{positionColumns:columns}});
+  await db.user.update({where:{id:user.id},data:{positionColumns:{version:2,columns}}});
   revalidatePath('/posicoes');
   return {ok:true,message:'Columns saved.'};
  }catch(error){unstable_rethrow(error);return {ok:false,message:'Could not save columns. Please try again.'};}

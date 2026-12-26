@@ -14,7 +14,7 @@ have exactly seven English protocol headers, independently of display language:
 
 | Header | Meaning |
 | --- | --- |
-| Symbol | ORIGIN:ASSET, using an observed listing venue or an explicit generic namespace |
+| Symbol | ORIGIN:ASSET; listed stocks and funds always use MARKET with the complete provider listing code |
 | Side | Buy, Sell, Deposit, Withdrawal, Taxes and Fees, Conversion, Dividend, Coupon or Redemption |
 | Qty | Security units for trades; cash amount for funding and receipts; amount sold for conversions |
 | Fill Price | Native unit price for trades; 1 for cash/receipts; exact amount received for conversions |
@@ -23,16 +23,17 @@ have exactly seven English protocol headers, independently of display language:
 | Notes | The actual user note only; empty when none exists |
 
 Symbols follow one origin-qualified pattern: `$CASH:USD`, `$CASH:USD>EUR`,
-`CRYPTO:BTCUSD`, `NASDAQ:AAPL`, `EURONEXT:CSH2`, `TESOURO:SELIC2031-12-18`,
+`CRYPTO:BTCUSD`, `MARKET:AAPL`, `MARKET:PETR4.SAO`, `MARKET:SAP.DE`, `TESOURO:SELIC2031-12-18`,
 `FIXED:CDB Bank 110% CDI 2031-12-18`, or `BOND:US91282CFV81`. A fixed-income
 identity keeps at most one maturity date; the acquisition date stays in Closing
 Time. Stored asset names and contract identifiers are unchanged.
 
-The exporter reuses already-loaded public listing venues without refreshing a
-provider. A missing venue uses `MARKET:<provider symbol>`, never an invented
-exchange. Listing venue describes the quote; the app does not record an execution
-venue. Unknown qualified listings remain pending rather than matching another
-exchange just because a bare ticker is the same.
+The exporter always uses `MARKET:<provider symbol>` for listed stocks and funds.
+Suffixes such as `.DE`, `.PA` and the application's `.SAO` distinguish provider
+listings and are retained. The prefix does not infer a country, settlement currency
+or execution venue. Exporting never reads quote caches or refreshes providers.
+Unknown qualified listings remain pending rather than matching another exchange
+just because a bare ticker is the same.
 
 The first six headers are required; Notes may be omitted on input. Conversion
 Fill Price is its received amount, not a rounded exchange-rate multiplier. This

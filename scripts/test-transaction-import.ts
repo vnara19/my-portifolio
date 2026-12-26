@@ -8,15 +8,19 @@ import {PrismaClient} from '../src/generated/prisma/client';
 import {PrismaPg} from '@prisma/adapter-pg';
 import {getPrismaClient} from '../src/lib/prisma';
 import {getUserDb,runAsUser} from '../src/lib/user-db';
-import {checkTransactionImport,applyTransactionImport} from '../src/modules/portfolio/application/transaction-import';
+import {checkTransactionImport as rawCheckImport,applyTransactionImport as rawApplyImport} from '../src/modules/portfolio/application/transaction-import';
 import {transactionFileAssets} from '../src/modules/portfolio/application/transaction-file-symbols';
 import {fillFileTradeCurrencies,matchingFileAssets} from '../src/modules/portfolio/domain/transaction-symbol';
-import {exportTransactionFile} from '../src/modules/portfolio/application/transaction-file-export';
+import {exportTransactionFile as rawExportFile} from '../src/modules/portfolio/application/transaction-file-export';
 import {csvRecords,transactionRows,transactionDownloadCsv,transactionFileCsv,type TransactionFileRow} from '../src/modules/portfolio/domain/transaction-file';
 import type {TransactionImportRequest} from '../src/modules/portfolio/domain/transaction-import';
 import {readCashLedger} from '../src/modules/portfolio/application/cash';
 import {replayCash} from '../src/modules/portfolio/domain/cash-ledger';
 
+const testListingReader=async(symbol:string)=>({exchange:symbol.endsWith('.DE')?'XETRA':symbol.endsWith('.SAO')?'B3':'NASDAQ',ticker:symbol.replace(/\.(DE|SAO)$/,''),providerSymbol:symbol});
+const checkTransactionImport=(input:unknown)=>rawCheckImport(input,testListingReader);
+const applyTransactionImport=(input:unknown,token:string)=>rawApplyImport(input,token,testListingReader);
+const exportTransactionFile=(options:{download?:boolean}={})=>rawExportFile({...options,listingReader:testListingReader});
 async function main(){
  const original=process.env.DATABASE_URL;assert.ok(original);
  const url=new URL(original);assert.ok(['127.0.0.1','localhost'].includes(url.hostname)&&url.port==='5433','Only Docker loopback is authorized.');
@@ -106,7 +110,7 @@ async function main(){
    before=await state();const sameCheck=await checkTransactionImport(same);assert.equal(sameCheck.imported,0);await applyTransactionImport(same,sameCheck.token);assert.equal(await state(),before);
    const replacement={...same,replace:true};const replaceCheck=await checkTransactionImport(replacement);assert.equal(await state(),before);await applyTransactionImport(replacement,replaceCheck.token);assert.equal(await state(),before,'Round trip must preserve exact records and positions.');
    console.log('PASS: complete CSV append deduplication and exact full-history replacement round trip.');
-   const fileAssets=await transactionFileAssets(await db.asset.findMany());
+   const fileAssets=await transactionFileAssets(await db.asset.findMany(),testListingReader);
    const downloaded=await exportTransactionFile({download:true});
    assert.equal(csvRecords(downloaded)[0].length,7);assert.doesNotMatch(downloaded,/\[Portfolio:/);
    const previewRows=fillFileTradeCurrencies(transactionRows(csvRecords(downloaded)),fileAssets).map(row=>{

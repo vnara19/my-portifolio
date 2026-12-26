@@ -15,6 +15,7 @@ const chartSchema = z.object({
             shortName: z.string().nullable().optional(),
             instrumentType: z.string().nullable().optional(),
             fullExchangeName: z.string().nullable().optional(),
+            exchangeName: z.string().nullable().optional(),
             exchangeTimezoneName: z.string().nullable().optional(),
             regularMarketTime: z.number().nullable().optional(),
             regularMarketPrice: z.number().nullable().optional(),
@@ -73,6 +74,12 @@ async function fetchChart(symbol: string, range: string, timeoutMs?: number, per
   }
 }
 
+
+/** Reference listing identity only; no portfolio data or price is returned. */
+export async function fetchYahooListingIdentity(symbol:string){
+ const result=await fetchChart(symbol,'1d',5000);
+ return {exchange:result.meta.fullExchangeName??result.meta.exchangeName??null,currency:result.meta.currency??null};
+}
 
 export async function fetchYahooPrice(symbol: string, timeoutMs?: number) {
   const result = await fetchChart(symbol, "5d", timeoutMs);

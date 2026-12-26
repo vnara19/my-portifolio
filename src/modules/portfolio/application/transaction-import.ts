@@ -5,7 +5,8 @@ import {MONTH_ROLLOVER_LOCK_KEY} from '@/lib/advisory-locks';
 import {getEditingCatalog} from './get-editing-catalog';
 import {readMonthQuoteValues} from '@/modules/quotes/application/month-quote-values';
 import {exportTransactionFile} from './transaction-file-export';
-import {matchingFileAssets,transactionSymbolKey} from '../domain/transaction-symbol';
+import type {ListingIdentityReader} from '@/modules/quotes/application/listing-identity';
+import {matchingFileAssets,transactionSymbolKey,fileListingIssue} from '../domain/transaction-symbol';
 import {transactionFileAssets} from './transaction-file-symbols';
 import {csvRecords,transactionRows,fileRowIssue,transactionTime,matchDownloadReplacement,type TransactionFileRow} from '../domain/transaction-file';
 import {transactionImportRequest,type TransactionImportRequest} from '../domain/transaction-import';
@@ -45,12 +46,12 @@ export async function transactionImportContext(){
  if(!latest)throw new Error('Start your portfolio before importing transactions.');
  const quotes=await readMonthQuoteValues(db,latest.referenceDate);
  const fileAssets=await transactionFileAssets(assets);
- return {catalog,assets:fileAssets.map(({id,name,ticker,quoteSymbol,assetType,baseCurrency,maturityDate,fileSymbol})=>({id,name,ticker,quoteSymbol,assetType,baseCurrency,maturityDate,fileSymbol})),month:{id:latest.id,label:latest.referenceDate.toISOString().slice(0,7),isCurrent:latest.referenceDate.toISOString().slice(0,7)===new Date().toISOString().slice(0,7),referenceDate:latest.referenceDate.toISOString(),quotes:[...quotes].map(([symbol,q])=>({symbol,valueBrl:q.valueBrl.toNumber(),instrumentType:q.instrumentType,baseCurrency:q.baseCurrency}))}};
+ return {catalog,assets:fileAssets.map(({id,name,ticker,quoteSymbol,assetType,baseCurrency,maturityDate,fileSymbol,listingExchange})=>({id,name,ticker,quoteSymbol,assetType,baseCurrency,maturityDate,fileSymbol,listingExchange})),month:{id:latest.id,label:latest.referenceDate.toISOString().slice(0,7),isCurrent:latest.referenceDate.toISOString().slice(0,7)===new Date().toISOString().slice(0,7),referenceDate:latest.referenceDate.toISOString(),quotes:[...quotes].map(([symbol,q])=>({symbol,valueBrl:q.valueBrl.toNumber(),instrumentType:q.instrumentType,baseCurrency:q.baseCurrency}))}};
 }
 class ImportCheck extends Error{constructor(public result:{imported:number;skipped:number;revision:string}){super('Import checked.');}}
 
 /** A check runs the same financial services and then rolls back the entire transaction. */
-async function execute(input:TransactionImportRequest,check:boolean,revision?:string){
+async function execute(input:TransactionImportRequest,check:boolean,revision?:string,listingReader?:ListingIdentityReader){
  try{return await withReferenceFxCache(()=>inUserTransaction(async()=>{
   const db=(await getUserDb())!,user=await currentUserId();
   await db.$executeRaw`SELECT pg_advisory_xact_lock(${MONTH_ROLLOVER_LOCK_KEY})`;
@@ -60,11 +61,11 @@ async function execute(input:TransactionImportRequest,check:boolean,revision?:st
   const exportedRecords=input.replace||input.rows.some(row=>row.id)?csvRecords(await exportTransactionFile(),1_000_001):[];
   const exported=exportedRecords.length>1?transactionRows(exportedRecords,1_000_000):[];
   const originals=new Map(exported.filter(row=>row.id).map(row=>[row.id,row]));
-  const fileAssets=await transactionFileAssets(before.assets);
+  const fileAssets=await transactionFileAssets(before.assets,listingReader);
   const symbols=new Map<string,string>();
-  for(const asset of fileAssets){const raw=['fixed-income','international-bond'].includes(asset.assetType??'')?asset.name:asset.quoteSymbol??asset.ticker??asset.name;for(const currency of ['USD','EUR','BRL'])symbols.set(transactionSymbolKey(raw,currency),asset.fileSymbol);}
+  for(const asset of fileAssets){const raw=['fixed-income','international-bond'].includes(asset.assetType??'')?asset.name:asset.quoteSymbol??asset.ticker??asset.name;if(asset.fileSymbol)for(const currency of ['USD','EUR','BRL'])symbols.set(transactionSymbolKey(raw,currency),asset.fileSymbol);}
   const identity=(symbol:string)=>{const selected=input.bindings[symbol];if(selected&&fileAssets.some(asset=>asset.id===selected))return selected;const assets=matchingFileAssets(symbol,fileAssets);return assets.length===1?assets[0].id:symbol;};
-  if(input.replace)input={...input,rows:matchDownloadReplacement(input.rows,exported,symbols,identity)};
+  if(input.replace)input={...input,rows:matchDownloadReplacement(input.rows,exported.filter(row=>cashSides.has(row.side)||symbols.has(transactionSymbolKey(row.symbol,row.currency))),symbols,identity)};
   const duplicate=new Set<string>(),selected=new Set<string>();
   for(const row of input.rows){
    if(duplicate.has(`row:${row.row}`)||row.id&&duplicate.has(row.id))throw new Error('The import contains duplicate row or transaction identifiers.');
@@ -158,10 +159,16 @@ async function execute(input:TransactionImportRequest,check:boolean,revision?:st
      assetId=addition.assetId??(await db.asset.findMany({select:{id:true}})).find(a=>!prior.has(a.id))?.id;
      if(!assetId)throw new Error('The completed asset could not be identified.');
      if(row.notes||row.date.length>10){const tx=await db.positionTransaction.findFirstOrThrow({where:{position:{assetId},occurredOn:new Date(on)},orderBy:[{createdAt:'desc'},{id:'desc'}]});await db.positionTransaction.update({where:{id:tx.id},data:{note:(tx.note??'')+(row.date.length>10?` Imported execution ${row.date}; source row ${row.row}.`:'')+(row.notes?` User note (encoded): ${encodeURIComponent(row.notes)}`:'')}});}
+     const created=await db.asset.findFirstOrThrow({where:{id:assetId}});
+     const enriched=(await transactionFileAssets([created],listingReader))[0];
+     const createdIssue=fileListingIssue(row.symbol,enriched);if(createdIssue)throw new Error(createdIssue);
+     if(!fileAssets.some(value=>value.id===created.id))fileAssets.push(enriched);
      bound.set(row.symbol,assetId);imported++;continue;
     }
     if(!assetId)throw new Error('Complete this asset in the import preview, or remove it.');
     const asset=await db.asset.findFirst({where:{id:assetId}});if(!asset)throw new Error('Choose an owned asset.');
+    const listed=fileAssets.find(value=>value.id===assetId);
+    const listedIssue=fileListingIssue(row.symbol,listed??asset);if(listedIssue)throw new Error(listedIssue);
     if(row.side==='Buy'&&['fixed-income','international-bond'].includes(asset.assetType??'')&&!await db.positionTransaction.findFirst({where:{position:{assetId}},select:{id:true}})){
      const fixed=readFixedIncomeContract(asset.fixedIncomeContract),bond=readInternationalBond(asset.fixedIncomeContract);
      if(new Prisma.Decimal(row.commission||0).gt(0))throw new Error('For fixed income, enter the total paid in Amount and leave Commission blank.');
@@ -223,17 +230,17 @@ async function execute(input:TransactionImportRequest,check:boolean,revision?:st
  }));}catch(error){if(check&&error instanceof ImportCheck)return error.result;throw error;}
 }
 function signature(value:string){const secret=process.env.BETTER_AUTH_SECRET;if(!secret)throw new Error('Import signing is unavailable.');return createHmac('sha256',secret).update(`portfolio:transaction-import:v1\n${value}`).digest('base64url');}
-export async function checkTransactionImport(input:unknown){
- const parsed=transactionImportRequest.parse(input),planHash=hash(parsed),result=await execute(structuredClone(parsed),true),user=await currentUserId();
+export async function checkTransactionImport(input:unknown,listingReader?:ListingIdentityReader){
+ const parsed=transactionImportRequest.parse(input),planHash=hash(parsed),result=await execute(structuredClone(parsed),true,undefined,listingReader),user=await currentUserId();
  const claims=Buffer.from(JSON.stringify({user,plan:planHash,revision:result.revision,expires:Date.now()+15*60*1000})).toString('base64url');
  return {...result,token:`${claims}.${signature(claims)}`};
 }
-export async function applyTransactionImport(input:unknown,token:string){
+export async function applyTransactionImport(input:unknown,token:string,listingReader?:ListingIdentityReader){
  const parsed=transactionImportRequest.parse(input),[claims,mac]=token.split('.');
  if(!claims||!mac||token.length>2048)throw new Error('Review the import before confirming.');
  const expected=Buffer.from(signature(claims)),actual=Buffer.from(mac);
  if(actual.length!==expected.length||!timingSafeEqual(actual,expected))throw new Error('Review the import before confirming.');
  const payload=JSON.parse(Buffer.from(claims,'base64url').toString()) as {user:string;plan:string;revision:string;expires:number};
  if(payload.user!==await currentUserId()||payload.expires<Date.now()||payload.plan!==hash(parsed))throw new Error('The import changed or expired. Review it again.');
- return execute(parsed,false,payload.revision);
+ return execute(parsed,false,payload.revision,listingReader);
 }

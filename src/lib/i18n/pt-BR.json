@@ -2194,5 +2194,11 @@
   "Use the portfolio example with Symbol, Side, Qty, Fill Price, Commission and Closing Time.": "Use o exemplo com Symbol, Side, Qty, Fill Price, Commission e Closing Time.",
   "Review the extra transaction details in Notes.": "Revise os detalhes adicionais da transação em Notes.",
   "The commission currency must match the transaction currency.": "A moeda da taxa deve corresponder à moeda da transação.",
-  "These rows match different saved lots or accounts. Review their details before replacing history.": "Estas linhas correspondem a lotes ou contas diferentes. Revise os detalhes antes de substituir o histórico."
+  "These rows match different saved lots or accounts. Review their details before replacing history.": "Estas linhas correspondem a lotes ou contas diferentes. Revise os detalhes antes de substituir o histórico.",
+  "Confirm the listing exchange before importing this asset.": "Confirme a bolsa da listagem antes de importar este ativo.",
+  "Confirm the listing exchange before exporting.": "Confirme a bolsa da listagem antes de exportar.",
+  "Confirm the listing exchange for {0} before exporting.": "Confirme a bolsa de {0} antes de exportar.",
+  "Could not export transactions.": "Não foi possível exportar as transações.",
+  "US Treasury": "Tesouro dos EUA",
+  "The selected asset belongs to a different listing exchange.": "O ativo selecionado pertence a outra bolsa."
 }

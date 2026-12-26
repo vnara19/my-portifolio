@@ -1,3 +1,4 @@
+import type {ListingIdentityReader} from '@/modules/quotes/application/listing-identity';
 import {getUserDb} from '@/lib/user-db';
 import {readInternationalBond} from '../domain/international-bond';
 import {readFixedIncomeContract} from '../domain/brazilian-fixed-income';
@@ -7,8 +8,11 @@ import {transactionDownloadCsv} from '../domain/transaction-file';
 import {transactionSymbolKey} from '../domain/transaction-symbol';
 import {transactionFileAssets} from './transaction-file-symbols';
 
+export class TransactionExportIdentityError extends Error{
+ constructor(public symbol:string){super('Confirm the listing exchange before exporting.');}
+}
 /** Full dated history, independent of filters. Read each contract once, not once per trade. */
-export async function exportTransactionFile(options:{download?:boolean}={}){
+export async function exportTransactionFile(options:{download?:boolean;listingReader?:ListingIdentityReader}={}){
  const db=await getUserDb();if(!db)throw new Error('Database unavailable.');
  const [rows,rates,accounts,cash,assets]=await Promise.all([
   db.positionTransaction.findMany({orderBy:[{occurredOn:'asc'},{createdAt:'asc'},{id:'asc'}],include:{position:{select:{assetId:true,accountId:true}}}}),
@@ -30,10 +34,12 @@ export async function exportTransactionFile(options:{download?:boolean}={}){
  };
  const canonical=transactionsCsv(rows.map(row=>({...row,securityQuantity:securities(row),scheduledDate:receipts.get(row.id)?.scheduledOn?.toISOString().slice(0,10),userNote:receipts.get(row.id)?.note,quantity:row.quantity.toFixed(),unitPriceBrl:row.unitPriceBrl?.toFixed()??null,amountBrl:row.amountBrl.toFixed(),asset:byAsset.get(row.position.assetId)!,account:names.get(row.position.accountId)??''})),rates.map(rate=>({day:rate.quoteDate.toISOString().slice(0,10),currency:rate.symbol,rate:rate.valueBrl.toFixed()})),cash.filter(row=>['DEPOSIT','WITHDRAWAL','EXCHANGE','TAX_FEE'].includes(row.kind)).map(row=>({id:row.id,date:(/\|time:(.+)$/.exec(row.sourceKey??'')?.[1]?.slice(0,10)===row.occurredOn.toISOString().slice(0,10)?/\|time:(.+)$/.exec(row.sourceKey??'')![1]:row.occurredOn.toISOString().slice(0,10)),currency:row.currency,amount:row.amount.toFixed(),side:row.kind==='EXCHANGE'?'Conversion':row.kind==='DEPOSIT'?'Deposit':row.kind==='TAX_FEE'?'Taxes and Fees':'Withdrawal',note:row.note,fee:row.kind==='EXCHANGE'?row.fee.toFixed():undefined,toCurrency:row.toCurrency,toAmount:row.toAmount?.toFixed(),feeCurrency:row.feeCurrency})));
  if(!options.download)return canonical;
- const enriched=await transactionFileAssets(assets);
+ const used=new Set(rows.map(row=>row.position.assetId));
+ const enriched=await transactionFileAssets(assets.filter(asset=>used.has(asset.id)),options.listingReader);
  const symbols=new Map<string,string>();
  for(const asset of enriched){
   const raw=['fixed-income','international-bond'].includes(asset.assetType??'')?asset.name:asset.quoteSymbol??asset.ticker??asset.name;
+  if(!asset.fileSymbol)throw new TransactionExportIdentityError(asset.ticker??asset.name);
   for(const currency of ['USD','EUR','BRL'])symbols.set(transactionSymbolKey(raw,currency),asset.fileSymbol);
  }
  return transactionDownloadCsv(canonical,symbols);

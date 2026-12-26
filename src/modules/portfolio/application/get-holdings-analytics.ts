@@ -1,3 +1,4 @@
+import {listingVenue} from '@/modules/quotes/domain/listing-venue';
 import { getPortfolioBenchmark } from "@/modules/quotes/application/portfolio-benchmark";
 import { getOverviewBenchmark } from "./get-overview-benchmark";
 import { readInternationalBond } from "../domain/international-bond";
@@ -158,7 +159,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
   } else if (!usBond&&!source?.allTimeAvailable) {
    market.performance.all = null;
   }
-  market.exchange=source?.exchange??null;
+  market.exchange=p.quoteSymbol?listingVenue(p.quoteSymbol,source?.exchange)?.exchange??null:null;
   market.marketCap=month.isCurrent&&source?.currency===p.valueCurrency?source.marketCap??null:null;
   if(month.isCurrent&&p.assetType==='crypto'&&market.marketCap===null&&p.ticker)market.marketCap=await cryptoCap(p.ticker,p.valueCurrency);
   // Native cost and income use the same recorded transaction amounts as the existing asset pages.

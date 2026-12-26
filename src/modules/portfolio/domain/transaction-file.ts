@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/browser';
 import { csvCell } from './positions-csv';
+import {listingVenue} from '@/modules/quotes/domain/listing-venue';
 import {transactionSymbolKey} from './transaction-symbol';
 export const TRANSACTION_FILE_LIMIT=25*1024*1024;
 export const TRANSACTION_ROW_LIMIT=5000;
@@ -49,6 +50,8 @@ function compactAmount(row:TransactionFileRow){
  return new Prisma.Decimal(row.quantity).mul(row.price).plus(new Prisma.Decimal(row.commission||0).mul(row.side==='Sell'?-1:1)).toDecimalPlaces(2).toFixed();
 }
 function readCompactRow(row:TransactionFileRow){
+ row.symbol=row.symbol.trim();
+ const qualified=listingVenue(row.symbol);if(row.symbol.includes(':')&&qualified)row.symbol=`${qualified.exchange}:${qualified.ticker}`;
  const cash=/^\$?CASH:([A-Z]{3})(?:>([A-Z]{3}))?$/.exec(row.symbol);
  const asset=/^(.*)\/([A-Z]{3})$/.exec(row.symbol);
  const crypto=/^CRYPTO:(.+?)(USD|EUR|BRL)$/.exec(row.symbol);
@@ -103,7 +106,9 @@ export function transactionDownloadCsv(canonical:string,symbols:ReadonlyMap<stri
  const records=csvRecords(canonical,1_000_001),header=records[0];
  const rows=records.slice(1).map(cells=>Object.fromEntries([['row',0],...keys.map((key,j)=>[key,cells[header.indexOf(TRANSACTION_FILE_HEADERS[j])]??''])]) as TransactionFileRow);
  const output=rows.map(row=>{
-  const symbol=cashSides.has(row.side)?`$CASH:${row.currency}${row.side==='Conversion'?`>${row.toCurrency}`:''}`:symbols.get(transactionSymbolKey(row.symbol,row.currency))??(/^[A-Z][A-Z0-9._-]*:/.test(row.symbol)?row.symbol:`MARKET:${row.symbol}`);
+  const venue=listingVenue(row.symbol);
+  const symbol=cashSides.has(row.side)?`$CASH:${row.currency}${row.side==='Conversion'?`>${row.toCurrency}`:''}`:symbols.get(transactionSymbolKey(row.symbol,row.currency))??(/^(?:CRYPTO|TESOURO|FIXED|BOND):/.test(row.symbol)?row.symbol:venue?`${venue.exchange}:${venue.ticker}`:null);
+  if(!symbol)throw new Error('Confirm the listing exchange before exporting.');
   const quantity=row.side==='Conversion'||receiptSides.has(row.side)?row.amount:row.quantity;
   const price=row.side==='Conversion'?row.toAmount:receiptSides.has(row.side)?'1':row.price;
   const commission=row.side==='Conversion'&&row.feeCurrency&&row.feeCurrency!==row.currency?`${row.commission||'0'} ${row.feeCurrency}`:row.commission;
