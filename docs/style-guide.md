@@ -186,3 +186,10 @@ conversion cards, two trade metrics, and dividend total/payment/asset counts.
 All uses balanced summary columns; phone layouts stack without horizontal overflow.
 Conversions summarize sold, received and fees separately per currency, never as a
 cross-currency grand total.
+
+Cash and security identities share HoldingIdentity and HoldingExpandButton. Use
+identical cell padding, a fixed expansion slot, eight-pixel gaps and fixed class-dot
+and icon slots. Only the name wraps, preserving icon/ticker alignment on narrow
+screens. Holdings cash rows use bundled circular USD/US, EUR/EU and BRL/Brazil flag
+icons beside the blue Cash class dot, currency badge and localized currency name.
+No external flag provider, database request or account data change is involved.

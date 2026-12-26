@@ -15,7 +15,7 @@ test('missing FX retains unavailable semantics behind the requested zero placeho
 
 test('cash identity has class blue, a currency badge and full name; quantity has no currency prefix',()=>{
  const html=render({columns:POSITION_COLUMNS.filter(c=>['quantity','currency'].includes(c.id))});
- assert.match(html,/background-color:#56b4e9/);assert.match(html,/>EUR<\/span>Euro/);assert.doesNotMatch(html,/>Cash<\/button>/);
+ assert.match(html,/background-color:#56b4e9/);assert.match(html,/>EUR<\/span><span[^>]*>Euro<\/span>/);assert.match(html,/src="\/currency-flags\/eur.svg"/);assert.doesNotMatch(html,/>Cash<\/button>/);
  assert.match(html,/data-label="Quantity"[^>]*>100<\/td>/);assert.doesNotMatch(html,/data-label="Quantity"[^>]*>EUR/);
 });
 
@@ -25,4 +25,12 @@ test('all numeric optional cash columns follow the same zero display policy and 
  assert.doesNotMatch(html,/—/);
  assert.match(html,/data-label="Last Price"[^>]*>EUR\s1\.00<\/td>/);
  assert.match(html,/data-label="Unrealized Gain \(USD\)"[^>]*text-muted-foreground[^>]*>EUR\s0\.00<\/td>/);
+});
+
+test('all cash currency names are localized and use bundled country or region flags',()=>{
+ const html=renderToStaticMarkup(<LanguageProvider locale="pt-BR"><table><tbody><CashHoldingRows data={{available:true,balances:[{currency:'USD',amount:'1'},{currency:'EUR',amount:'1'},{currency:'BRL',amount:'1'}],rows:[]}} columns={[]} native showZero reportingCurrency="USD" usdRate={5} eurRate={6} totalBrl={12} filters={EMPTY_FILTERS}/></tbody></table></LanguageProvider>);
+ for(const name of ['Dólar Americano','Euro','Real Brasileiro'])assert.ok(html.includes(name));
+ for(const code of ['usd','eur','brl'])assert.ok(html.includes(`/currency-flags/${code}.svg`));
+ assert.doesNotMatch(html,/Brazilian Real|US Dollar|https:\/\//);
+ assert.equal((html.match(/data-holding-identity/g)||[]).length,3);
 });

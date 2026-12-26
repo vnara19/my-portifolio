@@ -1,7 +1,11 @@
 "use client";
 import { useState } from "react";
 import { assetIcon } from "../domain/asset-icon";
-export function CurrencyIcon({ currency, compact = false }: { currency: string; compact?: boolean }) {
+export function CurrencyIcon({ currency, compact = false, flag = false }: { currency: string; compact?: boolean; flag?: boolean }) {
+ if(flag&&["USD","EUR","BRL"].includes(currency))return <span aria-hidden="true" className={`${compact?"size-6":"size-7"} block shrink-0 overflow-hidden rounded-full`}>
+  {/* eslint-disable-next-line @next/next/no-img-element -- Bundled, fixed-size currency flags need no remote request or optimization. */}
+  <img src={`/currency-flags/${currency.toLowerCase()}.svg`} alt="" width={compact?24:28} height={compact?24:28} className="size-full object-cover"/>
+ </span>;
  return <span aria-hidden="true" className={`grid ${compact ? "size-6 text-[10px]" : "size-7 text-xs"} shrink-0 place-items-center rounded-full border border-primary/15 bg-primary/10 font-semibold text-primary`}>{currency === "EUR" ? "€" : currency === "BRL" ? "R$" : "$"}</span>;
 }
 

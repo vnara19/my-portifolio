@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n/provider";
 import { cashHoldingVisible } from "../domain/cash-holding-visibility";
 import { cashDecimal } from "../domain/cash-ledger";
 import { CashHoldingRows } from "./cash-holding-rows";
+import { HoldingIdentity, HoldingExpandButton } from "./holding-identity";
 import { AssetIcon } from "./asset-icon";
 import { useCurrencySettings } from "./currency-settings-context";
 import { CashBalances } from "./cash-panel";
@@ -30,7 +31,6 @@ import { nativeUnitPrice } from "../presentation/position-display";
 import { englishLabel } from "@/lib/english-labels";
 
 import {
-  CaretRightIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   ArrowsDownUpIcon,
@@ -569,7 +569,8 @@ function PositionRow({
         )}
       >
         <Cell id="assetName">
-          {history ? <button type="button" aria-label={tr("Show asset transactions")} aria-expanded={expanded} onClick={()=>setExpanded(old=>!old)} className="mr-1 inline-grid size-6 place-items-center rounded-md align-middle text-muted-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"><CaretRightIcon aria-hidden size={12} className={cn("transition-transform motion-reduce:transition-none",expanded&&"rotate-90")}/></button> : null}
+          <div className="flex min-w-0 items-start gap-2">
+          {history ? <HoldingExpandButton label={tr("Show asset transactions")} expanded={expanded} onClick={()=>setExpanded(old=>!old)}/> : <span aria-hidden="true" className="size-6 shrink-0"/>}
           <Link prefetch={false}
             href={href}
             onClick={(event) => {
@@ -581,10 +582,11 @@ function PositionRow({
               onOpen(position, href);
             }}
             title={position.assetName}
-            className="rounded-sm text-xs font-medium text-foreground/90 underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="min-w-0 flex-1 rounded-sm text-xs font-medium text-foreground/90 underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <span className="mr-2 inline-flex items-center gap-1 align-middle"><AssetClassDot position={position}/><AssetIcon compact symbol={position.ticker ?? position.assetName} name={position.assetName} assetType={position.assetType} quoteSymbol={position.quoteSymbol}/></span>{position.ticker && !position.ticker.startsWith("TD:") && position.assetType !== "international-bond" ? <span className="mr-2 inline-block rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{position.ticker.replace(/\.(SAO|SA)$/i, "")}</span> : null}{positionTitle(position.assetName, position.ticker, position.bondIssuer)}
+            <HoldingIdentity color={categoryColor(primaryClassOf(position))} classLabel={tr(englishLabel(primaryClassOf(position)))} icon={<AssetIcon compact symbol={position.ticker??position.assetName} name={position.assetName} assetType={position.assetType} quoteSymbol={position.quoteSymbol}/>} ticker={position.ticker&&!position.ticker.startsWith("TD:")&&position.assetType!=="international-bond"?position.ticker.replace(/\.(SAO|SA)$/i, ""):null} name={positionTitle(position.assetName,position.ticker,position.bondIssuer)}/>
           </Link>
+          </div>
           {position.fixedIncomeEstimate ? <span className="ml-2 text-[10px] text-muted-foreground">{tr("Published IPCA")}</span> : null}
           {position.liquidated ? (
             <span
@@ -641,14 +643,6 @@ function portfolioEquivalent(totalBrl: number, currency: "BRL" | "USD" | "EUR", 
   const value = nativeUnitPrice(totalBrl, currency, usdRate, eurRate);
   return value === null ? `${currency} —` : formatCurrency(value, currency);
 }
-
-function AssetClassDot({ position, className }: { position: MonthPosition; className?: string }) {
- const tr = useT();
-
-  const assetClass = primaryClassOf(position);
-  return <span aria-hidden="true" title={tr(englishLabel(assetClass))} className={cn("inline-block size-2 shrink-0 rounded-full", className)} style={{ backgroundColor: categoryColor(assetClass) }} />;
-}
-
 
 
 function parseDay(value: string) {
