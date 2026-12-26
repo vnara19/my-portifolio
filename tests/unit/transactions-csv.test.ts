@@ -62,3 +62,10 @@ test('bond and bank-debt export prices use security units instead of stored face
  const fixed={...row,securityQuantity:'3',quantity:'300',unitPriceBrl:null,amountBrl:'300',note:null,asset:{...row.asset,baseCurrency:'BRL',assetType:'fixed-income'}};
  assert.match(transactionsCsv([fixed],[]),/"Buy","3","100",""/);
 });
+
+test('generated purchase descriptions never become user Notes; actual user notes remain intact',()=>{
+ const internal={...row,asset:{...row.asset,baseCurrency:'BRL',assetType:'fixed-income'},note:'Fixed-income purchase: BRL 1001; quantity 1.'};
+ const records=(csv:string)=>csv.replace(/^\uFEFF/,'').split('\r\n');
+ assert.match(records(transactionsCsv([internal],[]))[1],/,"","","","","","","Main"$/);
+ assert.match(transactionsCsv([{...internal,note:internal.note+' User note (encoded): Actual%20note'}],[]),/"Actual note"/);
+});

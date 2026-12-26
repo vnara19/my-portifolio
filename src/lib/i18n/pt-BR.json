@@ -2193,5 +2193,6 @@
   "Drop Your File Here": "Arraste seu arquivo aqui",
   "Use the portfolio example with Symbol, Side, Qty, Fill Price, Commission and Closing Time.": "Use o exemplo com Symbol, Side, Qty, Fill Price, Commission e Closing Time.",
   "Review the extra transaction details in Notes.": "Revise os detalhes adicionais da transação em Notes.",
-  "The commission currency must match the transaction currency.": "A moeda da taxa deve corresponder à moeda da transação."
+  "The commission currency must match the transaction currency.": "A moeda da taxa deve corresponder à moeda da transação.",
+  "These rows match different saved lots or accounts. Review their details before replacing history.": "Estas linhas correspondem a lotes ou contas diferentes. Revise os detalhes antes de substituir o histórico."
 }

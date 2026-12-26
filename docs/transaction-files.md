@@ -14,15 +14,27 @@ have exactly seven English protocol headers, independently of display language:
 
 | Header | Meaning |
 | --- | --- |
-| Symbol | Asset alias/ticker plus settlement currency, e.g. AAPL/USD or My CDB/BRL; cash uses $CASH:USD; conversion uses $CASH:USD>EUR |
+| Symbol | ORIGIN:ASSET, using an observed listing venue or an explicit generic namespace |
 | Side | Buy, Sell, Deposit, Withdrawal, Taxes and Fees, Conversion, Dividend, Coupon or Redemption |
 | Qty | Security units for trades; cash amount for funding and receipts; amount sold for conversions |
 | Fill Price | Native unit price for trades; 1 for cash/receipts; exact amount received for conversions |
 | Commission | Native trade/conversion fee; a conversion fee in another currency carries a suffix, e.g. 0.25 BRL |
 | Closing Time | YYYY-MM-DD, optionally with a UTC execution time |
-| Notes | Free-form user note, with exceptional round-trip details only when needed |
+| Notes | The actual user note only; empty when none exists |
 
-The first six headers are required; Notes may be omitted on input. A conversion's
+Symbols follow one origin-qualified pattern: `$CASH:USD`, `$CASH:USD>EUR`,
+`CRYPTO:BTCUSD`, `NASDAQ:AAPL`, `EURONEXT:CSH2`, `TESOURO:SELIC2031-12-18`,
+`FIXED:CDB Bank 110% CDI 2031-12-18`, or `BOND:US91282CFV81`. A fixed-income
+identity keeps at most one maturity date; the acquisition date stays in Closing
+Time. Stored asset names and contract identifiers are unchanged.
+
+The exporter reuses already-loaded public listing venues without refreshing a
+provider. A missing venue uses `MARKET:<provider symbol>`, never an invented
+exchange. Listing venue describes the quote; the app does not record an execution
+venue. Unknown qualified listings remain pending rather than matching another
+exchange just because a bare ticker is the same.
+
+The first six headers are required; Notes may be omitted on input. Conversion
 Fill Price is its received amount, not a rounded exchange-rate multiplier. This
 keeps both cash legs exact. Buy settlement is quantity times price plus commission;
 Sell settlement subtracts commission. Only the resulting cash settlement rounds
@@ -30,25 +42,23 @@ to the existing two-decimal ledger precision; quantity and execution price retai
 their original precision. CSV decimal strings stay exact. Excel numeric cells
 remain subject to spreadsheet precision, so long decimals should use text cells.
 
-Each asset's settlement currency is carried in Symbol rather than an extra column.
-An unqualified asset symbol with unknown currency remains pending for completion;
-no provider lookup or default USD is silently assumed. Cash/receipt quantities
-are normalized to actual amounts before entering the existing financial services.
-Specific bank-debt and bond purchase terms are still completed in the preview.
+Notes is never an internal-data container: no version marker, account, scheduled
+date, settlement override, generated purchase description or JSON is added or
+interpreted there. Literal user notes remain literal, including text resembling
+old metadata. Receipt notes use the actual cash receipt's user note.
 
-A different scheduled payment date, a non-default account or an actual settlement
-that cannot be reconstructed from the recorded fill is retained in a versioned
-`[Portfolio:{...}]` suffix in Notes, only for the affected rows. It contains no
-database identifiers. The parser separates these details from the user's note,
-validates a strict allowlist and passes ordinary fields to the existing services.
-Literal user notes resembling that suffix are escaped and restored unchanged.
-Normal example transactions need no such suffix. This avoids extra columns without
-silently dropping contract dates, account context or legacy settlement precision.
+Owned, uniquely matched trade assets can supply their verified currency in preview.
+Missing receipt currencies, contract payment dates and new-asset details are
+completed explicitly there. No currency is inferred from an exchange name. Custody
+accounts and complete contracts remain in the unchanged JSON backup, not Notes.
+Exact replacement of owned histories reuses original records; ambiguous partial
+matches across different accounts or contract dates are rejected before writes.
 
 Older nine/fifteen-column portfolio files remain accepted through the same parser;
 they are no longer emitted publicly. Their Currency, Amount, conversion fields and
 optional owned Transaction IDs retain their previous validation and meaning.
-The existing JSON backup format is unchanged.
+The earlier seven-column currency-suffix symbols are also recognized. Notes always
+stays user text; the previous technical Notes-suffix convention is retired.
 
 The example contains common investment and cash movements without arbitrary
 contract columns. Its aliases are examples, not provider-verified instruments.

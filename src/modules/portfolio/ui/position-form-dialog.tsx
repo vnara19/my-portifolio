@@ -294,7 +294,7 @@ function PositionForm({
     setKind(next);
     if (next === "fixed-income") setAutoIncome(true);
     if(importInitial){
-      setAssetName(importInitial.symbol);setTickerText(importInitial.symbol);
+      setAssetName(importInitial.symbol.replace(/^[A-Z][A-Z0-9._-]*:/,''));setTickerText(importInitial.symbol.replace(/^(?:CRYPTO|MARKET|NASDAQ|NYSE|NYSEARCA|XETRA|GETTEX|TRADEGATE|EURONEXT|LSE|B3):/,'').replace(/^(.*?)(?:USD)$/,(full,base)=>importInitial.symbol.startsWith('CRYPTO:')?base:full));
       setValue(next==="fixed-income"?importInitial.amount:importInitial.quantity);
       setFiQuantity(importInitial.quantity);setPurchasePrice(next==="treasury"?importInitial.amount:importInitial.price);
       setCommission(importInitial.commission||"0");setPurchaseDate(importInitial.date.slice(0,10));setAppliedOn(importInitial.date.slice(0,10));

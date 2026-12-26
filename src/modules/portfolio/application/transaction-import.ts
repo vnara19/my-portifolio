@@ -5,6 +5,8 @@ import {MONTH_ROLLOVER_LOCK_KEY} from '@/lib/advisory-locks';
 import {getEditingCatalog} from './get-editing-catalog';
 import {readMonthQuoteValues} from '@/modules/quotes/application/month-quote-values';
 import {exportTransactionFile} from './transaction-file-export';
+import {matchingFileAssets,transactionSymbolKey} from '../domain/transaction-symbol';
+import {transactionFileAssets} from './transaction-file-symbols';
 import {csvRecords,transactionRows,fileRowIssue,transactionTime,matchDownloadReplacement,type TransactionFileRow} from '../domain/transaction-file';
 import {transactionImportRequest,type TransactionImportRequest} from '../domain/transaction-import';
 import {treasuryUnitPriceFromTotal} from '../domain/purchase-cost';
@@ -39,10 +41,11 @@ async function snapshot(){
 }
 export async function transactionImportContext(){
  const db=(await getUserDb())!;
- const [catalog,latest,assets]=await Promise.all([getEditingCatalog(),db.portfolioMonth.findFirst({orderBy:{referenceDate:'desc'}}),db.asset.findMany({select:{id:true,name:true,ticker:true,quoteSymbol:true,assetType:true,baseCurrency:true}})]);
+ const [catalog,latest,assets]=await Promise.all([getEditingCatalog(),db.portfolioMonth.findFirst({orderBy:{referenceDate:'desc'}}),db.asset.findMany({select:{id:true,name:true,ticker:true,quoteSymbol:true,assetType:true,baseCurrency:true,maturityDate:true}})]);
  if(!latest)throw new Error('Start your portfolio before importing transactions.');
  const quotes=await readMonthQuoteValues(db,latest.referenceDate);
- return {catalog,assets,month:{id:latest.id,label:latest.referenceDate.toISOString().slice(0,7),isCurrent:latest.referenceDate.toISOString().slice(0,7)===new Date().toISOString().slice(0,7),referenceDate:latest.referenceDate.toISOString(),quotes:[...quotes].map(([symbol,q])=>({symbol,valueBrl:q.valueBrl.toNumber(),instrumentType:q.instrumentType,baseCurrency:q.baseCurrency}))}};
+ const fileAssets=await transactionFileAssets(assets);
+ return {catalog,assets:fileAssets.map(({id,name,ticker,quoteSymbol,assetType,baseCurrency,maturityDate,fileSymbol})=>({id,name,ticker,quoteSymbol,assetType,baseCurrency,maturityDate,fileSymbol})),month:{id:latest.id,label:latest.referenceDate.toISOString().slice(0,7),isCurrent:latest.referenceDate.toISOString().slice(0,7)===new Date().toISOString().slice(0,7),referenceDate:latest.referenceDate.toISOString(),quotes:[...quotes].map(([symbol,q])=>({symbol,valueBrl:q.valueBrl.toNumber(),instrumentType:q.instrumentType,baseCurrency:q.baseCurrency}))}};
 }
 class ImportCheck extends Error{constructor(public result:{imported:number;skipped:number;revision:string}){super('Import checked.');}}
 
@@ -57,7 +60,11 @@ async function execute(input:TransactionImportRequest,check:boolean,revision?:st
   const exportedRecords=input.replace||input.rows.some(row=>row.id)?csvRecords(await exportTransactionFile(),1_000_001):[];
   const exported=exportedRecords.length>1?transactionRows(exportedRecords,1_000_000):[];
   const originals=new Map(exported.filter(row=>row.id).map(row=>[row.id,row]));
-  if(input.replace)input={...input,rows:matchDownloadReplacement(input.rows,exported)};
+  const fileAssets=await transactionFileAssets(before.assets);
+  const symbols=new Map<string,string>();
+  for(const asset of fileAssets){const raw=['fixed-income','international-bond'].includes(asset.assetType??'')?asset.name:asset.quoteSymbol??asset.ticker??asset.name;for(const currency of ['USD','EUR','BRL'])symbols.set(transactionSymbolKey(raw,currency),asset.fileSymbol);}
+  const identity=(symbol:string)=>{const selected=input.bindings[symbol];if(selected&&fileAssets.some(asset=>asset.id===selected))return selected;const assets=matchingFileAssets(symbol,fileAssets);return assets.length===1?assets[0].id:symbol;};
+  if(input.replace)input={...input,rows:matchDownloadReplacement(input.rows,exported,symbols,identity)};
   const duplicate=new Set<string>(),selected=new Set<string>();
   for(const row of input.rows){
    if(duplicate.has(`row:${row.row}`)||row.id&&duplicate.has(row.id))throw new Error('The import contains duplicate row or transaction identifiers.');
@@ -122,7 +129,7 @@ async function execute(input:TransactionImportRequest,check:boolean,revision?:st
      imported++;continue;
     }
     let assetId=bound.get(row.symbol);
-    if(!assetId){const matches=before.assets.filter(a=>[a.name,a.ticker,a.quoteSymbol].some(s=>s?.toLowerCase()===row.symbol.toLowerCase()));if(matches.length===1)assetId=matches[0].id;}
+    if(!assetId){const matches=matchingFileAssets(row.symbol,fileAssets);if(matches.length===1)assetId=matches[0].id;}
     const detail=input.prepared[String(row.row)];
     if(detail){
      if(row.side!=='Buy')throw new Error('Complete asset details on its first purchase.');

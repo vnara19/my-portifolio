@@ -13,3 +13,9 @@ export function getPublicListingHistory(symbol:string){
  return value;
 }
 
+
+/** Export may reuse an already-loaded public venue, but never refreshes providers. */
+export async function peekPublicListingExchange(symbol:string){
+ const entry=cache.get(symbol);if(!entry||entry.until<=Date.now())return null;
+ return (await entry.value)?.exchange??null;
+}

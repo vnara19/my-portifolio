@@ -4,9 +4,10 @@ import {Workbook} from 'exceljs';
 import {csvRecords,transactionRows,transactionExample,transactionFileCsv,transactionDownloadCsv,matchDownloadReplacement,fileRowIssue,TRANSACTION_FILE_HEADERS,TRANSACTION_DOWNLOAD_HEADERS,TRANSACTION_FILE_LIMIT} from '@/modules/portfolio/domain/transaction-file';
 import {readTransactionFile} from '@/modules/portfolio/presentation/read-transaction-file';
 
-test('the example is our explicit-currency model and every movement validates',()=>{
+test('the example uses origin-qualified identities and leaves missing listing details for preview',()=>{
  const rows=transactionRows(csvRecords(transactionExample()));assert.equal(rows.length,12);
- for(const row of rows)assert.equal(fileRowIssue(row),null,JSON.stringify(row));
+ for(const row of rows)if(row.currency)assert.equal(fileRowIssue(row),null,JSON.stringify(row));
+ assert.equal(rows[1].symbol,'NASDAQ:AAPL');assert.equal(rows[1].currency,'');
  assert.ok(rows.some(row=>row.side==='Conversion'&&row.toCurrency==='EUR'&&row.toAmount==='90'));
  assert.equal(fileRowIssue(transactionRows([['Symbol','Side','Qty','Fill Price','Commission','Closing Time'],['$CASH:USD','Deposit','100','1','0','2024-01-01']])[0]),null);
 });
@@ -40,11 +41,11 @@ test('duplicate and unexpected columns are rejected instead of guessed',()=>{
 
 test('downloads and example use exactly seven columns, reusing cash quantity without duplicated currency',()=>{
  const example=transactionRows(csvRecords(transactionExample()));
- const trade={...example[1],id:'investment:private',account:'Main'};
+ const trade={...example[1],currency:'USD' as const,id:'investment:private',account:'Main'};
  const cash={...example[0],id:'cash:private'};
  const output=csvRecords(transactionDownloadCsv(transactionFileCsv([trade,cash])));
  assert.deepEqual(output[0],TRANSACTION_DOWNLOAD_HEADERS);
- assert.deepEqual(output[1].slice(0,5),['AAPL/USD','Buy','2','200','0']);
+ assert.deepEqual(output[1].slice(0,5),['NASDAQ:AAPL','Buy','2','200','0']);
  assert.deepEqual(output[2].slice(0,5),['$CASH:USD','Deposit','1500','1','0']);
  const parsed=transactionRows(output);assert.equal(parsed[1].symbol,'USD');assert.equal(parsed[1].currency,'USD');
  assert.ok(parsed.every(row=>!row.id&&!row.account));assert.equal(parsed[0].amount,'400');
@@ -59,15 +60,15 @@ test('seven columns preserve conversion legs and third-currency fees without a c
  assert.deepEqual(output[1].slice(0,5),['$CASH:USD>EUR','Conversion','100','90','0.12345678 BRL']);
  const loaded=transactionRows(output)[0];assert.equal(loaded.amount,'100');assert.equal(loaded.toAmount,'90');assert.equal(loaded.feeCurrency,'BRL');assert.equal(loaded.commission,'0.12345678');assert.equal(fileRowIssue(loaded),null);
 });
-test('exceptional settlement, payment date and named-account details survive in Notes without extra columns',()=>{
+test('Notes contains user text only, including literal text resembling old metadata',()=>{
  const example=transactionRows(csvRecords(transactionExample()));
- const income={...example.find(row=>row.side==='Dividend')!,scheduledDate:'2026-01-03',account:'Brokerage',notes:'User note'};
- const sale={...example[2],amount:'205',commission:''};
+ const income={...example.find(row=>row.side==='Dividend')!,currency:'USD' as const,scheduledDate:'2026-01-03',account:'Demo Holdings',notes:'User note'};
+ const sale={...example[2],currency:'USD' as const,amount:'205',commission:''};
  const output=csvRecords(transactionDownloadCsv(transactionFileCsv([income,sale])));assert.equal(output[0].length,7);
- const loaded=transactionRows(output);assert.equal(loaded[0].notes,'User note');assert.equal(loaded[0].scheduledDate,'2026-01-03');assert.equal(loaded[0].account,'Brokerage');assert.equal(loaded[1].amount,'205');assert.equal(loaded[1].price,'210');assert.equal(loaded[1].commission,'');
- const reserved={...income,notes:'[Portfolio:{"v":1,"account":"Literal user text"}]'};
- assert.equal(transactionRows(csvRecords(transactionDownloadCsv(transactionFileCsv([reserved]))))[0].notes,reserved.notes);
- const bad=csvRecords(transactionExample());bad[1][6]='[Portfolio:{"v":1,"id":"foreign"}]';assert.throws(()=>transactionRows(bad),/extra transaction details/);
+ assert.equal(output[1][6],'User note');assert.equal(output[2][6],'');assert.doesNotMatch(output.flat().join(' '),/Demo Holdings|scheduledDate|"v":1/);
+ const loaded=transactionRows(output);assert.equal(loaded[0].notes,'User note');assert.equal(loaded[0].scheduledDate,'');assert.equal(loaded[0].account,'');
+ const literal={...income,notes:'[Portfolio:{"v":1,"account":"Literal user text"}]'};
+ assert.equal(transactionRows(csvRecords(transactionDownloadCsv(transactionFileCsv([literal]))))[0].notes,literal.notes);
 });
 test('compact prices calculate trade settlement and retain explicit currency and fee validation',()=>{
  const load=(cells:string[])=>transactionRows([[...TRANSACTION_DOWNLOAD_HEADERS],cells])[0];
@@ -79,11 +80,19 @@ test('compact prices calculate trade settlement and retain explicit currency and
  const original=transactionRows(csvRecords(transactionExample()))[1];assert.equal(transactionRows(csvRecords(transactionFileCsv([original])))[0].amount,original.amount);
 });
 test('replacement matches exact owned rows as a multiset without worksheet identifiers',()=>{
- const source=transactionRows(csvRecords(transactionExample())).slice(0,2).map((row,i)=>({...row,id:`owned:${i}`,account:i?'Main':''}));
+ const source=transactionRows(csvRecords(transactionExample())).slice(0,2).map((row,i)=>({...row,currency:'USD' as const,id:`owned:${i}`,account:i?'Main':''}));
  source.push({...source[1],row:5,id:'owned:duplicate'});
- const downloaded=transactionRows(csvRecords(transactionDownloadCsv(transactionFileCsv(source))));
+ const downloaded=transactionRows(csvRecords(transactionDownloadCsv(transactionFileCsv(source)))).map(row=>({...row,currency:row.currency||'USD' as const}));
  const matched=matchDownloadReplacement(downloaded,source);assert.deepEqual(matched.map(row=>row.id),source.map(row=>row.id));
  assert.equal(matchDownloadReplacement([{...downloaded[1],amount:'401'}],source)[0].id,'');
  assert.equal(matchDownloadReplacement([...downloaded,downloaded[1]],source).at(-1)!.id,'');
  assert.deepEqual(matchDownloadReplacement(downloaded,[]),downloaded);
+});
+
+test('partial replacement cannot silently choose between indistinguishable accounts',()=>{
+ const row={...transactionRows(csvRecords(transactionExample()))[1],currency:'USD' as const};
+ const originals=[{...row,account:'One',id:'one'},{...row,account:'Two',id:'two'}];
+ const visible=transactionRows(csvRecords(transactionDownloadCsv(transactionFileCsv(originals)))).map(row=>({...row,currency:'USD' as const}));
+ assert.throws(()=>matchDownloadReplacement(visible.slice(0,1),originals),/different saved lots or accounts/);
+ assert.deepEqual(matchDownloadReplacement(visible,originals).map(row=>row.account),['One','Two']);
 });

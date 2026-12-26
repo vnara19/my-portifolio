@@ -38,7 +38,7 @@ export function transactionsCsv(rows:TransactionExport[],rates:ExportFx[],cashRo
   const time=execution&&Number.isFinite(Date.parse(execution))&&execution.slice(0,10)===day?execution:day;
   const symbol=['fixed-income','international-bond'].includes(row.asset.assetType??'')?row.asset.name:row.asset.quoteSymbol??row.asset.ticker??row.asset.name;
   const record=[symbol,type,exportedQuantity,price?.toFixed(),trade?trade.feeBrl.div(fx).toFixed():null,time,currency,amount.div(fx).toFixed()];
-  return [...record,row.userNote??(tradeUserNote(row.note)||(/^(?:Purchase|Sale|Bond acquisition|Bond coupon|Cash redemption|Dividend):/.test(row.note??'')?'':row.note??'')),'','','',row.scheduledDate??/Confirmed receipt for (\d{4}-\d{2}-\d{2})/.exec(row.note??'')?.[1]??'',row.id?`investment:${row.id}`:'',row.account];
+  return [...record,row.userNote??tradeUserNote(row.note),'','','',row.scheduledDate??/Confirmed receipt for (\d{4}-\d{2}-\d{2})/.exec(row.note??'')?.[1]??'',row.id?`investment:${row.id}`:'',row.account];
  });
  for(const row of cashRows){
   const native=new Prisma.Decimal(row.amount).abs().toFixed();

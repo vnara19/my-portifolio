@@ -9,6 +9,8 @@ import {PrismaPg} from '@prisma/adapter-pg';
 import {getPrismaClient} from '../src/lib/prisma';
 import {getUserDb,runAsUser} from '../src/lib/user-db';
 import {checkTransactionImport,applyTransactionImport} from '../src/modules/portfolio/application/transaction-import';
+import {transactionFileAssets} from '../src/modules/portfolio/application/transaction-file-symbols';
+import {fillFileTradeCurrencies,matchingFileAssets} from '../src/modules/portfolio/domain/transaction-symbol';
 import {exportTransactionFile} from '../src/modules/portfolio/application/transaction-file-export';
 import {csvRecords,transactionRows,transactionDownloadCsv,transactionFileCsv,type TransactionFileRow} from '../src/modules/portfolio/domain/transaction-file';
 import type {TransactionImportRequest} from '../src/modules/portfolio/domain/transaction-import';
@@ -104,7 +106,15 @@ async function main(){
    before=await state();const sameCheck=await checkTransactionImport(same);assert.equal(sameCheck.imported,0);await applyTransactionImport(same,sameCheck.token);assert.equal(await state(),before);
    const replacement={...same,replace:true};const replaceCheck=await checkTransactionImport(replacement);assert.equal(await state(),before);await applyTransactionImport(replacement,replaceCheck.token);assert.equal(await state(),before,'Round trip must preserve exact records and positions.');
    console.log('PASS: complete CSV append deduplication and exact full-history replacement round trip.');
-   const compact={...replacement,rows:transactionRows(csvRecords(transactionDownloadCsv(await exportTransactionFile())))};
+   const fileAssets=await transactionFileAssets(await db.asset.findMany());
+   const downloaded=await exportTransactionFile({download:true});
+   assert.equal(csvRecords(downloaded)[0].length,7);assert.doesNotMatch(downloaded,/\[Portfolio:/);
+   const previewRows=fillFileTradeCurrencies(transactionRows(csvRecords(downloaded)),fileAssets).map(row=>{
+    if(row.currency)return row;
+    const assets=matchingFileAssets(row.symbol,fileAssets);assert.equal(assets.length,1,'Missing receipt currencies are completed explicitly in preview.');
+    return {...row,currency:(assets[0].assetType==='crypto'?'USD':assets[0].baseCurrency) as TransactionFileRow['currency']};
+   });
+   const compact={...replacement,rows:previewRows};
    assert.ok(compact.rows.every(row=>!row.id));
    const compactCheck=await checkTransactionImport(compact);assert.equal(await state(),before);assert.equal(compactCheck.imported,0);
    await applyTransactionImport(compact,compactCheck.token);assert.equal(await state(),before,'Compact download replacement must preserve owned records exactly.');
@@ -114,7 +124,12 @@ async function main(){
    const cashOnly={...replacement,rows:exported.filter(row=>row.id.startsWith('cash:'))};const cashCheck=await checkTransactionImport(cashOnly);assert.equal(await state(),before);await applyTransactionImport(cashOnly,cashCheck.token);assert.equal(await db.position.count(),0);assert.equal(await db.positionTransaction.count(),0);
    assert.equal(await local!.asset.count({where:{userId:other.id}}),1);
    console.log('PASS: removing whole assets, incomplete replacement rejection and other-user isolation.');
-   const unlinked=compact.rows.map(row=>({...row,id:''}));const treasuryRow=unlinked.find(row=>row.symbol===treasury.ticker&&row.side==='Buy')!;
+   const unlinked=compact.rows.map(row=>{
+    const assets=matchingFileAssets(row.symbol,fileAssets);
+    const original=exported.find(source=>source.side===row.side&&source.date===row.date&&assets.some(asset=>[asset.name,asset.quoteSymbol,asset.ticker].includes(source.symbol)));
+    // Simulate completing the contract payment date in preview, outside Notes.
+    return {...row,id:'',scheduledDate:original?.scheduledDate??''};
+   });const treasuryRow=unlinked.find(row=>row.side==='Buy'&&matchingFileAssets(row.symbol,fileAssets).some(asset=>asset.id===treasury.id))!;
    const rebuild:TransactionImportRequest={rows:unlinked,replace:true,bindings:{},prepared:{[treasuryRow.row]:{monthId:month.id,addition:{accountId:account.id,assetId:treasury.id,value:treasuryRow.quantity,strategy:null,allocations:[],purchase:{price:'1',amountInvested:treasuryRow.amount,commission:'0',currency:'BRL',occurredOn:on,contractedRate:'10'}}}}};
    const rebuildCheck=await checkTransactionImport(rebuild);await applyTransactionImport(rebuild,rebuildCheck.token);
    assert.equal((await db.position.findFirstOrThrow({where:{assetId:stock.id,portfolioMonthId:month.id}})).quantity.toFixed(),'1');

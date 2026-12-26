@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/browser';
 import { csvCell } from './positions-csv';
+import {transactionSymbolKey} from './transaction-symbol';
 export const TRANSACTION_FILE_LIMIT=25*1024*1024;
 export const TRANSACTION_ROW_LIMIT=5000;
 export const FILE_SIDES=['Buy','Sell','Deposit','Withdrawal','Taxes and Fees','Conversion','Dividend','Coupon','Redemption','Opening Balance','Capitalized Income','Income','Automatic Maturity','Transfer In','Transfer Out','Accrued Interest'] as const;
@@ -40,8 +41,6 @@ export function csvRecords(text:string,limit=TRANSACTION_ROW_LIMIT+1):string[][]
 }
 const receiptSides=new Set(['Deposit','Withdrawal','Taxes and Fees','Dividend','Coupon','Redemption','Income','Accrued Interest']);
 const cashSides=new Set(['Deposit','Withdrawal','Taxes and Fees','Conversion']);
-const metadataPattern=/\n?\[Portfolio:(\{[^\n]*\})\]$/;
-const extraDetails=z.object({v:z.literal(1),amount:number.optional(),account:z.string().max(80).optional(),scheduledDate:z.string().max(10).optional(),userNote:z.string().max(2048).optional()}).strict();
 function compactAmount(row:TransactionFileRow){
  if(!number.safeParse(row.quantity).success||!number.safeParse(row.price).success||!number.safeParse(row.commission).success||!row.quantity)return '';
  if(row.side==='Conversion')return row.quantity;
@@ -50,16 +49,13 @@ function compactAmount(row:TransactionFileRow){
  return new Prisma.Decimal(row.quantity).mul(row.price).plus(new Prisma.Decimal(row.commission||0).mul(row.side==='Sell'?-1:1)).toDecimalPlaces(2).toFixed();
 }
 function readCompactRow(row:TransactionFileRow){
- const metadata=metadataPattern.exec(row.notes);
- if(metadata){
-  let parsed:unknown;try{parsed=JSON.parse(metadata[1]);}catch{throw new Error('Review the extra transaction details in Notes.');}
-  const checked=extraDetails.safeParse(parsed);if(!checked.success)throw new Error('Review the extra transaction details in Notes.');
-  const details=checked.data;row.notes=details.userNote??row.notes.slice(0,metadata.index);row.account=details.account??'';row.scheduledDate=details.scheduledDate??'';row.amount=details.amount??'';
- }
  const cash=/^\$?CASH:([A-Z]{3})(?:>([A-Z]{3}))?$/.exec(row.symbol);
  const asset=/^(.*)\/([A-Z]{3})$/.exec(row.symbol);
+ const crypto=/^CRYPTO:(.+?)(USD|EUR|BRL)$/.exec(row.symbol);
  if(cash){row.symbol=cash[1];row.currency=cash[1] as TransactionFileRow['currency'];row.toCurrency=(cash[2]??'') as TransactionFileRow['toCurrency'];}
+ else if(crypto){row.currency=crypto[2] as TransactionFileRow['currency'];}
  else if(asset){row.symbol=asset[1];row.currency=asset[2] as TransactionFileRow['currency'];}
+ else if(/^(?:TESOURO|FIXED):/.test(row.symbol))row.currency='BRL';
  const fee=/^(\d+(?:\.\d+)?)\s+([A-Z]{3})$/.exec(row.commission);
  if(fee){row.commission=fee[1];row.feeCurrency=fee[2] as TransactionFileRow['feeCurrency'];}
  else if(row.side==='Conversion')row.feeCurrency=row.currency;
@@ -103,34 +99,33 @@ export function fileRowIssue(row:TransactionFileRow):string|null{
 }
 export function transactionFileCsv(rows:TransactionFileRow[]){return '\uFEFF'+[TRANSACTION_FILE_HEADERS,...rows.map(row=>keys.map(key=>row[key]))].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';}
 /** Seven public columns; movements reuse quantities/prices according to their meaning. */
-export function transactionDownloadCsv(canonical:string){
+export function transactionDownloadCsv(canonical:string,symbols:ReadonlyMap<string,string>=new Map()){
  const records=csvRecords(canonical,1_000_001),header=records[0];
  const rows=records.slice(1).map(cells=>Object.fromEntries([['row',0],...keys.map((key,j)=>[key,cells[header.indexOf(TRANSACTION_FILE_HEADERS[j])]??''])]) as TransactionFileRow);
  const output=rows.map(row=>{
-  const symbol=cashSides.has(row.side)?`$CASH:${row.currency}${row.side==='Conversion'?`>${row.toCurrency}`:''}`:`${row.symbol}/${row.currency}`;
+  const symbol=cashSides.has(row.side)?`$CASH:${row.currency}${row.side==='Conversion'?`>${row.toCurrency}`:''}`:symbols.get(transactionSymbolKey(row.symbol,row.currency))??(/^[A-Z][A-Z0-9._-]*:/.test(row.symbol)?row.symbol:`MARKET:${row.symbol}`);
   const quantity=row.side==='Conversion'||receiptSides.has(row.side)?row.amount:row.quantity;
   const price=row.side==='Conversion'?row.toAmount:receiptSides.has(row.side)?'1':row.price;
   const commission=row.side==='Conversion'&&row.feeCurrency&&row.feeCurrency!==row.currency?`${row.commission||'0'} ${row.feeCurrency}`:row.commission;
-  const details:z.infer<typeof extraDetails>={v:1};
-  const calculated=compactAmount({...row,quantity,price});
-  if(row.amount&&(!calculated||!new Prisma.Decimal(row.amount).eq(calculated)))details.amount=row.amount;
-  if(row.account&&row.account!=='Main')details.account=row.account;
-  if(row.scheduledDate&&row.scheduledDate!==row.date.slice(0,10))details.scheduledDate=row.scheduledDate;
-  let notes=row.notes;
-  if(metadataPattern.test(notes)){details.userNote=notes;notes='';}
-  if(Object.keys(details).length>1)notes+=`${notes?'\n':''}[Portfolio:${JSON.stringify(details)}]`;
-  return [symbol,row.side,quantity,price,commission,row.date,notes];
+  return [symbol,row.side,quantity,price,commission,row.date,row.notes];
  });
  return '\uFEFF'+[TRANSACTION_DOWNLOAD_HEADERS,...output].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
 }
 /** Reuse exact owned records during replacement without exposing identifiers in a worksheet. */
-export function matchDownloadReplacement(rows:TransactionFileRow[],originals:TransactionFileRow[]){
+export function matchDownloadReplacement(rows:TransactionFileRow[],originals:TransactionFileRow[],symbols:ReadonlyMap<string,string>=new Map(),identity:(symbol:string)=>string=value=>value){
  if(!originals.length)return rows;
- const visible=transactionRows(csvRecords(transactionDownloadCsv(transactionFileCsv(originals)),1_000_001),1_000_000);
- const signature=(row:TransactionFileRow)=>JSON.stringify({...row,row:0,id:'',date:Number.isFinite(transactionTime(row.date))?new Date(transactionTime(row.date)).toISOString():row.date,...Object.fromEntries((['quantity','price','commission','amount','toAmount'] as const).map(key=>[key,/^\d+(?:\.\d+)?$/.test(row[key])?new Prisma.Decimal(row[key]).toFixed():row[key]]))});
+ const visible=transactionRows(csvRecords(transactionDownloadCsv(transactionFileCsv(originals),symbols),1_000_001),1_000_000);
+ const signature=(row:TransactionFileRow)=>JSON.stringify({...row,row:0,id:'',symbol:identity(row.symbol),date:Number.isFinite(transactionTime(row.date))?new Date(transactionTime(row.date)).toISOString():row.date,...Object.fromEntries((['quantity','price','commission','amount','toAmount'] as const).map(key=>[key,/^\d+(?:\.\d+)?$/.test(row[key])?new Prisma.Decimal(row[key]).toFixed():row[key]]))});
  const candidates=new Map<string,TransactionFileRow[]>();
  const reserved=new Set(rows.filter(row=>row.id).map(row=>row.id));
- visible.forEach((row,i)=>{if(reserved.has(originals[i].id))return;const key=signature(row);const bucket=candidates.get(key)??[];bucket.push(originals[i]);candidates.set(key,bucket);});
+ visible.forEach((row,i)=>{if(reserved.has(originals[i].id))return;const key=signature({...row,currency:row.currency||originals[i].currency});const bucket=candidates.get(key)??[];bucket.push(originals[i]);candidates.set(key,bucket);});
+ const counts=new Map<string,number>();
+ for(const row of rows)if(!row.id){const key=signature(row);counts.set(key,(counts.get(key)??0)+1);}
+ for(const [key,bucket] of candidates){
+  const count=counts.get(key)??0;
+  const hidden=new Set(bucket.map(row=>JSON.stringify([row.symbol,row.account,row.scheduledDate,row.amount])));
+  if(count>0&&count<bucket.length&&hidden.size>1)throw new Error('These rows match different saved lots or accounts. Review their details before replacing history.');
+ }
  return rows.map(row=>{if(row.id)return row;const match=candidates.get(signature(row))?.shift();return match?{...match,row:row.row}:row;});
 }
 export function transactionExample(){
@@ -148,5 +143,5 @@ export function transactionExample(){
  {...blank,side:'Conversion',amount:'100',toCurrency:'EUR',toAmount:'90',feeCurrency:'USD',commission:'1'},
  {...blank,side:'Taxes and Fees',amount:'2'},
  {...blank,side:'Withdrawal',amount:'50'},
- ]));
+ ]),new Map([[transactionSymbolKey('AAPL','USD'),'NASDAQ:AAPL'],[transactionSymbolKey('BTC','USD'),'CRYPTO:BTCUSD'],[transactionSymbolKey('VOO','USD'),'NYSEARCA:VOO'],[transactionSymbolKey('My CDB','BRL'),'FIXED:My CDB'],[transactionSymbolKey('Bond Example','USD'),'BOND:Bond Example']]));
 }
