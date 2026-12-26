@@ -4,6 +4,7 @@ import { csvCell } from './positions-csv';
 export const TRANSACTION_FILE_LIMIT=25*1024*1024;
 export const TRANSACTION_ROW_LIMIT=5000;
 export const FILE_SIDES=['Buy','Sell','Deposit','Withdrawal','Taxes and Fees','Conversion','Dividend','Coupon','Redemption','Opening Balance','Capitalized Income','Income','Automatic Maturity','Transfer In','Transfer Out','Accrued Interest'] as const;
+export const TRANSACTION_DOWNLOAD_HEADERS=['Symbol','Side','Qty','Fill Price','Commission','Closing Time','Notes'] as const;
 export const TRANSACTION_FILE_HEADERS=['Symbol','Side','Qty','Fill Price','Commission','Closing Time','Currency','Amount','Notes','To Currency','To Amount','Fee Currency','Scheduled Date','Transaction ID','Account'] as const;
 const number=z.string().max(72).refine(s=>s===''||/^\d+(?:\.\d+)?$/.test(s)&&new Prisma.Decimal(s).isFinite()&&new Prisma.Decimal(s).lt('1e22')&&new Prisma.Decimal(s).decimalPlaces()<=40,'Enter a non-negative number.');
 export function transactionTime(value:string){
@@ -37,14 +38,47 @@ export function csvRecords(text:string,limit=TRANSACTION_ROW_LIMIT+1):string[][]
  row.push(value);if(row.some(Boolean))rows.push(row);
  return rows;
 }
+const receiptSides=new Set(['Deposit','Withdrawal','Taxes and Fees','Dividend','Coupon','Redemption','Income','Accrued Interest']);
+const cashSides=new Set(['Deposit','Withdrawal','Taxes and Fees','Conversion']);
+const metadataPattern=/\n?\[Portfolio:(\{[^\n]*\})\]$/;
+const extraDetails=z.object({v:z.literal(1),amount:number.optional(),account:z.string().max(80).optional(),scheduledDate:z.string().max(10).optional(),userNote:z.string().max(2048).optional()}).strict();
+function compactAmount(row:TransactionFileRow){
+ if(!number.safeParse(row.quantity).success||!number.safeParse(row.price).success||!number.safeParse(row.commission).success||!row.quantity)return '';
+ if(row.side==='Conversion')return row.quantity;
+ if(receiptSides.has(row.side))return new Prisma.Decimal(row.quantity).mul(row.price||'1').toFixed();
+ if(!row.price)return '';
+ return new Prisma.Decimal(row.quantity).mul(row.price).plus(new Prisma.Decimal(row.commission||0).mul(row.side==='Sell'?-1:1)).toDecimalPlaces(2).toFixed();
+}
+function readCompactRow(row:TransactionFileRow){
+ const metadata=metadataPattern.exec(row.notes);
+ if(metadata){
+  let parsed:unknown;try{parsed=JSON.parse(metadata[1]);}catch{throw new Error('Review the extra transaction details in Notes.');}
+  const checked=extraDetails.safeParse(parsed);if(!checked.success)throw new Error('Review the extra transaction details in Notes.');
+  const details=checked.data;row.notes=details.userNote??row.notes.slice(0,metadata.index);row.account=details.account??'';row.scheduledDate=details.scheduledDate??'';row.amount=details.amount??'';
+ }
+ const cash=/^\$?CASH:([A-Z]{3})(?:>([A-Z]{3}))?$/.exec(row.symbol);
+ const asset=/^(.*)\/([A-Z]{3})$/.exec(row.symbol);
+ if(cash){row.symbol=cash[1];row.currency=cash[1] as TransactionFileRow['currency'];row.toCurrency=(cash[2]??'') as TransactionFileRow['toCurrency'];}
+ else if(asset){row.symbol=asset[1];row.currency=asset[2] as TransactionFileRow['currency'];}
+ const fee=/^(\d+(?:\.\d+)?)\s+([A-Z]{3})$/.exec(row.commission);
+ if(fee){row.commission=fee[1];row.feeCurrency=fee[2] as TransactionFileRow['feeCurrency'];}
+ else if(row.side==='Conversion')row.feeCurrency=row.currency;
+ if(row.side==='Conversion')row.toAmount=row.price;
+ row.amount=row.amount||compactAmount(row);
+ if(receiptSides.has(row.side)||row.side==='Conversion'){row.quantity='';row.price='';}
+ return row;
+}
 export function transactionRows(records:string[][],limit=TRANSACTION_ROW_LIMIT):TransactionFileRow[]{
  if(records.length<2||records.length>limit+1)throw new Error('Choose a file with 1 to 5,000 transaction rows.');
  const header=records[0].map(v=>v.trim());
- if(new Set(header).size!==header.length||TRANSACTION_FILE_HEADERS.slice(0,9).some(h=>!header.includes(h)))throw new Error('Use the portfolio example with Currency, Amount and Notes columns.');
+ const legacy=header.some(h=>['Currency','Amount','To Currency','To Amount','Fee Currency','Scheduled Date','Transaction ID','Account'].includes(h));
+ const required=legacy?TRANSACTION_FILE_HEADERS.slice(0,9):TRANSACTION_DOWNLOAD_HEADERS.slice(0,6);
+ if(new Set(header).size!==header.length||required.some(h=>!header.includes(h)))throw new Error('Use the portfolio example with Symbol, Side, Qty, Fill Price, Commission and Closing Time.');
  if(header.some(h=>!TRANSACTION_FILE_HEADERS.includes(h as typeof TRANSACTION_FILE_HEADERS[number])))throw new Error('The file contains unknown columns. Use the portfolio example.');
  return records.slice(1).map((cells,i)=>{
   if(cells.length!==header.length)throw new Error(`Row ${i+2}: the number of cells does not match the header.`);
   const row=Object.fromEntries([['row',i+2],...keys.map((key,j)=>[key,cells[header.indexOf(TRANSACTION_FILE_HEADERS[j])]??''])]) as TransactionFileRow;
+  if(!legacy)return readCompactRow(row);
   const cash=/^CASH:(USD|EUR|BRL)$/.exec(row.symbol);
   if(cash){
    if(row.currency&&row.currency!==cash[1])throw new Error('The cash symbol and currency must match.');
@@ -61,29 +95,33 @@ export function fileRowIssue(row:TransactionFileRow):string|null{
  if(['Deposit','Withdrawal','Taxes and Fees','Conversion'].includes(row.side)&&row.symbol&&row.symbol!==row.currency)return 'Use the currency code or leave Symbol blank for cash movements.';
  if(cashFieldOnly(row.side)&&[row.quantity,row.price].some(s=>s!==''&&new Prisma.Decimal(s).gt(0)))return 'Leave Quantity and Fill Price blank for cash movements and receipts.';
  if(!['Buy','Sell','Opening Balance','Automatic Maturity','Transfer In','Transfer Out','Capitalized Income'].includes(row.side)&&!positive(row.amount))return 'Enter a positive transaction amount.';
+ if(row.side!=='Conversion'&&row.feeCurrency&&row.feeCurrency!==row.currency)return 'The commission currency must match the transaction currency.';
  if(row.side==='Conversion'&&(!row.toCurrency||row.currency===row.toCurrency||!positive(row.toAmount)))return 'Choose two different currencies and positive exchanged amounts.';
  if(!['Deposit','Withdrawal','Taxes and Fees','Conversion'].includes(row.side)&&!row.symbol)return 'Choose the asset.';
  if(row.scheduledDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(row.scheduledDate)||!Number.isFinite(Date.parse(row.scheduledDate))||new Date(row.scheduledDate).toISOString().slice(0,10)!==row.scheduledDate))return 'Review the scheduled payment date.';
  return null;
 }
 export function transactionFileCsv(rows:TransactionFileRow[]){return '\uFEFF'+[TRANSACTION_FILE_HEADERS,...rows.map(row=>keys.map(key=>row[key]))].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';}
-/** Public worksheet: common fields first, meaningful optional data only, no database IDs. */
+/** Seven public columns; movements reuse quantities/prices according to their meaning. */
 export function transactionDownloadCsv(canonical:string){
  const records=csvRecords(canonical,1_000_001),header=records[0];
- const rows=records.slice(1).map(cells=>Object.fromEntries(header.map((key,i)=>[key,cells[i]??''])));
- const included=[...TRANSACTION_FILE_HEADERS.slice(0,9),...(['To Currency','To Amount','Fee Currency','Scheduled Date','Account'] as const).filter(key=>rows.some(row=>{
-  if(key==='Scheduled Date')return row[key]&&row[key]!==row['Closing Time'].slice(0,10);
-  if(key==='Account')return row[key]&&row[key]!=='Main';
-  return Boolean(row[key]);
- }))];
- return '\uFEFF'+[included,...rows.map(row=>{
-  if(['Deposit','Withdrawal','Taxes and Fees','Conversion'].includes(row.Side)){
-   row.Symbol=`CASH:${row.Currency}`;row.Currency='';
-  }
-  if(row.Account==='Main')row.Account='';
-  if(row['Scheduled Date']===row['Closing Time'].slice(0,10))row['Scheduled Date']='';
-  return included.map(key=>row[key]);
- })].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
+ const rows=records.slice(1).map(cells=>Object.fromEntries([['row',0],...keys.map((key,j)=>[key,cells[header.indexOf(TRANSACTION_FILE_HEADERS[j])]??''])]) as TransactionFileRow);
+ const output=rows.map(row=>{
+  const symbol=cashSides.has(row.side)?`$CASH:${row.currency}${row.side==='Conversion'?`>${row.toCurrency}`:''}`:`${row.symbol}/${row.currency}`;
+  const quantity=row.side==='Conversion'||receiptSides.has(row.side)?row.amount:row.quantity;
+  const price=row.side==='Conversion'?row.toAmount:receiptSides.has(row.side)?'1':row.price;
+  const commission=row.side==='Conversion'&&row.feeCurrency&&row.feeCurrency!==row.currency?`${row.commission||'0'} ${row.feeCurrency}`:row.commission;
+  const details:z.infer<typeof extraDetails>={v:1};
+  const calculated=compactAmount({...row,quantity,price});
+  if(row.amount&&(!calculated||!new Prisma.Decimal(row.amount).eq(calculated)))details.amount=row.amount;
+  if(row.account&&row.account!=='Main')details.account=row.account;
+  if(row.scheduledDate&&row.scheduledDate!==row.date.slice(0,10))details.scheduledDate=row.scheduledDate;
+  let notes=row.notes;
+  if(metadataPattern.test(notes)){details.userNote=notes;notes='';}
+  if(Object.keys(details).length>1)notes+=`${notes?'\n':''}[Portfolio:${JSON.stringify(details)}]`;
+  return [symbol,row.side,quantity,price,commission,row.date,notes];
+ });
+ return '\uFEFF'+[TRANSACTION_DOWNLOAD_HEADERS,...output].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
 }
 /** Reuse exact owned records during replacement without exposing identifiers in a worksheet. */
 export function matchDownloadReplacement(rows:TransactionFileRow[],originals:TransactionFileRow[]){

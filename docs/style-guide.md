@@ -241,3 +241,7 @@ Transaction file dialogs start as compact centered panels: narrow download actio
 and a bounded upload chooser, with an adjacent example link and 25 MB hint. Expand
 only the populated preview to accommodate its table. Keep compact typography,
 shared footer actions, keyboard focus and the primary-green drop-zone hover state.
+
+The upload drop target uses a short single-line hint and a non-shrinking,
+non-wrapping Browse label. Controls may move to their own row on narrow phones;
+individual words never wrap within the Browse action.

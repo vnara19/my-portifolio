@@ -8,52 +8,47 @@ contracts remain unchanged.
 ## Format
 
 Downloads use `portfolio-YYYY-MM-DD.csv`; the example uses `portfolio-example.csv`.
-The public sheet contains the first nine columns below. Transaction ID is excluded.
-Conversion columns appear only when populated, Scheduled Date only when it differs
-from the receipt date, and Account only when a named account other than Main is
-present. Cash movements use `CASH:USD`, `CASH:EUR` or `CASH:BRL` in Symbol and leave
-Currency blank; the parser restores the explicit cash currency before validation.
-Currency stays explicit for investments and receipts, and Amount keeps actual
-cash settlement rather than inferring it from a rounded displayed unit price.
-Older full-format files, including their identifiers, remain accepted.
-
-
 CSV uses UTF-8, comma separators, RFC 4180 quoting and an optional BOM. XLSX uses a
-Transactions worksheet, or the first worksheet. Both share the following English
-protocol headers, independently of the account's display language:
+Transactions worksheet, or the first worksheet. Public downloads and examples
+have exactly seven English protocol headers, independently of display language:
 
 | Header | Meaning |
 | --- | --- |
-| Symbol | Listing ticker or an asset alias to resolve in the preview; blank or the currency code for cash |
+| Symbol | Asset alias/ticker plus settlement currency, e.g. AAPL/USD or My CDB/BRL; cash uses $CASH:USD; conversion uses $CASH:USD>EUR |
 | Side | Buy, Sell, Deposit, Withdrawal, Taxes and Fees, Conversion, Dividend, Coupon or Redemption |
-| Qty | Security units for trades; contract-based withdrawals may omit quantity |
-| Fill Price | Native execution price for market trades, or recorded cost per security for nonquoted purchases |
-| Commission | Native trade fee; conversion fees use Fee Currency |
-| Closing Time | YYYY-MM-DD, optionally with an execution time |
-| Currency | USD, EUR or BRL; crypto trades use USD |
-| Amount | Positive total paid, net sale proceeds or actual cash receipt in Currency |
-| Notes | Free-form user note |
-| To Currency | Currency received in a conversion |
-| To Amount | Actual amount received in a conversion |
-| Fee Currency | Explicit conversion fee currency |
-| Scheduled Date | Contractual payment date for coupons or redemptions, when different from receipt date |
-| Transaction ID | Legacy full-format input only; not included in public downloads |
-| Account | Existing account name or ID; blank uses Main; cash leaves it blank |
+| Qty | Security units for trades; cash amount for funding and receipts; amount sold for conversions |
+| Fill Price | Native unit price for trades; 1 for cash/receipts; exact amount received for conversions |
+| Commission | Native trade/conversion fee; a conversion fee in another currency carries a suffix, e.g. 0.25 BRL |
+| Closing Time | YYYY-MM-DD, optionally with a UTC execution time |
+| Notes | Free-form user note, with exceptional round-trip details only when needed |
 
-The first nine headers are required; optional headers may be omitted. Numbers use
-plain decimal notation without currency symbols or grouping. Spreadsheet numeric
-cells are limited by Excel's own precision; use text cells for long quantities or
-prices. CSV keeps original decimal strings. The interface may round prices for
-readability while stored fills and file values retain their precision. Legacy
-Brazilian decimal input remains accepted in editable preview number fields.
+The first six headers are required; Notes may be omitted on input. A conversion's
+Fill Price is its received amount, not a rounded exchange-rate multiplier. This
+keeps both cash legs exact. Buy settlement is quantity times price plus commission;
+Sell settlement subtracts commission. Only the resulting cash settlement rounds
+to the existing two-decimal ledger precision; quantity and execution price retain
+their original precision. CSV decimal strings stay exact. Excel numeric cells
+remain subject to spreadsheet precision, so long decimals should use text cells.
 
-Buy amounts include commission; Sell amounts are net of commission. Deposits,
-withdrawals, cash expenses and income use Amount rather than overloading Qty.
-A conversion is one row with both currencies and both amounts, never an inferred
-exchange rate or unrelated debit/credit rows. Fixed-income purchases use the actual
-total paid, including interest and fees, and leave Commission blank. Separate cash
-expenses use Taxes and Fees. Dividends use the net actual receipt. Contract fees
-and tax schedules are not guessed from a ticker or country.
+Each asset's settlement currency is carried in Symbol rather than an extra column.
+An unqualified asset symbol with unknown currency remains pending for completion;
+no provider lookup or default USD is silently assumed. Cash/receipt quantities
+are normalized to actual amounts before entering the existing financial services.
+Specific bank-debt and bond purchase terms are still completed in the preview.
+
+A different scheduled payment date, a non-default account or an actual settlement
+that cannot be reconstructed from the recorded fill is retained in a versioned
+`[Portfolio:{...}]` suffix in Notes, only for the affected rows. It contains no
+database identifiers. The parser separates these details from the user's note,
+validates a strict allowlist and passes ordinary fields to the existing services.
+Literal user notes resembling that suffix are escaped and restored unchanged.
+Normal example transactions need no such suffix. This avoids extra columns without
+silently dropping contract dates, account context or legacy settlement precision.
+
+Older nine/fifteen-column portfolio files remain accepted through the same parser;
+they are no longer emitted publicly. Their Currency, Amount, conversion fields and
+optional owned Transaction IDs retain their previous validation and meaning.
+The existing JSON backup format is unchanged.
 
 The example contains common investment and cash movements without arbitrary
 contract columns. Its aliases are examples, not provider-verified instruments.

@@ -10,7 +10,7 @@ import {getPrismaClient} from '../src/lib/prisma';
 import {getUserDb,runAsUser} from '../src/lib/user-db';
 import {checkTransactionImport,applyTransactionImport} from '../src/modules/portfolio/application/transaction-import';
 import {exportTransactionFile} from '../src/modules/portfolio/application/transaction-file-export';
-import {csvRecords,transactionRows,transactionDownloadCsv,type TransactionFileRow} from '../src/modules/portfolio/domain/transaction-file';
+import {csvRecords,transactionRows,transactionDownloadCsv,transactionFileCsv,type TransactionFileRow} from '../src/modules/portfolio/domain/transaction-file';
 import type {TransactionImportRequest} from '../src/modules/portfolio/domain/transaction-import';
 import {readCashLedger} from '../src/modules/portfolio/application/cash';
 import {replayCash} from '../src/modules/portfolio/domain/cash-ledger';
@@ -94,6 +94,10 @@ async function main(){
    assert.equal((await db.position.findFirstOrThrow({where:{assetId:treasury.id,portfolioMonthId:month.id}})).quantity.toFixed(),'0');
    assert.match((await db.positionTransaction.findFirstOrThrow({where:{position:{assetId:fixedAsset.id},kind:'WITHDRAWAL'}})).note!,/Partial%20bank%20withdrawal/);
    console.log('PASS: amount-based bank withdrawal and early Tesouro Direto sale.');
+   const thirdFeeRows=transactionRows(csvRecords(transactionDownloadCsv(transactionFileCsv([{...blank,row:2,side:'Conversion',currency:'USD',amount:'1',toCurrency:'EUR',toAmount:'0.9',feeCurrency:'BRL',commission:'0.01',date:couponDay}]))));
+   const thirdFee={rows:thirdFeeRows,replace:false,bindings:{},prepared:{}};
+   const thirdFeeCheck=await checkTransactionImport(thirdFee);await applyTransactionImport(thirdFee,thirdFeeCheck.token);
+   assert.equal((await db.cashMovement.findFirstOrThrow({where:{kind:'EXCHANGE',feeCurrency:'BRL'}})).fee.toFixed(),'0.01');
    const exported=transactionRows(csvRecords(await exportTransactionFile()));
    assert.ok(exported.every(row=>row.id));assert.ok(exported.some(row=>row.side==='Dividend'&&row.date.includes('14:30:00')));assert.ok(exported.some(row=>row.side==='Deposit'&&row.date.includes('09:00:00')));
    const same:TransactionImportRequest={rows:exported,replace:false,bindings:{},prepared:{}};
@@ -110,13 +114,13 @@ async function main(){
    const cashOnly={...replacement,rows:exported.filter(row=>row.id.startsWith('cash:'))};const cashCheck=await checkTransactionImport(cashOnly);assert.equal(await state(),before);await applyTransactionImport(cashOnly,cashCheck.token);assert.equal(await db.position.count(),0);assert.equal(await db.positionTransaction.count(),0);
    assert.equal(await local!.asset.count({where:{userId:other.id}}),1);
    console.log('PASS: removing whole assets, incomplete replacement rejection and other-user isolation.');
-   const unlinked=exported.map(row=>({...row,id:''}));const treasuryRow=unlinked.find(row=>row.symbol===treasury.ticker&&row.side==='Buy')!;
+   const unlinked=compact.rows.map(row=>({...row,id:''}));const treasuryRow=unlinked.find(row=>row.symbol===treasury.ticker&&row.side==='Buy')!;
    const rebuild:TransactionImportRequest={rows:unlinked,replace:true,bindings:{},prepared:{[treasuryRow.row]:{monthId:month.id,addition:{accountId:account.id,assetId:treasury.id,value:treasuryRow.quantity,strategy:null,allocations:[],purchase:{price:'1',amountInvested:treasuryRow.amount,commission:'0',currency:'BRL',occurredOn:on,contractedRate:'10'}}}}};
    const rebuildCheck=await checkTransactionImport(rebuild);await applyTransactionImport(rebuild,rebuildCheck.token);
    assert.equal((await db.position.findFirstOrThrow({where:{assetId:stock.id,portfolioMonthId:month.id}})).quantity.toFixed(),'1');
    assert.equal(await db.cashMovement.count({where:{kind:'COUPON'}}),1);assert.equal(await db.cashMovement.count({where:{kind:'REDEMPTION'}}),1);
    assert.equal(await local!.asset.count({where:{userId:other.id}}),1);
-   console.log('PASS: rebuilding all asset types from the portable format with existing contract details.');
+   console.log('PASS: rebuilding all asset types from seven-column files, including third-currency conversion fees.');
 
   });
  }finally{

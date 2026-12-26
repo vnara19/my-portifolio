@@ -2189,5 +2189,9 @@
   "Next": "Próxima",
   "CSV or XLSX · Up to 25 MB": "CSV ou XLSX · Até 25 MB",
   "Export your complete history as CSV.": "Exporte seu histórico completo em CSV.",
-  "The cash symbol and currency must match.": "O símbolo do caixa e a moeda devem corresponder."
+  "The cash symbol and currency must match.": "O símbolo do caixa e a moeda devem corresponder.",
+  "Drop Your File Here": "Arraste seu arquivo aqui",
+  "Use the portfolio example with Symbol, Side, Qty, Fill Price, Commission and Closing Time.": "Use o exemplo com Symbol, Side, Qty, Fill Price, Commission e Closing Time.",
+  "Review the extra transaction details in Notes.": "Revise os detalhes adicionais da transação em Notes.",
+  "The commission currency must match the transaction currency.": "A moeda da taxa deve corresponder à moeda da transação."
 }
