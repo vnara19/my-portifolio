@@ -228,3 +228,11 @@ seven defaults and account selections. Confirmed dividends exclude coupons and
 capitalized income; fees include recorded purchase and sale commissions at their
 captured FX. Unknown commissions remain unavailable. Every Price and Risk column,
 including dynamic year/day periods, has reviewed English and Portuguese labels.
+
+Transactions upload/download actions sit at the right of the primary Holdings /
+Transactions tab row, above the filter panel. They appear only in Transactions;
+small screens keep accessible icon buttons and desktop retains their text.
+Settings does not repeat this export action. Import preview uses the existing
+asset forms without writing incomplete positions. Rows or whole assets can be
+excluded; only reviewed complete selections can be committed. Conversion summary
+headings omit their count in both All and Conversions; category-tab counts remain.

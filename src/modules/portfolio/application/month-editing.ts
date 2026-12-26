@@ -1,3 +1,4 @@
+import { isBulkPortfolioEdit } from "@/lib/user-db";
 import { CurrencyRequiredError } from "../domain/currency-settings";
 import { databaseReads } from "@/lib/database-reads";
 import { cashEnabled, cashSchemaAvailable, createCashBook, validateInvestmentCash } from "./cash";
@@ -239,7 +240,8 @@ export async function fixedIncomePurchaseFx(day: string) {
   throw new MonthEditError("The USD/BRL reference for the purchase date is unavailable. Try again after quotes update.");
 }
 
-export async function addPosition(input: { monthId: string; addition: PositionAddition; request?: { id: string; hash: string } }) {
+export async function addPosition(input: { monthId: string; addition: PositionAddition; importAssetId?:string; request?: { id: string; hash: string } }) {
+  if(input.importAssetId&&!isBulkPortfolioEdit())throw new MonthEditError("Asset reuse requires an atomic import.");
   const newAsset = input.addition.newAsset;
   if (newAsset?.kind === "savings") throw new MonthEditError("Savings accounts are no longer supported. Record cash instead.");
   const cash = newAsset && isCashKind(newAsset.kind) ? newAsset : null;
@@ -261,7 +263,7 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
     catch { throw new MonthEditError('Market value could not be verified for this purchase. Please try again later.'); }
   }
   if (bond) {
-    if (!bond.maturityDate || bond.maturityDate <= today) throw new MonthEditError("Choose a maturity date in the future.");
+    if (!bond.maturityDate || (!isBulkPortfolioEdit() && bond.maturityDate <= today)) throw new MonthEditError("Choose a maturity date in the future.");
     if (bond.valuationMode === "Cost" && bond.costEvents?.length) throw new MonthEditError("New bond purchases cannot include legacy receipt history.");
     if (bond.settlementDate > today || bond.quotes.some((quote) => quote.date > today)) throw new MonthEditError("Bond dates cannot be in the future.");
     newAsset!.bondContract = bond;
@@ -279,7 +281,7 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
     fixed.basis = "BUSINESS_252";
     newAsset!.fixedIncomeContract = fixed;
     if (!newAsset!.appliedOn || !newAsset!.maturityDate || newAsset!.maturityDate <= newAsset!.appliedOn) throw new MonthEditError("Enter a maturity date after the purchase date.");
-    if (newAsset!.maturityDate <= today) throw new MonthEditError("Choose a maturity date in the future.");
+    if (!isBulkPortfolioEdit() && newAsset!.maturityDate <= today) throw new MonthEditError("Choose a maturity date in the future.");
     if (fixed.indexer !== "CDI" && Number(fixed.rate) > 100) throw new MonthEditError("The annual rate must be at most 100%.");
     newAsset!.name = fixedIncomeName(fixed, newAsset!.maturityDate ?? "", newAsset!.appliedOn!);
     newAsset!.autoIncome = true;
@@ -313,9 +315,10 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
         try { purchaseInput = {...purchaseInput, price: treasuryUnitPriceFromTotal(purchaseInput.amountInvested, input.addition.value)}; }
         catch(error) { throw new MonthEditError(error instanceof Error ? error.message : "Review the invested amount."); }
       }
+      const importedSale=isBulkPortfolioEdit()&&purchaseInput.side==="SELL";
       const rate = purchaseInput.contractedRate;
-      if (!rate || !/^-?\d+(?:\.\d{1,8})?$/.test(rate) || new Prisma.Decimal(rate).lte(-100) || new Prisma.Decimal(rate).gt(1000)) throw new MonthEditError("Enter the contracted annual rate from your purchase confirmation.");
-      if (purchaseInput.side === "SELL") throw new MonthEditError("Use the existing redemption workflow for a Tesouro Direto sale.");
+      if (!importedSale && (!rate || !/^-?\d+(?:\.\d{1,8})?$/.test(rate) || new Prisma.Decimal(rate).lte(-100) || new Prisma.Decimal(rate).gt(1000))) throw new MonthEditError("Enter the contracted annual rate from your purchase confirmation.");
+      if (purchaseInput.side === "SELL"&&!importedSale) throw new MonthEditError("Use the existing redemption workflow for a Tesouro Direto sale.");
       if (parseNonNegative(input.addition.value).decimalPlaces() > 2) throw new MonthEditError("Tesouro Direto quantities use increments of 0.01 security.");
       const type = treasury?.type ?? existingAsset?.quoteSymbol ?? "";
       purchaseInput = { ...purchaseInput, contractedIndexer: /IPCA|Renda|Educa/i.test(type) ? "IPCA" : /IGPM/i.test(type) ? "IGPM" : /Selic|Reserva/i.test(type) ? "Selic" : "Fixed" };
@@ -390,6 +393,7 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
     }
     const batch: AdditionBatch = {
       verificationMonthId: input.monthId,
+      importAssetId:input.importAssetId,
       executionPrice: purchase?.cost.unitPriceBrl,
       month,
       isCurrentMonth: month.referenceDate.getTime() === currentReferenceMonth().getTime(),
@@ -513,7 +517,7 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
     if (quantity.greaterThan(0)) {
 
 
-      const dates = batch.created.assetIds.includes(asset.id)
+      const dates = (batch.created.assetIds.includes(asset.id)||batch.importAssetId===asset.id)
         ? await transaction.asset.findUnique({
             where: { id: asset.id },
             select: { appliedOn: true },
@@ -776,6 +780,7 @@ export async function removePosition(input: { monthId: string; positionId: strin
 
 type AdditionBatch = {
   verificationMonthId: string;
+  importAssetId?:string;
   executionPrice?: Prisma.Decimal;
   month: { id: string; referenceDate: Date };
   isCurrentMonth: boolean;
@@ -919,6 +924,13 @@ async function resolveAdditionAsset(
 
   if (!input) {
     throw new MonthEditError("Choose the position asset.");
+  }
+
+  if(batch.importAssetId){
+    const owned=await transaction.asset.findFirst({where:{id:batch.importAssetId},select:{id:true,quoteSymbol:true,assetType:true}});
+    if(!isBulkPortfolioEdit()||!owned||owned.assetType!==input.kind||await transaction.positionTransaction.findFirst({where:{position:{assetId:owned.id}},select:{id:true}}))throw new MonthEditError("This asset already has investment history. Import a separate purchase lot.");
+    if(input.bondContract||input.fixedIncomeContract)await transaction.asset.update({where:{id:owned.id},data:{fixedIncomeContract:input.bondContract??input.fixedIncomeContract}});
+    return owned;
   }
 
   const definition = ASSET_KIND_DEFINITIONS[input.kind];
@@ -1580,6 +1592,18 @@ export async function withUndo(
         // Serialize edits so simultaneous trades cannot spend the same units twice.
         await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}), hashtext(${"portfolio-edits"}))`;
         const month = await assertEditable(transaction, monthId);
+        if(isBulkPortfolioEdit()){
+          if(options.request)throw new MonthEditError("Individual trade requests cannot be nested in an import.");
+          // The outer import owns rollback and the final full cash replay; avoid
+          // rebuilding private undo snapshots for every spreadsheet row.
+          const before=options.carryForward?await transaction.position.findMany({where:{portfolioMonthId:month.id},include:{allocations:true}}):[];
+          await mutate(transaction,month);
+          if(options.carryForward){
+            const after=await transaction.position.findMany({where:{portfolioMonthId:month.id},include:{allocations:true}});
+            await carryDatedPositions(transaction,month,before,after);
+          }
+          return {referenceDate:month.referenceDate,undoToken:""};
+        }
         const request = options.request;
         if (request && (!/^[0-9a-f-]{36}$/i.test(request.id) || !/^[0-9a-f]{64}$/.test(request.hash))) throw new MonthEditError("Invalid trade request.");
         if (request) {

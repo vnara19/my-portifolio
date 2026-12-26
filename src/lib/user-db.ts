@@ -103,7 +103,13 @@ export function scopedPrisma(base: PrismaClient, userId: string): PrismaClient {
     query: {
       $allModels: {
         $allOperations({ model, operation, args, query }) {
-          return OWNED_MODELS.has(model) ? query(scope(operation, args as Args, userId)) : query(args);
+          const scoped=OWNED_MODELS.has(model)?scope(operation,args as Args,userId):args;
+          const batch=userContext.getStore();
+          if(batch?.bulkEdit&&["PositionTransaction","CashMovement"].includes(model)&&operation==="create"){
+            const data=(scoped as Args).data;
+            if(data&&!Array.isArray(data)&&!("createdAt" in data))(scoped as Args).data={...data,createdAt:new Date(batch.clock!+batch.sequence!++)};
+          }
+          return query(scoped);
         },
       },
     },
@@ -113,7 +119,23 @@ export function scopedPrisma(base: PrismaClient, userId: string): PrismaClient {
   return client;
 }
 
-const userContext = new AsyncLocalStorage<{ userId: string }>();
+const userContext = new AsyncLocalStorage<{ userId: string; database?: PrismaClient; bulkEdit?: boolean; clock?:number; sequence?:number }>();
+
+export function isBulkPortfolioEdit(){return userContext.getStore()?.bulkEdit===true;}
+
+/** Reuse the same user-scoped transaction for an atomic import, including nested application edits. */
+export async function inUserTransaction<T>(operation:()=>Promise<T>){
+ const database=await getUserDb(),userId=await currentUserId();
+ if(!database)throw new Error("Database unavailable.");
+ if(userContext.getStore()?.database)throw new Error("An import is already running.");
+ return database.$transaction(async tx=>{
+  const facade=new Proxy(tx,{get(target,key){
+   if(key==="$transaction")return (run:((client:typeof tx)=>Promise<unknown>)|Promise<unknown>[])=>typeof run==="function"?run(tx):Promise.all(run);
+   const value=Reflect.get(target,key);return typeof value==="function"?value.bind(target):value;
+  }});
+  return userContext.run({userId,database:facade as unknown as PrismaClient,bulkEdit:true,clock:Date.now(),sequence:0},operation);
+ },{maxWait:15000,timeout:120000});
+}
 
 
 export function runAsUser<T>(userId: string, operation: () => Promise<T>) {
@@ -127,6 +149,8 @@ export async function currentUserId() {
 
 
 export async function getUserDb(): Promise<PrismaClient | null> {
+  const active=userContext.getStore()?.database;
+  if(active)return active;
   const prisma = getPrismaClient();
 
   if (!prisma) {

@@ -79,6 +79,7 @@ import {
 } from "@/modules/quotes/domain/ticker-check";
 
 
+export type ImportPositionInitial={symbol:string;quantity:string;price:string;commission:string;date:string;amount:string;currency:string};
 export type PositionFormMonth = { id: string; label: string; isCurrent: boolean; quotes: MonthQuote[]; referenceDate: Date };
 export type PositionFormTarget = { mode: "add" } | { mode: "edit"; position: MonthPosition };
 
@@ -128,6 +129,8 @@ export function PositionFormDialog({
   occupied,
   cashBalances,
   onSaved,
+  prepareOnly,
+  importInitial,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -141,6 +144,8 @@ export function PositionFormDialog({
   occupied: Set<string>;
   cashBalances?: CashBalanceAmounts;
   onSaved: (result: EditActionResult) => void;
+  prepareOnly?: (input: unknown) => Promise<EditActionResult>;
+  importInitial?: ImportPositionInitial;
 }) {
 
 
@@ -157,6 +162,8 @@ export function PositionFormDialog({
               month={month}
               occupied={occupied}
               cashBalances={cashBalances}
+              prepareOnly={prepareOnly}
+              importInitial={importInitial}
               onSaved={(result) => {
                 onSaved(result);
                 onOpenChange(false);
@@ -176,6 +183,8 @@ function PositionForm({
   occupied,
   cashBalances,
   onSaved,
+  prepareOnly,
+  importInitial,
 }: {
   target: PositionFormTarget;
   catalog: EditingCatalog;
@@ -183,6 +192,8 @@ function PositionForm({
   occupied: Set<string>;
   cashBalances?: CashBalanceAmounts;
   onSaved: (result: EditActionResult) => void;
+  prepareOnly?: (input: unknown) => Promise<EditActionResult>;
+  importInitial?: ImportPositionInitial;
 }) {
  const { formatPriceBrl, formatCurrency, formatBrl } = useFormatters();
 
@@ -282,6 +293,12 @@ function PositionForm({
     setBondIssues([isCashKind(next) ? "Cash details" : "Investment details"]);
     setKind(next);
     if (next === "fixed-income") setAutoIncome(true);
+    if(importInitial){
+      setAssetName(importInitial.symbol);setTickerText(importInitial.symbol);
+      setValue(next==="fixed-income"?importInitial.amount:importInitial.quantity);
+      setFiQuantity(importInitial.quantity);setPurchasePrice(next==="treasury"?importInitial.amount:importInitial.price);
+      setCommission(importInitial.commission||"0");setPurchaseDate(importInitial.date.slice(0,10));setAppliedOn(importInitial.date.slice(0,10));
+    }
     if (next === "treasury") void prefetchTreasuryCatalog().catch(() => undefined);
   };
 
@@ -446,7 +463,7 @@ function PositionForm({
   const treasuryRateValid = treasuryRate !== null && /^-?\d+(?:\.\d{1,8})?$/.test(treasuryRate) && Number(treasuryRate) > -100 && Number(treasuryRate) <= 1000;
   const treasuryQuantityValid = parsedValue !== null && Math.abs(parsedValue * 100 - Math.round(parsedValue * 100)) < 1e-7;
   const validTradeDate = Boolean(purchaseDate) && purchaseDate <= latestPurchaseDay;
-  const validMaturity = Boolean(maturity) && maturity > latestPurchaseDay && maturity > appliedOn;
+  const validMaturity = Boolean(maturity) && (prepareOnly||maturity > latestPurchaseDay) && maturity > appliedOn;
   const validFixedRate = brazilianFixedIncomeSchema.shape.rate.safeParse(normalizeLocaleNumberInput(fiRate) ?? "").success &&
     (fiIndexer === "CDI" || (parseLocaleNumber(fiRate) ?? Infinity) <= 100);
   let tradeAmountIssue: string | null = null;
@@ -581,7 +598,7 @@ function PositionForm({
           },
         });
       } else if (kind && account) {
-        result = await addPositionAction({
+        result = await (prepareOnly ?? addPositionAction)({
           monthId: month.id,
           addition: {
             ...account,
@@ -666,7 +683,7 @@ function PositionForm({
       <header className="flex items-start gap-4 border-b border-border/70 px-5 pt-5 pb-4 sm:px-6">
         <div className="min-w-0">
           <Dialog.Title className="truncate text-base font-semibold tracking-[-0.02em]">
-            {editing ? tr("Edit {0}", {"0": String(editing.assetName)}) : cashEntry ? tr("Cash") : purchaseEntry ? kind === "treasury" ? tr("Add purchase") : tr("Record trade") : tr("Add position")}
+            {editing ? tr("Edit {0}", {"0": String(editing.assetName)}) : prepareOnly ? tr("Complete Asset Details") : cashEntry ? tr("Cash") : purchaseEntry ? kind === "treasury" ? tr("Add purchase") : tr("Record trade") : tr("Add position")}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-xs leading-5 text-muted-foreground">
             {editing ? tr(englishLabel(month.label)) : cashEntry ? tr("Record a deposit, withdrawal or currency exchange.") : tr("{0} · enter the position details and save.", {"0": String(englishLabel(month.label))})}
@@ -780,7 +797,7 @@ function PositionForm({
 
           </PositionSection>
 
-          {cashEntry ? <CashMovementForm key={kind} currency={baseCurrencyOf(kind!, null) as CashCurrency} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : bondEntry ? <InternationalBondForm key={fixedGroup==='government'?governmentCountry:'bonds'} governmentCountry={fixedGroup==='government'?governmentCountry??undefined:undefined} defaultIssuerCountry={governmentCountry??undefined} formId={bondFormId} month={month} account={account} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : <>
+          {cashEntry&&prepareOnly ? <p className="text-sm text-muted-foreground">{tr("Record cash as a cash movement.")}</p> : cashEntry ? <CashMovementForm key={kind} currency={baseCurrencyOf(kind!, null) as CashCurrency} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : bondEntry ? <InternationalBondForm key={fixedGroup==='government'?governmentCountry:'bonds'} governmentCountry={fixedGroup==='government'?governmentCountry??undefined:undefined} defaultIssuerCountry={governmentCountry??undefined} formId={bondFormId} month={month} account={account} prepareOnly={prepareOnly} importInitial={importInitial} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : <>
           <PositionSection single={!editing} value="ativo" className="space-y-4 outline-none">
             {!editing && kind ? <SectionHeading title={fixedIncomeEntry ? "Investment details" : kind === "treasury" ? "Purchase details" : "Trade details"} description={null} /> : null}
             {!editing && !kind ? (
@@ -894,7 +911,7 @@ function PositionForm({
                     <Field label={tr("Quantity Purchased")}><input aria-label={tr("Quantity Purchased")} inputMode="decimal" value={fiQuantity} onChange={(event) => setFiQuantity(event.target.value)} className={inputClass} /></Field>
                     <Field label={tr("Amount invested (BRL)")}><input aria-label={tr("Amount invested")} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="10000.00" className={inputClass} /></Field>
                     <Field label={tr("Purchase date")}><DatePicker aria-label={tr("Purchase date")} value={appliedOn} onChange={setAppliedOn} max={latestPurchaseDay} /></Field>
-                    <Field label={tr("Maturity date")}><DatePicker aria-label={tr("Maturity date")} value={maturity} onChange={setMaturity} min={firstFutureDay} /></Field>
+                    <Field label={tr("Maturity date")}><DatePicker aria-label={tr("Maturity date")} value={maturity} onChange={setMaturity} min={prepareOnly?"2000-01-01":firstFutureDay} /></Field>
                     <Field label={tr("Return type")}><Picker aria-label={tr("Return type")} searchable={false} value={fiIndexer} options={[{ value: "CDI", label: "Floating Rate · CDI" }, { value: "PRE", label: "Fixed Rate" }, { value: "IPCA", label: "Inflation Linked · IPCA+" }]} onValueChange={(value) => { setFiIndexer(value as typeof fiIndexer); setFiRate(""); }} /></Field>
                     <Field label={fiIndexer === "CDI" ? "Percentage of CDI (%)" : fiIndexer === "IPCA" ? "Annual yield above IPCA (%)" : "Annual yield (%)"}><input aria-label={tr("Contracted rate")} inputMode="decimal" value={fiRate} onChange={(event) => setFiRate(event.target.value)} placeholder={fiIndexer === "CDI" ? "105" : fiIndexer === "IPCA" ? "6.50" : "12.50"} className={inputClass} /></Field>
 
@@ -1022,7 +1039,7 @@ function PositionForm({
           <Dialog.Close className={secondaryButtonClass} disabled={busy}>{tr("Cancel")}</Dialog.Close>
           <button type={delegatedEntry ? "submit" : "button"} form={delegatedEntry ? bondFormId : undefined} onClick={delegatedEntry ? undefined : submit} disabled={busy || (!editing && !ready) || Boolean(identity && !identity.exposure)} className={primaryButtonClass}>
             {busy ? <CircleNotchIcon aria-hidden="true" className="animate-spin" size={14} weight="bold" /> : null}
-            {busy ? tr("Saving…") : editing || cashEntry ? tr("Save") : purchaseEntry ? kind === "treasury" ? tr("Add purchase") : tr("Record trade") : tr("Add position")}
+            {busy ? tr("Saving…") : prepareOnly ? tr("Use Details") : editing || cashEntry ? tr("Save") : purchaseEntry ? kind === "treasury" ? tr("Add purchase") : tr("Record trade") : tr("Add position")}
           </button>
         </div>
       </footer>

@@ -20,18 +20,18 @@ import { validateBondEntry, bondEntryLabels } from "../domain/bond-entry";
 import { FieldFeedbackProvider } from "./field-feedback";
 import { Field, inputClass } from "./edit-dialogs";
 
-import type { PositionFormMonth } from "./position-form-dialog";
+import type { PositionFormMonth, ImportPositionInitial } from "./position-form-dialog";
 import type { NewAccountInput } from "../application/month-editing";
 
 const structures = { Fixed: "Fixed Coupon", Zero: "Zero Coupon / Treasury Bills / STRIPS", Floating: "Floating Rate / FRNs", Inflation: "Inflation Linked / TIPS", Callable: "Callable / Putable / Convertible", Amortizing: "Amortizing / Securitized", Other: "Other / Structured" };
-export function InternationalBondForm({ defaultIssuerCountry, governmentCountry, month, account, onSaved, formId, onPendingChange, onValidationChange }: { defaultIssuerCountry?: string; governmentCountry?: string; month: PositionFormMonth; account: { accountId?: string; newAccount?: NewAccountInput } | null; onSaved: (result: EditActionResult) => void; formId: string; onPendingChange: (pending: boolean) => void; onValidationChange: (issues: string[]) => void }) {
+export function InternationalBondForm({ defaultIssuerCountry, governmentCountry, month, account, onSaved, prepareOnly, importInitial, formId, onPendingChange, onValidationChange }: { defaultIssuerCountry?: string; governmentCountry?: string; month: PositionFormMonth; account: { accountId?: string; newAccount?: NewAccountInput } | null; onSaved: (result: EditActionResult) => void; prepareOnly?: (input: unknown) => Promise<EditActionResult>; importInitial?: ImportPositionInitial; formId: string; onPendingChange: (pending: boolean) => void; onValidationChange: (issues: string[]) => void }) {
  const { formatChartDay, formatCurrency } = useFormatters();
 
  const tr = useT();
 
   const isTreasury=governmentCountry==='United States';
   const entryLabels=isTreasury?{...bondEntryLabels,totalPaid:'Total Paid, Including Interest and Fees'}:bondEntryLabels;
-  const initialFields = () => ({...governmentBondFields(governmentCountry), ...(!governmentCountry && bondIssuerCountryDefault(defaultIssuerCountry)?{issuerCountry:bondIssuerCountryDefault(defaultIssuerCountry)}:{})});
+  const initialFields = () => ({...governmentBondFields(governmentCountry), ...(importInitial?{identifier:importInitial.symbol,quantity:importInitial.quantity,settlementDate:importInitial.date.slice(0,10),totalPaid:importInitial.amount,currency:importInitial.currency}:{}), ...(!governmentCountry && bondIssuerCountryDefault(defaultIssuerCountry)?{issuerCountry:bondIssuerCountryDefault(defaultIssuerCountry)}:{})});
   const [model, setModel] = useState(() => ({ fields: initialFields(), touched: new Set<string>() }));
   const fields = model.fields;
   const [latestPurchaseDay] = useState(() => new Date().toISOString().slice(0, 10));
@@ -97,7 +97,7 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
     }, 500);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [identifier, attempt]);
-  const validation = validateBondEntry(fields, latestPurchaseDay);
+  const validation = validateBondEntry(fields, latestPurchaseDay,Boolean(prepareOnly));
   if(isTreasury && !marketAvailable)validation.errors.identifier=marketLoading?'Checking market value…':marketError;
   if(governmentCountry){
     if(fields.family!=='Sovereign')validation.errors.family='Choose Government Bonds.';
@@ -120,7 +120,7 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
       if (!account) throw new Error("Choose a portfolio account.");
       const bond = validation.parsed.data;
       start(async () => {
-        const result = await addPositionAction({ monthId: month.id, addition: { ...account, newAsset: { kind: "international-bond", name: bondName(bond), ticker: null, maturityDate: bond.maturityDate, quoteCheckToken: null, manualPriceBrl: null, bondContract: bond, treasuryMarketRequested: useMarket }, value: bond.faceAmount, allocations: [], strategy: null } });
+        const result = await (prepareOnly ?? addPositionAction)({ monthId: month.id, addition: { ...account, newAsset: { kind: "international-bond", name: bondName(bond), ticker: null, maturityDate: bond.maturityDate, quoteCheckToken: null, manualPriceBrl: null, bondContract: bond, treasuryMarketRequested: useMarket }, value: bond.faceAmount, allocations: [], strategy: null } });
         if (result.ok) onSaved(result); else setError(result.message);
       });
     } catch (e) { setError(e instanceof Error ? e.message : "Review the bond details."); }
@@ -152,7 +152,7 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
       {text("issuer", "Issuer", "Citigroup Inc.")}{text("issuerCountry", "Issuer Country", "United States")}
       <Field label={tr("Bond Currency")}>{isTreasury ? <input className={inputClass} value="USD · US Dollar" readOnly /> : <Picker aria-label={tr("Bond currency")} searchable={false} value={fields.currency || null} onValueChange={(v) => updateField("currency", v)} options={[{ value: "USD", label: "USD · US Dollar" }, { value: "EUR", label: "EUR · Euro" }]} />}</Field>
       <Field label={tr("Structure")}>{isTreasury ? <input className={inputClass} value={fields.structure ? (fields.structure==="Zero"?"Treasury Bill":structures[fields.structure as keyof typeof structures]) : ""} readOnly /> : <Picker aria-label={tr("Bond structure")} searchable={false} value={fields.structure || null} onValueChange={(v) => { updateField("structure", v); }} options={Object.entries(structures).map(([value, label]) => ({ value, label }))} />}</Field>
-      <Field label={tr("Maturity Date")}>{isTreasury ? <input className={inputClass} value={fields.maturityDate?formatChartDay(fields.maturityDate):""} readOnly /> : <DatePicker aria-label={tr("Bond maturity date")} min={new Date(Date.parse(latestPurchaseDay) + 86_400_000).toISOString().slice(0, 10)} value={fields.maturityDate} onChange={(v) => updateField("maturityDate", v)} />}</Field>
+      <Field label={tr("Maturity Date")}>{isTreasury ? <input className={inputClass} value={fields.maturityDate?formatChartDay(fields.maturityDate):""} readOnly /> : <DatePicker aria-label={tr("Bond maturity date")} min={prepareOnly?"2000-01-01":new Date(Date.parse(latestPurchaseDay) + 86_400_000).toISOString().slice(0, 10)} value={fields.maturityDate} onChange={(v) => updateField("maturityDate", v)} />}</Field>
       {text("faceValuePerBond", `Face Value per Bond (${fields.currency || "USD / EUR"})`, "1000", true)}
     </div>
     {fields.structure === "Fixed" ? <div className="space-y-3 border-t border-border pt-4">

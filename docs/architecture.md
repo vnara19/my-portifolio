@@ -2191,3 +2191,19 @@ based on completed monthly observations. This review changes no return, volatili
 annualization or FX formulas. See docs/performance-methodology.md for full-history
 and minimum-sample requirements. Transaction date alignment, summary icons and
 compact payment-coverage statuses are presentation-only.
+
+## Transaction spreadsheet import and export (26 December 2026)
+
+Transactions owns its upload/download controls beside the primary record tabs.
+The account Settings export card was removed. CSV and XLSX share the explicit
+native-money format in `docs/transaction-files.md`. Parsing is local and lazy;
+new assets are completed using a draft-only variant of the normal asset form.
+No database draft, migration, extra polling or background provider job is added.
+
+Financial checks and final import reuse the existing application services in one
+user-scoped transaction. A check rolls back; a signed plan/state proof authorizes
+an explicit final confirmation. Bulk edits skip individual undo snapshots and
+share dated public FX lookups. The final cash replay and ownership/quantity checks
+remain mandatory. Whole owned histories round-trip with their original records
+and valuations, while new rows use normal domain rules. Shared quotes cannot be
+supplied by the spreadsheet. Existing JSON backups remain compatible.

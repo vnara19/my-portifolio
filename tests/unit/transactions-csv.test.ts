@@ -30,16 +30,11 @@ test('net proceeds and modeled maturity are exported without inventing a sale ex
  assert.ok(transactionsCsv([{...raw,kind:'INCOME',quantity:'1',note:null}],[]).includes('"Capitalized Income"'));
 });
 
-test('minimal export keeps listing identity and only includes accounts when needed',()=>{
- const single=transactionsCsv([row],[]).replace(/^\uFEFF/,'').split('\r\n');
- assert.equal(single[0],'"Symbol","Side","Qty","Fill Price","Commission","Closing Time","Currency","Amount"');
- assert.equal(single[1],'"ETF.DE","Buy","2","10","1","2024-06-07 14:30:00","EUR","21"');
- const multiple=transactionsCsv([row,{...row,account:'Legacy'}],[]).split('\r\n');
- assert.ok(multiple[0].endsWith(',"Account"'));
- assert.ok(multiple[1].endsWith(',"Main"'));
- assert.ok(multiple[2].endsWith(',"Legacy"'));
- const manual={...row,asset:{...row.asset,ticker:null,quoteSymbol:null}};
- assert.ok(transactionsCsv([manual],[]).includes('"Example","Buy"'));
+test('export includes notes, stable identifiers and account context without changing original fills',()=>{
+ const lines=transactionsCsv([{...row,id:'owned',note:row.note+' User note (encoded): Keep%20this%20note'}],[]).replace(/^\uFEFF/,'').split('\r\n');
+ assert.match(lines[0],/"Notes","To Currency","To Amount","Fee Currency","Scheduled Date","Transaction ID","Account"$/);
+ assert.match(lines[1],/"Keep this note","","","","","investment:owned","Main"$/);
+ assert.match(lines[1],/^"ETF.DE","Buy","2","10","1"/);
 });
 test('cash funding and currency exchanges retain native amounts without fictitious security fills',()=>{
  const csv=transactionsCsv([],[],[{date:'2026-12-10',currency:'USD',side:'Deposit',amount:'522.35'},{date:'2026-12-11',currency:'USD',side:'Exchange Out',amount:'-100'},{date:'2026-12-11',currency:'BRL',side:'Exchange In',amount:'500'}]);
@@ -52,11 +47,18 @@ test('cash funding and currency exchanges retain native amounts without fictitio
 test('dividend export uses the actual receipt currency rather than the security listing currency',()=>{
  const income={...row,kind:'INCOME',quantity:'0',unitPriceBrl:null,amountBrl:'80',note:'Dividend: EUR 10; Confirmed receipt for 2024-06-07; FX 8 BRL/EUR.',asset:{...row.asset,baseCurrency:'USD',assetType:'us-stock'}};
  const csv=transactionsCsv([income],[{day:'2024-06-07',currency:'EUR',rate:'9'}]);
- assert.ok(csv.includes('"Dividend","0"'));
+ assert.ok(csv.includes('"Dividend",""'));
  assert.ok(csv.includes('"EUR","10"'));
 });
 
 test('cash taxes and fees retain their distinct expense type and native amount',()=>{
  const csv=transactionsCsv([],[],[{date:'2026-01-02',currency:'USD',side:'Taxes and Fees',amount:'-5'}]);
  assert.ok(csv.includes('"USD","Taxes and Fees","","","","2026-01-02","USD","5"'));
+});
+
+test('bond and bank-debt export prices use security units instead of stored face or principal units',()=>{
+ const bond={...row,securityQuantity:'2',quantity:'2000',unitPriceBrl:null,amountBrl:'9500',note:'Bond acquisition: EUR 1900 total paid including accrued interest and fees; FX 5 BRL/EUR.',asset:{...row.asset,assetType:'international-bond'}};
+ assert.match(transactionsCsv([bond],[]),/"Buy","2","950",""/);
+ const fixed={...row,securityQuantity:'3',quantity:'300',unitPriceBrl:null,amountBrl:'300',note:null,asset:{...row.asset,baseCurrency:'BRL',assetType:'fixed-income'}};
+ assert.match(transactionsCsv([fixed],[]),/"Buy","3","100",""/);
 });
