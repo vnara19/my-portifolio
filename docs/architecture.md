@@ -2184,3 +2184,10 @@ editor still receives the exact stored/canonical execution price and quantity;
 changing a display formatter never rounds persisted trades, fees or FX. Transaction
 notes keep their full stored text despite a two-line read-only preview. Demo asset
 names remain synthetic account fixtures; the real portfolio retains its saved names.
+
+The December 2026 period review retained the existing two period families. Short
+windows serve cash-flow/profit charts; longer windows serve statistical comparisons
+based on completed monthly observations. This review changes no return, volatility,
+annualization or FX formulas. See docs/performance-methodology.md for full-history
+and minimum-sample requirements. Transaction date alignment, summary icons and
+compact payment-coverage statuses are presentation-only.

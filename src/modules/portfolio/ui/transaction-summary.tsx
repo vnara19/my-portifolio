@@ -8,6 +8,7 @@ import { conversionSummary } from '../domain/conversion-summary';
 import { RecordedTotals } from './position-transactions';
 import { DividendTotal } from './dividend-history';
 import type { TransactionCategory } from './transaction-table';
+import { SummaryMovementLabel } from './summary-movement-label';
 import { CurrencyIcon } from './asset-icon';
 import { cn } from '@/lib/utils';
 
@@ -21,7 +22,7 @@ export function TransactionSummary({category,trades,rows,data,currency}:{categor
  const title='mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground';
  return <div data-testid="transaction-summary" className={cn('transaction-summary grid w-full min-w-0 gap-x-4 gap-y-3 border-b border-border/50 px-4 py-3',all?'grid-cols-1 sm:grid-cols-3':'grid-cols-1')}>
   {all||category==='cash'?<section className={cn("min-w-0",all&&"sm:col-span-3")}><h3 className={title}>{tr('Cash')}</h3><div className={cn('grid gap-2',currencyGrid(codes.length))}>
-   {codes.map(code=>{const total=cashHistoryTotals(rows,code);return <dl key={code} className={"min-w-0 rounded-xl border border-border/70 px-3 py-2"}><dt className={"mb-1.5 flex items-center gap-2 font-mono text-[11px] font-medium"}><CurrencyIcon compact flag currency={code}/>{code}</dt><div className="grid min-w-0 flex-1 grid-cols-2 gap-3">{[['Deposits',total.deposits.toFixed()],['Withdrawals',total.withdrawals.toFixed()]].map(([label,amount])=><div key={label} className="min-w-0"><dt className="text-[10px] text-muted-foreground">{tr(label)}</dt><dd className="mt-0.5 break-words font-mono text-xs">{number(amount)}</dd></div>)}</div></dl>;})}
+   {codes.map(code=>{const total=cashHistoryTotals(rows,code);return <dl key={code} className={"min-w-0 rounded-xl border border-border/70 px-3 py-2"}><dt className={"mb-1.5 flex items-center gap-2 font-mono text-[11px] font-medium"}><CurrencyIcon compact flag currency={code}/>{code}</dt><div className="grid min-w-0 flex-1 grid-cols-2 gap-3">{[['Deposits',total.deposits.toFixed()],['Withdrawals',total.withdrawals.toFixed()]].map(([label,amount])=><div key={label} className="min-w-0"><dt className="text-[10px] text-muted-foreground"><SummaryMovementLabel kind={label==="Deposits"?"in":"out"}>{tr(label)}</SummaryMovementLabel></dt><dd className="mt-0.5 break-words font-mono text-xs">{number(amount)}</dd></div>)}</div></dl>;})}
   </div></section>:null}
   {all||category==='trades'?<section className={cn("min-w-0",all&&"sm:col-span-2")}><h3 className={title}>{tr('Trades · USD')}</h3><RecordedTotals compact transactions={trades}/></section>:null}
   {all||category==='dividends'?<section className="min-w-0"><h3 className={title}>{tr('Dividends')}</h3><div className={cn('grid gap-2',!all&&'sm:grid-cols-3')}><DividendTotal rows={dividends} stretch/>{!all?<><SummaryCount label={tr('Payments')} value={dividends.length}/><SummaryCount label={tr('Assets')} value={new Set(dividends.map(row=>row.asset?.id).filter(Boolean)).size}/></>:null}</div></section>:null}

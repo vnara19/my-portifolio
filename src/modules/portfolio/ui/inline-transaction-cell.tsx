@@ -8,9 +8,9 @@ import type { EditActionResult } from "@/app/actions/edit-month";
 import { cn } from "@/lib/utils";
 const action = "grid size-7 shrink-0 sm:size-5 place-items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-muted disabled:opacity-40";
 /** Explicit Save/Cancel protects against accidental blur, scrolling and duplicate submissions. */
-export function InlineTransactionCell({value, children, label, type="number", disabled=false, onSave, onSaved, maxLength=128, minDate, maxDate}: {
+export function InlineTransactionCell({value, children, label, type="number", disabled=false, onSave, onSaved, maxLength=128, minDate, maxDate, align="right"}: {
   value: string; children: ReactNode; label: string; type?: "number" | "date" | "text"; disabled?: boolean;
-  onSave?: (value: string) => Promise<EditActionResult>; onSaved?: (result: EditActionResult) => void; maxLength?: number; minDate?:string; maxDate?:string;
+  onSave?: (value: string) => Promise<EditActionResult>; onSaved?: (result: EditActionResult) => void; maxLength?: number; minDate?:string; maxDate?:string; align?:"left"|"right";
 }) {
   const tr=useT(), errorId=useId(), trigger=useRef<HTMLButtonElement>(null);
   const [editing,setEditing]=useState(false),[draft,setDraft]=useState(value),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null);
@@ -25,8 +25,8 @@ export function InlineTransactionCell({value, children, label, type="number", di
     catch {setError("Could not save your changes. Please try again.");}
     finally {setBusy(false);}
   };
-  return <div data-inline-cell className="relative flex min-h-7 sm:min-h-5 w-full min-w-0 items-center justify-end" onKeyDown={event=>{if(event.key==="Escape"&&!busy){event.stopPropagation();close();}if(event.key==="Enter"&&type!=="date"){event.preventDefault();void save();}}}>
-    <span aria-hidden={editing||undefined} className={cn("inline-flex max-w-full items-center justify-end gap-1",editing&&"invisible pointer-events-none")}>
+  return <div data-inline-cell className={cn("relative flex min-h-7 sm:min-h-5 w-full min-w-0 items-center",align==="left"?"justify-start":"justify-end")} onKeyDown={event=>{if(event.key==="Escape"&&!busy){event.stopPropagation();close();}if(event.key==="Enter"&&type!=="date"){event.preventDefault();void save();}}}>
+    <span aria-hidden={editing||undefined} className={cn("inline-flex max-w-full items-center gap-1",align==="left"?"justify-start":"justify-end",editing&&"invisible pointer-events-none")}>
       <span className="min-w-0 break-words">{children}</span>
       {onSave?<button ref={trigger} tabIndex={editing?-1:0} type="button" className={cn(action,"text-foreground")} disabled={disabled} aria-label={tr("Edit {0}",{"0":tr(label)})} onClick={()=>{setDraft(value);setEditing(true);setError(null);}}>{type==="date"?<CalendarBlankIcon size={13} aria-hidden/>:<PencilSimpleIcon size={12} aria-hidden/>}</button>:null}
     </span>

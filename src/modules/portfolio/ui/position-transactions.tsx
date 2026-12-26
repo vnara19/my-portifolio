@@ -20,6 +20,7 @@ import { formatDay } from "@/modules/portfolio/presentation/maturity";
 
 
 import { CollapsibleSection } from "@/modules/portfolio/ui/collapsible-section";
+import { SummaryMovementLabel } from "./summary-movement-label";
 import { MovementBadge } from "./movement-badge";
 import { AssetIcon } from "./asset-icon";
 
@@ -248,7 +249,7 @@ export function RecordedTotals({ transactions, compact=false }: { transactions: 
     <dl className={cn(compact?"mt-0 grid w-full grid-cols-2 gap-2":"mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3")} data-testid="recorded-totals">
       {items.map((item) => (
         <div key={item.label} className={cn("rounded-xl border border-border/70 px-3 py-2",compact&&"min-w-0")}>
-          <dt className="text-[10px] tracking-[0.08em] text-muted-foreground uppercase">{tr(englishLabel(item.label))}</dt>
+          <dt className="text-[10px] tracking-[0.08em] text-muted-foreground uppercase"><SummaryMovementLabel kind={item.label==="Contributions"?"in":item.label==="Withdrawals"?"out":"neutral"}>{tr(englishLabel(item.label))}</SummaryMovementLabel></dt>
           <dd className="mt-0.5 font-mono text-xs text-foreground">{transactions.some(entry => entry.moneyUnavailable) ? "—" : formatBrl(item.value)}</dd>
         </div>
       ))}

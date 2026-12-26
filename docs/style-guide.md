@@ -204,3 +204,19 @@ quadrants. Native currency card grids use the actual currency count so one or tw
 currencies fill the available width. Price displays use exactly two decimal places
 across forms, quotes, history and asset views; quantities, saved prices, inline edit
 values and financial arithmetic retain their original precision.
+
+Summary labels use the shared directional movement icons: green incoming funds
+and dividends, amber outgoing funds (an outflow is not an investment loss). This
+applies to the combined and filtered transaction views. Dates use the same fixed
+left-aligned column and left-aligned inline editor footprint in every category;
+monetary values remain right-aligned. Payment coverage is a compact name/status
+list with a short Available/Unavailable label and the full calendar status on hover.
+
+Period choices follow two deliberate families. Profit, Cash and Dividends retain
+1M, 3M, 6M, YTD, 1Y and All; quantitative comparisons, drawdown, risk/return and
+volatility retain YTD, 1Y, 3Y, 5Y, 10Y and All. Monthly risk statistics require
+contiguous completed observations and full fixed-period history. Do not force
+short cash-flow periods into statistical comparisons or silently shorten samples.
+Conversion summaries show only currencies represented by actual exchange history;
+zero conversions have an explicit empty state, without a fictitious base-currency
+record. Currency cards fill the row and stack on phones.
