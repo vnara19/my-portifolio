@@ -26,3 +26,10 @@ test("execution cells show native amounts and preserve captured FX rather than r
  assert.match(html,/aria-label="Delete transaction"/);
  assert.doesNotMatch(html,/aria-label="Edit trade"/);
 });
+
+test("fill prices display cents while exact quantity and editable prices remain unchanged",()=>{
+ const source={id:"precision",accountId:"account",accountLabel:"Broker",positionId:"position",monthId:"month",month:"2026-01",kind:"CONTRIBUTION" as const,occurredOn:"2026-01-02",quantity:0.00220442,unitPriceBrl:45535.79123456,amountBrl:100.38,transferId:null,baseCurrency:"USD",assetType:"crypto",quoteSymbol:"BTC",assetName:"Bitcoin",ticker:"BTC",note:null};
+ const native={...source};const html=renderToStaticMarkup(<TransactionTable category="trades" trades={[source]} originals={[source]} nativeEntries={[native]} cashRows={[]} cashActions={{onEdit:()=>{},onRemove:()=>{}}} dividendActions={{onEdit:()=>{},onRemove:()=>{}}} removing={false} onRemoveTrade={()=>{}} onSaved={()=>{}}/>);
+ assert.match(html,/USD\s45,535\.79/);assert.doesNotMatch(html,/45535\.79123456|45,535\.79123456/);assert.match(html,/0\.00220442/);
+ assert.equal(source.unitPriceBrl,45535.79123456);assert.equal(source.quantity,0.00220442);
+});

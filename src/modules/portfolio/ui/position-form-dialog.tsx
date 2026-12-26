@@ -830,7 +830,7 @@ function PositionForm({
                       monthLabel={month.label}
                       isCurrent={month.isCurrent}
                     />
-                    {purchaseEntry && kind !== "treasury" && response?.status === "found" && tradeCurrency && priceNative !== null ? <p className="font-mono text-sm text-muted-foreground">{tr("Market price") + " "}{formatCurrency(priceNative, tradeCurrency, false, kind === "crypto" ? 8 : 2)}</p> : null}
+                    {purchaseEntry && kind !== "treasury" && response?.status === "found" && tradeCurrency && priceNative !== null ? <p className="font-mono text-sm text-muted-foreground">{tr("Market price") + " "}{formatCurrency(priceNative, tradeCurrency, false, 2)}</p> : null}
                     {response?.status === "matches" ? <Field label={tr("Matching listings")}>
                       <div className="space-y-2" aria-label={tr("Matching European listings")}>
                         {response.listings.map((listing) => <button key={listing.symbol} type="button"

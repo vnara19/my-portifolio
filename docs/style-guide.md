@@ -193,3 +193,14 @@ and icon slots. Only the name wraps, preserving icon/ticker alignment on narrow
 screens. Holdings cash rows use bundled circular USD/US, EUR/EU and BRL/Brazil flag
 icons beside the blue Cash class dot, currency badge and localized currency name.
 No external flag provider, database request or account data change is involved.
+
+Transactions uses compact desktop cell padding and inline-control heights; currency
+exchange amounts keep two adjacent lines without extra gaps. Notes are limited to
+two display lines with their complete text on hover and in the editor; full asset
+names continue to wrap. Currency symbols use the same bundled flag icons throughout
+transaction tables and summaries. All lays out cash across the full row, trades
+alongside dividends, then conversions across the full row, avoiding tall unequal
+quadrants. Native currency card grids use the actual currency count so one or two
+currencies fill the available width. Price displays use exactly two decimal places
+across forms, quotes, history and asset views; quantities, saved prices, inline edit
+values and financial arithmetic retain their original precision.

@@ -25,7 +25,7 @@ export function InlineTransactionCell({value, children, label, type="number", di
     catch {setError("Could not save your changes. Please try again.");}
     finally {setBusy(false);}
   };
-  return <div data-inline-cell className="relative flex min-h-7 w-full min-w-0 items-center justify-end" onKeyDown={event=>{if(event.key==="Escape"&&!busy){event.stopPropagation();close();}if(event.key==="Enter"&&type!=="date"){event.preventDefault();void save();}}}>
+  return <div data-inline-cell className="relative flex min-h-7 sm:min-h-5 w-full min-w-0 items-center justify-end" onKeyDown={event=>{if(event.key==="Escape"&&!busy){event.stopPropagation();close();}if(event.key==="Enter"&&type!=="date"){event.preventDefault();void save();}}}>
     <span aria-hidden={editing||undefined} className={cn("inline-flex max-w-full items-center justify-end gap-1",editing&&"invisible pointer-events-none")}>
       <span className="min-w-0 break-words">{children}</span>
       {onSave?<button ref={trigger} tabIndex={editing?-1:0} type="button" className={cn(action,"text-foreground")} disabled={disabled} aria-label={tr("Edit {0}",{"0":tr(label)})} onClick={()=>{setDraft(value);setEditing(true);setError(null);}}>{type==="date"?<CalendarBlankIcon size={13} aria-hidden/>:<PencilSimpleIcon size={12} aria-hidden/>}</button>:null}

@@ -2178,3 +2178,9 @@ currency buckets using Decimal arithmetic. They follow transaction search/moveme
 currency filtering and never change balances, trades or FX rates. Dividend summary
 counts use the filtered receipt records and distinct linked assets. These summaries
 reuse Positions data already in memory and introduce no additional database reads.
+
+Price formatting is presentation-only at two decimals. The inline transaction
+editor still receives the exact stored/canonical execution price and quantity;
+changing a display formatter never rounds persisted trades, fees or FX. Transaction
+notes keep their full stored text despite a two-line read-only preview. Demo asset
+names remain synthetic account fixtures; the real portfolio retains its saved names.

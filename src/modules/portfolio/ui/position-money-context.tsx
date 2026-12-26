@@ -10,7 +10,7 @@ export function usePositionMoney(){
 
  const currency=useContext(CurrencyContext);
  const formatBrl=(value:number,options?:{compact?:boolean})=>new Intl.NumberFormat(intl,{style:"currency",currency,notation:options?.compact?"compact":"standard",maximumFractionDigits:options?.compact?1:2}).format(value);
- const formatPriceBrl=(value:number)=>new Intl.NumberFormat(intl,{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:Math.abs(value)>=100?2:Math.abs(value)>=1?4:8}).format(value);
+ const formatPriceBrl=(value:number)=>new Intl.NumberFormat(intl,{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
  const formatSignedBrl=(value:number)=>new Intl.NumberFormat(intl,{style:"currency",currency,maximumFractionDigits:2,signDisplay:"exceptZero"}).format(value);
  return {currency,formatBrl,formatPriceBrl,formatSignedBrl,formatEstimatedPrice:formatPriceBrl};
 }

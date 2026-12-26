@@ -17,3 +17,13 @@ test('numeric missing values use neutral zero placeholders without changing sour
  assert.equal(holdingCellText({...missing,format:'text'},position,undefined),'—');
  for(const column of POSITION_COLUMNS.filter(c=>c.format==='money'||c.format==='percent'))assert.equal(holdingDisplayValue({...column,get:()=>-0.00001},position),0);
 });
+
+test('price displays use two decimals in every supported currency and language',async()=>{
+ const {formatUnitPrice,formatPriceBrl}=await import('../../src/modules/portfolio/presentation/portfolio-format');
+ for(const locale of ['en-GB','pt-BR'])for(const currency of ['USD','EUR','BRL'] as const){
+  const value=formatUnitPrice(550.28963518,currency,locale);
+  assert.match(value,locale==='en-GB'?/550\.29/:/550,29/);
+  assert.doesNotMatch(value,/28963518/);
+ }
+ assert.match(formatPriceBrl(122.46039453),/122\.46/);
+});

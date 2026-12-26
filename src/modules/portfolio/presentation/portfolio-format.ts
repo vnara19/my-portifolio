@@ -15,7 +15,7 @@ export function formatPriceBrl(value: number, locale = "en-GB") {
     style: "currency",
     currency: "BRL",
     minimumFractionDigits: 2,
-    maximumFractionDigits: 8,
+    maximumFractionDigits: 2,
   }).format(value);
 }
 
@@ -87,7 +87,7 @@ export function formatCurrency(value: number, currency: "USD" | "EUR" | "BRL", s
   }).format(value);
 }
 
-/** Unit valuation prices retain useful fractional precision in the position currency. */
+/** Displayed prices use two decimal places; stored execution precision stays unchanged. */
 export function formatUnitPrice(value: number, currency: "BRL" | "USD" | "EUR", locale = "en-GB") {
-  return new Intl.NumberFormat(locale, { style: "currency", currency, currencyDisplay: "code", minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(value);
+  return new Intl.NumberFormat(locale, { style: "currency", currency, currencyDisplay: "code", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 }
