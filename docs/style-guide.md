@@ -217,6 +217,14 @@ Period choices follow two deliberate families. Profit, Cash and Dividends retain
 volatility retain YTD, 1Y, 3Y, 5Y, 10Y and All. Monthly risk statistics require
 contiguous completed observations and full fixed-period history. Do not force
 short cash-flow periods into statistical comparisons or silently shorten samples.
-Conversion summaries show only currencies represented by actual exchange history;
-zero conversions have an explicit empty state, without a fictitious base-currency
-record. Currency cards fill the row and stack on phones.
+Conversion summaries retain all enabled account currencies in USD, EUR, BRL order,
+including zero sold/received/fee amounts without creating ledger entries. An explicit
+currency filter narrows these cards. One, two or three cards fill the row and stack
+on phones. The same rule applies in All and Conversions.
+
+Position offers all columns in the supplied TradingView reference, including
+Exchange, Total Dividends and Commission as optional columns. Preserve the existing
+seven defaults and account selections. Confirmed dividends exclude coupons and
+capitalized income; fees include recorded purchase and sale commissions at their
+captured FX. Unknown commissions remain unavailable. Every Price and Risk column,
+including dynamic year/day periods, has reviewed English and Portuguese labels.

@@ -3,6 +3,7 @@ import test from 'node:test';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {LanguageProvider} from '@/lib/i18n/provider';
+import {CurrencySettingsProvider} from '@/modules/portfolio/ui/currency-settings-context';
 import {TransactionSummary} from '@/modules/portfolio/ui/transaction-summary';
 import type {CashRow} from '@/modules/portfolio/application/get-cash-panel';
 Object.assign(globalThis,{React});
@@ -14,12 +15,18 @@ for(const locale of ['en','pt-BR'] as const)test(`${locale} full-width transacti
  assert.match(render('dividends'),locale==='en'?/Payments/:/Pagamentos/);
 });
 
-test('conversion summaries handle empty, one-way and three-currency history without invented cash',()=>{
+test('conversion summaries retain enabled currencies with zero totals without invented cash',()=>{
  const render=(rows:CashRow[])=>renderToStaticMarkup(<LanguageProvider locale="en"><TransactionSummary category="conversions" trades={[]} rows={rows} data={{available:true,balances:[],rows}} currency="all"/></LanguageProvider>);
- const empty=render([]);assert.match(empty,/No conversions/);assert.doesNotMatch(empty,/currency-flags|USD|EUR|BRL/);
+ const empty=render([]);for(const code of ['USD','EUR','BRL'])assert.ok(empty.includes(code));assert.match(empty,/0\.00/);assert.doesNotMatch(empty,/No conversions/);
  const first={id:'cash:first:out',kind:'EXCHANGE',currency:'USD',edit:{currency:'USD',amount:'100',toCurrency:'EUR',toAmount:'90',feeCurrency:'USD',fee:'0'}} as CashRow;
  const second={id:'cash:second:out',kind:'EXCHANGE',currency:'EUR',edit:{currency:'EUR',amount:'10',toCurrency:'BRL',toAmount:'60',feeCurrency:'EUR',fee:'0'}} as CashRow;
- const two=render([first]);assert.match(two,/USD/);assert.match(two,/EUR/);assert.doesNotMatch(two,/BRL/);
+ const two=render([first]);assert.match(two,/USD/);assert.match(two,/EUR/);assert.match(two,/BRL/);
  const three=render([first,second]);for(const code of ['USD','EUR','BRL'])assert.ok(three.includes(code));
  assert.match(three,/60\.00/);
+});
+
+test('disabled and filtered currencies do not create conversion cards',()=>{
+ const render=(currency:string)=>renderToStaticMarkup(<CurrencySettingsProvider settings={{enabled:['USD','EUR'],locked:[]}}><TransactionSummary category="conversions" trades={[]} rows={[]} data={{available:true,balances:[],rows:[]}} currency={currency}/></CurrencySettingsProvider>);
+ assert.doesNotMatch(render('all'),/BRL/);
+ const filtered=render('EUR');assert.match(filtered,/EUR/);assert.doesNotMatch(filtered,/USD|BRL/);
 });

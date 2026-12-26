@@ -1,3 +1,4 @@
+import { holdingRecordedTotals } from "../domain/holding-recorded-totals";
 import { readRequestFiatHistory } from "@/modules/quotes/application/request-fiat-history";
 import { cache } from "react";
 import { treasuryEntitlements } from "../domain/us-treasury-market";
@@ -37,7 +38,7 @@ const readGainInputs = cache(async (referenceKey: string, assetId: string | null
 /** Read only the selected user's ledger, including closed holdings, through the selected month. */
 export async function getPortfolioGains(referenceDate: Date, currentUsdRate: number | null, currency: "USD" | "EUR" | "BRL" = "USD", scope?: PositionScope, nativeValuations?: MonthPosition[]) {
   const db = await getUserDb();
-  if (!db) return { ...unavailableGains(), composition: null, holdingCompositions: new Map<string, GainComposition>(), nativeHoldingCompositions: new Map<string, GainComposition>(), reportingMovements: [] as GainMovement[], byHolding: new Map<string, ReturnType<typeof portfolioGains>>(), byHoldingNative: new Map<string, ReturnType<typeof portfolioGains>>(), fundedCosts: new Map<string, number>(), nativeFundedCosts: new Map<string, number>(), remainingCosts: new Map<string, number>(), nativeRemainingCosts: new Map<string, number>(), fxHistory: [] as {day:string;currency:string;usdPerUnit:number}[], byAsset: [], realizedHistory: [] as {day:string;value:number}[] };
+  if (!db) return { recordedTotals: new Map<string,{commission:number|null;totalDividends:number|null}>(), nativeRecordedTotals: new Map<string,{commission:number|null;totalDividends:number|null}>(), ...unavailableGains(), composition: null, holdingCompositions: new Map<string, GainComposition>(), nativeHoldingCompositions: new Map<string, GainComposition>(), reportingMovements: [] as GainMovement[], byHolding: new Map<string, ReturnType<typeof portfolioGains>>(), byHoldingNative: new Map<string, ReturnType<typeof portfolioGains>>(), fundedCosts: new Map<string, number>(), nativeFundedCosts: new Map<string, number>(), remainingCosts: new Map<string, number>(), nativeRemainingCosts: new Map<string, number>(), fxHistory: [] as {day:string;currency:string;usdPerUnit:number}[], byAsset: [], realizedHistory: [] as {day:string;value:number}[] };
   const end = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth() + 1, 1));
   const [storedTransactions, storedPositions, rates, bondAssets] = await readGainInputs(referenceDate.toISOString(), scope?.assetId ?? null);
   // Calculation-specific adjustments must not mutate the cached database result.
@@ -80,7 +81,7 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
     const fx = row.note?.includes("Missing Treasury coupon FX.") ? null : tradeReportingFx(row.occurredOn.toISOString().slice(0,10), row.note, target, dailyRates);
     const receipt = cashReceipts.get(row.id);
     const usdRate = receipt ? cashReceiptDivisor(receipt, target) : fx?.divisor ?? null;
-    const movement: GainMovement = { holding: key, kind: row.kind, quantity: row.quantity, amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note ?? "")?.[1] ?? exact?.amountBrl ?? acquisition?.amountBrl ?? recordedCashReceiptBrl(row) ?? row.amountBrl, usdRate, transferId: row.transferId, assetId: row.position.assetId, day: row.occurredOn.toISOString().slice(0, 10), feeBrl: exact?.feeBrl ?? recordedTradeFeeBrl(row.note), costRecoveryUsd: 0 };
+    const movement: GainMovement = { holding: key, kind: row.kind, quantity: row.quantity, amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note ?? "")?.[1] ?? exact?.amountBrl ?? acquisition?.amountBrl ?? recordedCashReceiptBrl(row) ?? row.amountBrl, usdRate, transferId: row.transferId, assetId: row.position.assetId, day: row.occurredOn.toISOString().slice(0, 10), feeBrl: exact?.feeBrl ?? recordedTradeFeeBrl(row.note), costRecoveryUsd: 0, commissionKnown: Boolean(exact), dividend: row.kind === "INCOME" && row.quantity.eq(0) && row.note?.startsWith("Dividend: ") === true };
     // Both the holdings list and scoped detail need the same acquisition basis.
     if (fx && row.kind === "CONTRIBUTION") {
       const bankDebt = bankDebtAssets.has(row.position.assetId) && row.quantity.gt(0);
@@ -172,16 +173,21 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
       }
     }
   }
+  const recordedTotals = holdingRecordedTotals(movements);
+  const nativeRecordedTotals = new Map<string,{commission:number|null;totalDividends:number|null}>();
   const byHoldingNative = new Map<string, ReturnType<typeof portfolioGains>>();
   if (nativeValuations) {
     for (const target of new Set(nativeValuations.map(p => p.valueCurrency))) {
       const nativeMovements = target === currency ? movements : buildMovements(target);
+      const nativeTotals = holdingRecordedTotals(nativeMovements);
       const nativeSnapshots = snapshots.flatMap(snapshot => {
         const position = nativeValuations.find(p => holding(p) === snapshot.holding);
         return position?.valueCurrency === target ? [{ ...snapshot, valueUsd: position.nativeValue }] : [];
       });
       for (const position of nativeValuations.filter(p => p.valueCurrency === target)) {
         const key = holding(position);
+        const recorded = nativeTotals.get(key);
+        if(recorded) nativeRecordedTotals.set(key,recorded);
         const own = nativeMovements.filter(m => m.holding === key);
         const transfer = own.some(m => m.transferId);
         byHoldingNative.set(key, portfolioGains(
@@ -194,5 +200,5 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
   }
   // Same-day/provider FX legs avoid mixing incompatible historical references.
   const fxHistory = nativeValuations ? reportingUnitHistory(dailyRates, currency) : [];
-  return {...gains, ...breakdown, holdingCompositions, nativeHoldingCompositions, reportingMovements: movements, byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fundedCosts, nativeFundedCosts, fxHistory,...(issue?{issue}: {}),byAsset,realizedHistory:issue?[]:realizedHistory};
+  return {...gains, ...breakdown, recordedTotals, nativeRecordedTotals, holdingCompositions, nativeHoldingCompositions, reportingMovements: movements, byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fundedCosts, nativeFundedCosts, fxHistory,...(issue?{issue}: {}),byAsset,realizedHistory:issue?[]:realizedHistory};
 }

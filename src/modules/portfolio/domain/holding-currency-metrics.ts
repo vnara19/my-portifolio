@@ -4,6 +4,7 @@ import type { PortfolioGains } from './portfolio-gains';
 
 export type PositionCurrency = 'USD' | 'native';
 export type PositionMoneyMetrics = {
+ commission?:number|null; totalDividends?:number|null;
  priceGain?:number|null; fxGain?:number|null;
  currency: 'USD' | 'EUR' | 'BRL'; value: number | null; last: number | null;
  invested: number | null; average: number | null; unrealized: number | null;

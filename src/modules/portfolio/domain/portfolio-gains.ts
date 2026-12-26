@@ -39,6 +39,8 @@ export type GainMovement = {
   day?: string;
   costRecoveryUsd?: DecimalInput;
   feeBrl?: DecimalInput;
+  commissionKnown?: boolean;
+  dividend?: boolean;
   nativePurchase?: NativePurchase;
 };
 export type GainSnapshot = {

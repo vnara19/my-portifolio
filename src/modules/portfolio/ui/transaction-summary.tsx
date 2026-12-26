@@ -10,6 +10,7 @@ import { DividendTotal } from './dividend-history';
 import type { TransactionCategory } from './transaction-table';
 import { SummaryMovementLabel } from './summary-movement-label';
 import { CurrencyIcon } from './asset-icon';
+import { useCurrencySettings } from './currency-settings-context';
 import { cn } from '@/lib/utils';
 
 export function TransactionSummary({category,trades,rows,data,currency}:{category:TransactionCategory;trades:PositionTransactionView[];rows:CashRow[];data:CashPanelData;currency:string}){
@@ -18,6 +19,8 @@ export function TransactionSummary({category,trades,rows,data,currency}:{categor
  const number=(amount:string)=>numberFormat.format(Number(amount));
  const all=category==='all',dividends=rows.filter(row=>row.kind==='DIVIDEND');
  const conversions=conversionSummary(rows);
+ const {enabled}=useCurrencySettings();
+ const conversionTotals=CASH_CURRENCIES.filter(code=>enabled.includes(code)&&(currency==='all'||currency===code)).map(code=>conversions.totals.find(total=>total.currency===code)??{currency:code,sold:'0',bought:'0',fees:'0'});
  const codes=CASH_CURRENCIES.filter(code=>data.balances.some(row=>row.currency===code)&&(currency==='all'||currency===code));
  const title='mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground';
  return <div data-testid="transaction-summary" className={cn('transaction-summary grid w-full min-w-0 gap-x-4 gap-y-3 border-b border-border/50 px-4 py-3',all?'grid-cols-1 sm:grid-cols-3':'grid-cols-1')}>
@@ -26,9 +29,8 @@ export function TransactionSummary({category,trades,rows,data,currency}:{categor
   </div></section>:null}
   {all||category==='trades'?<section className={cn("min-w-0",all&&"sm:col-span-2")}><h3 className={title}>{tr('Trades · USD')}</h3><RecordedTotals compact transactions={trades}/></section>:null}
   {all||category==='dividends'?<section className="min-w-0"><h3 className={title}>{tr('Dividends')}</h3><div className={cn('grid gap-2',!all&&'sm:grid-cols-3')}><DividendTotal rows={dividends} stretch/>{!all?<><SummaryCount label={tr('Payments')} value={dividends.length}/><SummaryCount label={tr('Assets')} value={new Set(dividends.map(row=>row.asset?.id).filter(Boolean)).size}/></>:null}</div></section>:null}
-  {all||category==='conversions'?<section className={cn("min-w-0",all&&"sm:col-span-3")}><h3 className={title}>{tr('Conversions')} <span className="font-mono font-normal">{conversions.count}</span></h3><div className={cn('grid gap-2',currencyGrid(conversions.totals.length))}>
-   {conversions.totals.map(total=><dl key={total.currency} className={"min-w-0 rounded-xl border border-border/70 px-3 py-2"}><dt className={"mb-1.5 flex items-center gap-2 font-mono text-[11px] font-medium"}><CurrencyIcon compact flag currency={total.currency}/>{total.currency}</dt><div className="grid min-w-0 flex-1 grid-cols-3 gap-2">{[['Sold',total.sold],['Bought',total.bought],['Fees',total.fees]].map(([label,amount])=><div key={label} className="min-w-0"><dt className="text-[10px] text-muted-foreground">{tr(label)}</dt><dd className="mt-0.5 break-words font-mono text-xs">{number(amount)}</dd></div>)}</div></dl>)}
-   {!conversions.count?<p className="rounded-xl border border-border/70 p-3 text-xs text-muted-foreground">{tr('No conversions.')}</p>:null}
+  {all||category==='conversions'?<section className={cn("min-w-0",all&&"sm:col-span-3")}><h3 className={title}>{tr('Conversions')} <span className="font-mono font-normal">{conversions.count}</span></h3><div className={cn('grid gap-2',currencyGrid(conversionTotals.length))}>
+   {conversionTotals.map(total=><dl key={total.currency} className={"min-w-0 rounded-xl border border-border/70 px-3 py-2"}><dt className={"mb-1.5 flex items-center gap-2 font-mono text-[11px] font-medium"}><CurrencyIcon compact flag currency={total.currency}/>{total.currency}</dt><div className="grid min-w-0 flex-1 grid-cols-3 gap-2">{[['Sold',total.sold],['Bought',total.bought],['Fees',total.fees]].map(([label,amount])=><div key={label} className="min-w-0"><dt className="text-[10px] text-muted-foreground">{tr(label)}</dt><dd className="mt-0.5 break-words font-mono text-xs">{number(amount)}</dd></div>)}</div></dl>)}
   </div></section>:null}
  </div>;
 }

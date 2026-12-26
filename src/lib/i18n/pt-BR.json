@@ -2058,5 +2058,14 @@
   "Sold": "Vendido",
   "No conversions.": "Nenhuma Conversão.",
   "Brazilian Real": "Real Brasileiro",
-  "Available": "Disponível"
+  "Available": "Disponível",
+  "Price Change %": "Variação da Cotação %",
+  "Average Volume (10 Days)": "Volume Médio (10 Dias)",
+  "Market Capitalization": "Valor de Mercado",
+  "Beta (1 Year)": "Beta (1 Ano)",
+  "Beta (3 Years)": "Beta (3 Anos)",
+  "Beta (5 Years)": "Beta (5 Anos)",
+  "Volatility 1 Day": "Volatilidade de 1 Dia",
+  "Volatility 1 Week": "Volatilidade de 1 Semana",
+  "Volatility 1 Month": "Volatilidade de 1 Mês"
 }

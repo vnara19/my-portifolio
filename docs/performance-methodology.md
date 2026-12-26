@@ -384,3 +384,13 @@ legacy notes retain their original sub-cent amounts through replay and restore.
 Funding requests round any remaining shortfall upward to a whole cent, so a
 legacy fractional-cent balance cannot make the proposed deposit insufficient.
 No existing transactions or migration deposits are rewritten.
+
+## Holding distribution and fee columns
+
+Optional Position columns expose confirmed dividends and recorded purchase/sale
+commissions, through the selected valuation month. Dividend receipts exclude bond
+coupons and capitalized income. Both reporting and native values reuse the same
+movement conversion and captured receipt FX as the gain calculations. Commissions
+are only known when the canonical execution breakdown reconciles with the stored
+ledger. Missing breakdowns or dated FX remain unavailable, rather than estimating
+fees from payment differences. These totals do not change cost basis, NAV or P&L.

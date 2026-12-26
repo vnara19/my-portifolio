@@ -9,6 +9,7 @@ export type HoldingView='position'|'price'|'performance'|'risk';
 export type HoldingColumn={id:string;label:string;format:'money'|'percent'|'number'|'text';get:(p:MonthPosition,m:HoldingAnalytics|undefined)=>number|string|null;description?:string};
 const metric=(id:string,label:string,field:keyof HoldingAnalytics,format:HoldingColumn['format']='money',description?:string):HoldingColumn=>({id,label,format,get:(_p,m)=>typeof m?.[field]==='number'||typeof m?.[field]==='string'?m[field] as number|string:null,description});
 export const POSITION_COLUMNS:HoldingColumn[]=[
+ metric('exchange','Exchange','exchange','text'),
  {id:'productType',label:'Product Type',format:'text',get:p=>typeOf(p)},
  {id:'market',label:'Market',format:'text',get:p=>marketOf(p)},
  {id:'country',label:'Country',format:'text',get:p=>p.issuerCountry??null},
@@ -22,6 +23,8 @@ export const POSITION_COLUMNS:HoldingColumn[]=[
  {id:'totalBrl',label:'Value',format:'money',get:p=>p.nativeValue},
  metric('unrealized','Unrealized Gain (USD)','unrealized'),metric('unrealizedPercent','Unrealized Gain %','unrealizedPercent','percent'),
  metric('daily','Daily Gain','daily'),metric('dailyPercent','Daily Gain %','dailyPercent','percent'),
+ {id:'totalDividends',label:'Total Dividends',format:'money',get:(_p,m)=>m?.positionMoney?.USD.totalDividends??null},
+ {id:'commission',label:'Commission',format:'money',get:(_p,m)=>m?.positionMoney?.USD.commission??null},
  metric('totalGain','Total Gain (USD)','totalGain'),metric('totalPercent','Total Gain %','totalPercent','percent','Total gain divided by all recorded investment costs, including closed purchases.'),metric('annualized','Annualized Yield','annualized','percent','XIRR from dated investments and redemptions.'),
  {id:'priceGain',label:'Price Gain',format:'money',get:()=>null,description:'Unrealized gain from asset price changes at purchase exchange rates, before purchase-cost adjustments.'},
  {id:'fxGain',label:'FX Gain',format:'money',get:()=>null,description:'Unrealized gain or loss from exchange rate changes on the units still held. Purchase costs are separate.'},
@@ -91,7 +94,7 @@ export function holdingDisplayValue(column: HoldingColumn, position: MonthPositi
   && Math.abs(value) < 0.005 ? 0 : value;
 }
 
-const POSITION_MONEY_FIELDS:Record<string,keyof PositionMoneyMetrics>={priceGain:'priceGain',fxGain:'fxGain',totalBrl:'value',last:'last',invested:'invested',average:'average',unrealized:'unrealized',unrealizedPercent:'unrealizedPercent',totalGain:'totalGain',totalPercent:'totalPercent',daily:'daily',dailyPercent:'dailyPercent',annualized:'annualized'};
+const POSITION_MONEY_FIELDS:Record<string,keyof PositionMoneyMetrics>={commission:'commission',totalDividends:'totalDividends',priceGain:'priceGain',fxGain:'fxGain',totalBrl:'value',last:'last',invested:'invested',average:'average',unrealized:'unrealized',unrealizedPercent:'unrealizedPercent',totalGain:'totalGain',totalPercent:'totalPercent',daily:'daily',dailyPercent:'dailyPercent',annualized:'annualized'};
 /** Position-only projection: other views retain native market data and their existing semantics. */
 export function positionColumns(currency:PositionCurrency,reportingCurrency:"USD"|"EUR"|"BRL"="USD"):HoldingColumn[]{
  return POSITION_COLUMNS.map(column=>{
