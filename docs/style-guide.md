@@ -268,3 +268,14 @@ use compact header/value spacing. New manual pension plans require planned
 retirement age; legacy/imported contracts remain compatible. The pension estimate
 uses the explicitly labeled 2027 single-person reference band per the December 2026
 product decision, including for demo data; historical tax-band definitions remain.
+
+Analysis legend update: Drawdown and Volatility share a collision-aware Compare
+Assets popover in the legend row, with outside-click/Escape dismissal and stable
+source-order labels. Extra assets are hidden from the legend until selected.
+Every series shows temporary details on hover/keyboard focus; selecting visibility
+does not pin details. Touch users retain separate explicit details controls.
+Risk/Return uses the same compact legend and picker, while all available points
+remain plotted regardless of legend selection; Portfolio and benchmark labels are
+always present. Asset, currency and exchange identity images use one 20px size
+throughout tables and performance rows. Asset monthly-change cards place monetary
+change next to the percentage, above the compact best/worst-month control.

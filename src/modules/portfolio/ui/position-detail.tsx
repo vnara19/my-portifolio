@@ -663,7 +663,7 @@ function PositionKpis({
         }
       />
 
-      <ChangeKpiCard
+      <ChangeKpiCard inlineDetail
         label={tr("Monthly Change")}
         testId="position-month-change"
         changeBrl={step?.changeBrl ?? null}

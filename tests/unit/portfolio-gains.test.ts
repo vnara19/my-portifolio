@@ -97,3 +97,13 @@ test("paired custody movements retain historical basis and do not realize procee
   assert.equal(portfolioGains([source, debit, { ...credit, assetId: "different" }], held).totalUsd, null);
   assert.equal(portfolioGains([source, debit], held).totalUsd, null);
 });
+
+test('received dividends are realized once without assuming reinvestment; an explicit repurchase remains principal',()=>{
+ const buy=movement('OPENING',10,500),paid={...movement('INCOME',0,50),dividend:true};
+ const cashDividend=portfolioGains([buy,paid],snapshot(10,100));
+ assert.equal(cashDividend.realizedUsd,10);assert.equal(cashDividend.unrealizedUsd,0);assert.equal(cashDividend.totalUsd,10);
+ const reinvested=portfolioGains([buy,paid,movement('CONTRIBUTION',1,50)],snapshot(11,110));
+ assert.equal(reinvested.realizedUsd,10);assert.equal(reinvested.unrealizedUsd,0);assert.equal(reinvested.totalUsd,10);
+ const elsewhere=portfolioGains([buy,paid,{...movement('CONTRIBUTION',1,50),holding:'other:account'}],[...snapshot(10,100),{holding:'other:account',quantity:1,valueUsd:10}]);
+ assert.equal(elsewhere.totalUsd,10);
+});

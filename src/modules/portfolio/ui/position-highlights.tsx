@@ -41,7 +41,7 @@ export function MonthHighlights({ summary, quoted }: { summary: PositionSummary;
     <Popover.Root>
       <Popover.Trigger
         data-testid="position-highlights"
-        className="group mt-3 -ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:text-foreground"
+        className="group mt-1 -ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:text-foreground"
       >{tr("Best and Worst Month")}<CaretDownIcon
           aria-hidden="true"
           size={10}

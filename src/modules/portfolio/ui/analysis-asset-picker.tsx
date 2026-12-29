@@ -1,0 +1,10 @@
+'use client';
+import {useState} from 'react';
+import {Popover} from '@base-ui/react/popover';
+import {useT} from '@/lib/i18n/provider';
+import type {AnalysisSeriesEntry} from './analysis-series-legend';
+/** Shared bounded selector: outside click, Escape and focus restoration are handled by Popover. */
+export function AnalysisAssetPicker({assets,visible,onToggle}:{assets:AnalysisSeriesEntry[];visible:Set<string>;onToggle:(id:string)=>void}){
+ const tr=useT(),[search,setSearch]=useState('');
+ return <Popover.Root><Popover.Trigger className="min-h-8 shrink-0 rounded-lg border border-border px-2.5 py-1 text-xs focus-visible:outline-2 focus-visible:outline-ring">{tr('Compare Assets')} ({assets.filter(a=>visible.has(a.id)).length})</Popover.Trigger><Popover.Portal><Popover.Positioner side="top" align="end" sideOffset={8} collisionPadding={16} className="z-50"><Popover.Popup className="w-72 max-w-[85vw] rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-xl outline-none"><input aria-label={tr('Search Assets')} placeholder={tr('Search Assets')} value={search} onChange={e=>setSearch(e.target.value)} className="mb-2 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-xs"/><div className="max-h-56 overflow-y-auto overscroll-contain">{assets.filter(a=>a.name.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(a=><button type="button" role="checkbox" aria-checked={visible.has(a.id)} key={a.id} onClick={()=>onToggle(a.id)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><span aria-hidden className="size-2 rounded-full border" style={{borderColor:a.color,backgroundColor:visible.has(a.id)?a.color:'transparent'}}/>{a.name}</button>)}</div></Popover.Popup></Popover.Positioner></Popover.Portal></Popover.Root>;
+}

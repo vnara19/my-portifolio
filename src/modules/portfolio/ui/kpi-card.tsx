@@ -27,6 +27,7 @@ export function ChangeKpiCard({
   detailSuffix,
   testId,
   footer,
+  inlineDetail=false,
 }: {
   label: string;
   changeBrl: number | null;
@@ -35,6 +36,7 @@ export function ChangeKpiCard({
   detailSuffix?: string;
   testId?: string;
   footer?: ReactNode;
+  inlineDetail?:boolean;
 }) {
  const tr = useT();
 
@@ -58,14 +60,14 @@ export function ChangeKpiCard({
         changePercent === null ? (
           <span className="text-muted-foreground">—</span>
         ) : (
-          <NumberFlow
+          <span className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-1"><NumberFlow
             value={changePercent / 100}
             format={{ style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero" }}
             locales="en-GB"
-          />
+          />{inlineDetail&&changeBrl!==null?<span className="text-[11px] font-normal text-muted-foreground">{formatBrl(changeBrl)}</span>:null}</span>
         )
       }
-      detail={
+      detail={inlineDetail&&changeBrl!==null?null:
         changeBrl === null
           ? emptyDetail
           : detailSuffix

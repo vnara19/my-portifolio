@@ -427,3 +427,9 @@ now uses the labeled **2027** single-person reference band (€46,500), even whi
 reviewing the 2026 demo, as requested for the planned 2027 launch. Contribution
 totals and age/income limits still use their actual tax year. The domain’s historical
 2026 band remains €44,000; this UI scenario is not a restatement of 2026 tax law.
+
+Dividend audit: a confirmed paid dividend is realized income of its source holding,
+without any assumption of reinvestment or automatic share creation. A later purchase
+is a separate contribution/cost record of the purchased holding. Unit coverage
+checks receiving cash, explicitly repurchasing the source asset and purchasing a
+different asset: each retains the dividend gain once without creating a second gain.
