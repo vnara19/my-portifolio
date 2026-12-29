@@ -4,7 +4,7 @@ export const pensionMoney=z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/);
 const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v);
 export const pensionRoles=['employee','avc','employer'] as const;
 export type PensionRole=typeof pensionRoles[number];
-export const pensionProfileSchema=z.object({year:z.number().int().min(2026).max(2100),age:z.number().int().min(16).max(74),earnings:pensionMoney,revision:z.string()});
+export const pensionProfileSchema=z.object({year:z.number().int().min(2026).max(2100),age:z.number().int().min(16).max(100),earnings:pensionMoney,revision:z.string()});
 export const pensionEventSchema=z.object({
  id:z.string().uuid(),day,kind:z.enum(['opening','contribution','prior-contribution','valuation','withdrawal','fee']),
  employee:pensionMoney.default('0'),avc:pensionMoney.default('0'),employer:pensionMoney.default('0'),balance:pensionMoney.optional(),amount:pensionMoney.optional(),fee:pensionMoney.default('0'),
@@ -12,8 +12,8 @@ export const pensionEventSchema=z.object({
  bonusAdded:pensionMoney.optional(),revision:z.string().optional(),deleted:z.boolean().optional(),fxDay:day.optional(),usdFxDay:day.optional(),
  fx:z.string().regex(/^\d+(?:\.\d{1,8})?$/),usdFx:z.string().regex(/^\d+(?:\.\d{1,8})?$/),note:z.string().max(500).default(''),
 });
-export const pensionDetailsSchema=z.object({provider:z.string().trim().min(1).max(120),planType:z.enum(['workplace-unconfirmed','occupational-dc','prsa','prsa-avc']),age:z.number().int().min(16).max(74),earnings:pensionMoney,retirementAge:z.number().int().min(50).max(75).nullable().optional()});
-export const irishPensionSchema=z.object({type:z.literal('irish-pension'),version:z.literal(1),planId:z.string().uuid(),provider:z.string().trim().min(1).max(120),planType:pensionDetailsSchema.shape.planType,retirementAge:z.number().int().min(50).max(75).nullable().optional(),profiles:z.array(pensionProfileSchema),events:z.array(pensionEventSchema),taxRecords:z.array(pensionEventSchema).optional()});
+export const pensionDetailsSchema=z.object({provider:z.string().trim().min(1).max(120),planType:z.enum(['workplace-unconfirmed','occupational-dc','prsa','prsa-avc']),age:z.number().int().min(16).max(100).optional(),earnings:pensionMoney.optional(),retirementAge:z.number().int().min(50).max(75).nullable().optional()});
+export const irishPensionSchema=z.object({type:z.literal('irish-pension'),version:z.literal(1),planId:z.string().uuid(),settingsRevision:z.string().optional(),provider:z.string().trim().min(1).max(120),planType:pensionDetailsSchema.shape.planType,retirementAge:z.number().int().min(50).max(75).nullable().optional(),profiles:z.array(pensionProfileSchema),events:z.array(pensionEventSchema),taxRecords:z.array(pensionEventSchema).optional()});
 export type IrishPension=z.infer<typeof irishPensionSchema>;
 export type PensionEvent=z.infer<typeof pensionEventSchema>;
 export type PensionProfile=z.infer<typeof pensionProfileSchema>;
@@ -66,3 +66,6 @@ export function pensionPlanSummary(plan:IrishPension){
  const balance=ledger.at(-1)?.balance??'0',netResult=new Prisma.Decimal(balance).minus(opening).minus(contributions).plus(withdrawals);
  return {balance,opening,contributions:contributions.toFixed(2),withdrawals:withdrawals.toFixed(2),fees:fees.toFixed(2),netResult:netResult.toFixed(2),fundResultBeforeRecordedFees:netResult.plus(fees).toFixed(2),asOf:ledger.at(-1)?.event.day??null};
 }
+
+/** An unfunded new plan is visible; a previously funded zero-balance plan is closed. */
+export function isUnfundedPension(plan:IrishPension){return !plan.events.some(e=>!e.deleted&&(e.kind==='opening'&&Number(e.balance)>0||e.kind==='contribution'&&[e.employee,e.avc,e.employer].some(v=>Number(v)>0)));}

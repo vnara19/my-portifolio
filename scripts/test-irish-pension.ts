@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';
 import {Client} from 'pg';
+import {getAuth} from '../src/modules/auth/auth';
 import {getPrismaClient} from '../src/lib/prisma';
 import {runAsUser,getUserDb} from '../src/lib/user-db';
-import {createPension,addPensionEvent,readPensions,updatePensionProfile,editPensionCell,removePensionEvent,removePensionPlan} from '../src/modules/portfolio/application/irish-pension';
+import {createPension,addPensionEvent,readPensions,updatePensionProfile,editPensionCell,removePensionEvent,removePensionPlan,readAccountFinancialProfile,saveAccountFinancialProfile,updatePensionPlan} from '../src/modules/portfolio/application/irish-pension';
 import {checkTransactionImport,applyTransactionImport} from '../src/modules/portfolio/application/transaction-import';
 import {csvRecords,transactionRows} from '../src/modules/portfolio/domain/transaction-file';
 import {createPortfolio} from '../src/modules/portfolio/application/portfolios';
@@ -23,11 +24,18 @@ async function main(){
  try{
   await control.query(`CREATE SCHEMA "${schema}"`);const setup=new Client({connectionString:original,options:`-c search_path="${schema}"`});await setup.connect();try{for(const name of (await readdir('prisma/migrations')).filter(n=>/^\d/.test(n)).sort())await setup.query(await readFile(`prisma/migrations/${name}/migration.sql`,'utf8'));}finally{await setup.end();}
   url.searchParams.set('schema',schema);process.env.DATABASE_URL=url.toString();db=getPrismaClient()!;
+  const registered=await getAuth().api.signUpEmail({body:{name:'Profile registration fixture',portfolioName:'New profile',email:`${randomUUID()}@example.invalid`,password:'Profile!Fixture2026',reportingCurrency:'EUR',enabledCurrencies:['EUR'],riskFreeRate:2,financialAge:35,financialEarnings:'60000',financialCurrency:'EUR'}});
+  const registeredProfile=await db.user.findUniqueOrThrow({where:{id:registered.user.id}});assert.equal(registeredProfile.financialAge,35);assert.equal(registeredProfile.financialYear,new Date().getUTCFullYear());assert.ok(registeredProfile.financialRevision);
   const user=await db.user.create({data:{name:'Pension fixture',email:`${randomUUID()}@example.invalid`,portfolioName:'Fixture'}}),portfolio=await db.portfolio.findFirstOrThrow({where:{userId:user.id}});
   await db.portfolio.update({where:{id:portfolio.id},data:{enabledCurrencies:['USD','EUR']}});
   // Saved observations make integration deterministic and prevent network calls.
   for(const [symbol,value] of [['EUR','6.12345678'],['USD','5.12345678']])for(const date of ['2026-01-05','2026-01-10','2026-01-15','2026-02-05',...Array.from({length:12},(_,m)=>{const end=new Date(Date.UTC(2026,m+1,0)).toISOString().slice(0,10),today=new Date().toISOString().slice(0,10);return end<today?end:today;})])await db.dailyQuote.create({data:{symbol,quoteDate:new Date(date),instrumentType:'FIAT',baseCurrency:symbol,valueBrl:value,provider:'fixture',fetchedAt:new Date()}});
   await runAsUser(user.id,async()=>{
+   const accountBefore=await readAccountFinancialProfile();assert.equal(accountBefore.profile,null);
+   await assert.rejects(()=>saveAccountFinancialProfile({age:35,earnings:'50000',currency:'BRL',expectedRevision:null}),/Enable this income currency/);
+   await saveAccountFinancialProfile({age:35,earnings:'50000',currency:'EUR',expectedRevision:null});
+   const accountAfter=await readAccountFinancialProfile();assert.equal(accountAfter.profile?.currency,'EUR');assert.equal(accountAfter.profile?.earnings,'50000.00');
+   await assert.rejects(()=>saveAccountFinancialProfile({age:36,earnings:'50000',currency:'EUR',expectedRevision:null}),/profile changed/);
    const key=randomUUID(),input={portfolioId:portfolio.id,requestId:key,name:'Company pension',provider:'Example',planType:'workplace-unconfirmed',day:'2026-01-05',balance:'10000',age:35,earnings:'50000'};
    const created=await createPension(input);await createPension(input);assert.equal(await db!.asset.count({where:{userId:user.id}}),1);
    const event={portfolioId:portfolio.id,requestId:randomUUID(),assetId:created.id,day:'2026-01-10',kind:'contribution',employee:'250',avc:'2000',employer:'300',bonusNotIncluded:'2000',note:'Bonus AVC'};
@@ -98,15 +106,34 @@ async function main(){
    const valued=(await readPensions()).plans.find(p=>p.id===created.id)!.plan.events.find(e=>e.id===valuation.id)!;assert.equal(valued.fee,'12.34');assert.equal(Number(valued.balance),0,'Editing valuation fee must not subtract from the reported balance again');
    const feeGains=await getPortfolioGains(new Date('2026-02-01'),6.12345678,'EUR');assert.ok(Math.abs([...feeGains.recordedTotals].find(([key])=>key.endsWith(created.id))![1].commission!-13.34)<.001,'Recorded fees must include the valuation fee at its captured FX.');
    const planToRemove=(await readPensions()).plans.find(p=>p.name==='Second plan')!;
+   await updatePensionPlan({portfolioId:portfolio.id,assetId:planToRemove.id,requestId:randomUUID(),expectedRevision:planToRemove.revision,name:'Second plan',provider:'Other provider',planType:'prsa',retirementAge:60});
+   await assert.rejects(()=>addPensionEvent({portfolioId:portfolio.id,assetId:planToRemove.id,requestId:randomUUID(),day:'2026-02-05',kind:'withdrawal',amount:'1'}),/planned retirement age/);
+   await assert.rejects(()=>updatePensionPlan({portfolioId:portfolio.id,assetId:planToRemove.id,requestId:randomUUID(),expectedRevision:planToRemove.revision,name:'Overwrite stale',provider:'Other',planType:'prsa',retirementAge:60}),/changed/);
+   const removing=(await readPensions()).plans.find(p=>p.id===planToRemove.id)!;
    const beforeRemoveCash=(await readCashLedger((await getUserDb())!)).legs;
    await assert.rejects(()=>removePensionPlan({portfolioId:portfolio.id,assetId:planToRemove.id,expectedRevision:'f'.repeat(64)}),/changed/);
    await assert.rejects(()=>removePensionPlan({portfolioId:copy.id,assetId:planToRemove.id,expectedRevision:planToRemove.revision}),/portfolio changed/);
-   await removePensionPlan({portfolioId:portfolio.id,assetId:planToRemove.id,expectedRevision:planToRemove.revision});assert.equal(await db!.asset.count({where:{id:planToRemove.id}}),0);assert.equal(await db!.position.count({where:{assetId:planToRemove.id}}),0);assert.deepEqual((await readCashLedger((await getUserDb())!)).legs,beforeRemoveCash);
+   await removePensionPlan({portfolioId:portfolio.id,assetId:planToRemove.id,expectedRevision:removing.revision});assert.equal(await db!.asset.count({where:{id:planToRemove.id}}),0);assert.equal(await db!.position.count({where:{assetId:planToRemove.id}}),0);assert.deepEqual((await readCashLedger((await getUserDb())!)).legs,beforeRemoveCash);
    await runAsUser(user.id,async()=>assert.equal((await readPensions()).plans.length,1,'Removing a plan must preserve copies in the other portfolio'),copy.id);
    console.log('PASS: editable valuation fees preserve net balance; owned plan removal is revision-checked, portfolio-scoped and cash-neutral.');
    console.log('PASS: correction, stale revision, deletion, copied fiscal totals, pension CSV append, dry-run rollback, replacement, invalid currency and missing metadata.');
    console.log('PASS: native balance, roles, explicit bonus, duplicate requests, valuation, included contributions, shared allowance, copied events, cash isolation and ownership.');
   },portfolio.id);
+  await runAsUser(registered.user.id,async()=>{
+   const registeredPortfolio=await db!.portfolio.findFirstOrThrow({where:{userId:registered.user.id}});
+   const created=await createPension({portfolioId:registeredPortfolio.id,requestId:randomUUID(),name:'Empty plan',provider:'Example',planType:'prsa',retirementAge:60,day:'2026-01-05'});
+   assert.equal((await db!.position.findFirstOrThrow({where:{assetId:created.id}})).quantity.toFixed(),'0');
+   await addPensionEvent({portfolioId:registeredPortfolio.id,assetId:created.id,requestId:randomUUID(),day:'2026-01-10',kind:'contribution',employee:'100',avc:'20',employer:'80'});
+   assert.equal((await readPensions()).statistics?.personal,'120.00');
+   const before=await readAccountFinancialProfile();
+   await db!.portfolio.update({where:{id:registeredPortfolio.id},data:{enabledCurrencies:['EUR','USD']}});
+   await saveAccountFinancialProfile({age:35,earnings:'60000',currency:'USD',expectedRevision:before.profile!.revision});
+   assert.equal((await readPensions()).statistics,null,'A USD salary must never be treated as EUR for Irish tax limits.');
+   assert.equal((await db!.position.findFirstOrThrow({where:{assetId:created.id}})).quantity.toFixed(),'200','Changing the account profile must preserve the plan balance.');
+   await assert.rejects(()=>addPensionEvent({portfolioId:registeredPortfolio.id,assetId:created.id,requestId:randomUUID(),day:'2026-01-10',kind:'withdrawal',amount:'1'}),/planned retirement age/);
+   const csv=await exportTransactionFile({download:true});assert.ok(csv.includes('PENSION:Empty plan'));assert.ok(csv.includes('Pension AVC'));
+  });
+  console.log('PASS: signup stores the current-year profile; a zero-opening plan receives contributions; changing income currency preserves balances and never assumes EUR.');
  }finally{await db?.$disconnect();await control.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);await control.end();process.env.DATABASE_URL=original;}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

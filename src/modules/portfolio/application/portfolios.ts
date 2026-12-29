@@ -59,6 +59,8 @@ export async function deletePortfolio(id:string,confirmation:string){
   const owned=await tx.portfolio.findMany({where:{userId},orderBy:{createdAt:'asc'}}),target=owned.find(p=>p.id===id);
   if(!target||target.name!==confirmation)throw Error('Enter the portfolio name to confirm deletion.');
   if(owned.length<2)throw Error('Keep at least one portfolio.');
+  const financial=await tx.user.findUniqueOrThrow({where:{id:userId},select:{financialCurrency:true}});
+  if(financial.financialCurrency&&!owned.some(p=>p.id!==id&&p.enabledCurrencies.includes(financial.financialCurrency!)))throw Error('Change your income currency in Account Settings before deleting this portfolio.');
   // Revocation and deletion are atomic. A copied portfolio never inherits grants.
   await tx.oauthConsent.deleteMany({where:{userId,referenceId:id}});
   await tx.oauthAccessToken.updateMany({where:{userId,referenceId:id},data:{revoked:new Date()}});

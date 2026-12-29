@@ -1,3 +1,4 @@
+import {readIrishPension,isUnfundedPension} from '../domain/irish-pension';
 import { cache } from "react";
 import { getCashState } from "./cash";
 import { getCashFx } from "./cash-valuation";
@@ -235,6 +236,7 @@ async function loadMonthPositions(
           const positionTotal = position.totalBrl.toNumber();
           const assetType = assetTypeOf(position.asset);
           const bond = readInternationalBond(position.asset.fixedIncomeContract);
+          const pension=readIrishPension(position.asset.fixedIncomeContract);
           const fixedIncome = readFixedIncomeContract(position.asset.fixedIncomeContract);
           const displayProduct = productType(assetType, /fundo de investimento imobili[aá]rio/i.test(position.asset.name) ? "FII" : instruments.get(position.asset.quoteSymbol ?? "") ?? storedQuotes.get(position.asset.quoteSymbol ?? "")?.instrumentType, fixedIncome?.product ?? reviewedDebtProduct(position.asset.fixedIncomeContract) ?? position.asset.name.match(/^(CDB|LCI|LCA)\b/i)?.[1]?.toUpperCase(), bond?.family, position.allocations.find((a) => a.assetClass === "Cripto" || a.subclass === "Stablecoin")?.subclass ?? (position.asset.quoteSymbol === "BTC" ? "BTC" : null));
           const asOf = toDateKey(today.getTime() < lastDay.getTime() ? today : lastDay);
@@ -280,7 +282,7 @@ async function loadMonthPositions(
               totalBrl: positionTotal, quantity: position.quantity.toNumber(), usdRate, eurRate: quoteBySymbol.get("EUR")?.toNumber() ?? null,
               ...(bond?.valuationMode === "Cost" ? { bondCost: bondCostState(bond, asOf).cost.toNumber() } : {}),
             }),
-            liquidated: !position.quantity.greaterThan(0),
+            liquidated: !position.quantity.greaterThan(0)&&!(pension&&isUnfundedPension(pension)),
             unitPriceNative: assetType === "pension" ? null : (()=>{const price=nativeUnitPrice(position.unitPriceBrl?.toNumber() ?? null, valuationCurrency(assetType, position.asset.baseCurrency), usdRate, quoteBySymbol.get("EUR")?.toNumber() ?? null);return price!==null&&bond?.treasuryMarket&&bond.faceValuePerBond?price*Number(bond.faceValuePerBond):price;})(),
             unitPriceBrl: position.unitPriceBrl ? position.unitPriceBrl.toNumber() : null,
             totalBrl: positionTotal,

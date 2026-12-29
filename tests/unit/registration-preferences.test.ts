@@ -1,3 +1,4 @@
+import {tokenUserProfile} from '@/modules/auth/token-user-profile';
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registrationPreferences } from "@/modules/auth/registration-preferences";
@@ -15,3 +16,13 @@ test("MCP resource forbids remote HTTP, credentials and query-string secrets",()
   process.env.MCP_SERVER_URL="https://portfolio.example/api/mcp";assert.equal(mcpResource(),process.env.MCP_SERVER_URL);
  } finally {if(previous===undefined)delete process.env.MCP_SERVER_URL;else process.env.MCP_SERVER_URL=previous;}
 });
+
+test('optional annual profile accepts only a complete profile in an enabled currency',()=>{
+ const base={reportingCurrency:'USD',enabledCurrencies:['USD','EUR'],riskFreeRate:2};
+ assert.ok(registrationPreferences.safeParse(base).success);
+ const financial={...base,financialAge:35,financialEarnings:'60000',financialCurrency:'EUR'};
+ assert.ok(registrationPreferences.safeParse(financial).success);
+ for(const patch of [{financialAge:15},{financialAge:101},{financialCurrency:'BRL'},{financialEarnings:'-1'},{financialEarnings:'12.345'},{financialCurrency:undefined}])assert.equal(registrationPreferences.safeParse({...financial,...patch}).success,false);
+});
+
+test('account income fields are excluded from authentication claims',()=>{assert.deepEqual(tokenUserProfile({id:'owner',name:'Name',email:'owner@example.invalid',financialAge:35,financialEarnings:'60000',financialCurrency:'EUR',financialYear:2026,financialRevision:'revision'}),{id:'owner',name:'Name',email:'owner@example.invalid'});});

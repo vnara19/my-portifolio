@@ -1,3 +1,5 @@
+import {tokenUserProfile} from './token-user-profile';
+import {randomUUID} from 'node:crypto';
 
 /** Email/password authentication with PostgreSQL sessions. Public registration creates an empty user account and requires a separate sign-in. */
 import {cookies} from "next/headers";
@@ -67,7 +69,7 @@ function createAuth() {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === "/update-user" && ctx.body && ["portfolioName", "locale", "reportingCurrency", "enabledCurrencies", "riskFreeRate"].some(field => field in ctx.body)) throw new APIError("FORBIDDEN", { message: "Change portfolio preferences in Settings." });
+        if (ctx.path === "/update-user" && ctx.body && ["financialAge","financialEarnings","financialCurrency","financialYear","financialRevision","portfolioName", "locale", "reportingCurrency", "enabledCurrencies", "riskFreeRate"].some(field => field in ctx.body)) throw new APIError("FORBIDDEN", { message: "Change portfolio preferences in Settings." });
         if (["/account-email", "/change-email"].includes(ctx.path) || ctx.path === "/update-user" && ctx.body && "email" in ctx.body) {
           throw new APIError("FORBIDDEN", { message: "The account email cannot be changed." });
         }
@@ -111,7 +113,13 @@ function createAuth() {
         }
       }),
     },
+    databaseHooks:{user:{create:{before:async(data)=>({data:{...data,...(data.financialAge!==undefined&&data.financialAge!==null?{financialYear:new Date().getUTCFullYear(),financialRevision:new Date().toISOString()+randomUUID()}:{})}})}}},
     user: { modelName: "user", additionalFields: {
+      financialAge:{type:"number",required:false,input:true},
+      financialEarnings:{type:"string",required:false,input:true},
+      financialCurrency:{type:"string",required:false,input:true},
+      financialYear:{type:"number",required:false,input:false},
+      financialRevision:{type:"string",required:false,input:false},
       portfolioName: {type:"string",required:false,input:true},
       locale: { type: "string", required: false, input: true },
       reportingCurrency: { type: "string", required: false, input: true },
@@ -136,7 +144,7 @@ function createAuth() {
 
     disabledPaths: ["/token"],
     plugins: [
-      jwt({ disableSettingJwtHeader: true }),
+      jwt({ disableSettingJwtHeader: true,jwt:{definePayload:async({user})=>tokenUserProfile(user)} }),
       mcp({
         loginPage: "/entrar", consentPage: "/mcp/authorize", resource: mcpResource(),
         scopes: [PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE, "offline_access"],

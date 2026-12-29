@@ -1,3 +1,5 @@
+import {pensionResult} from '@/modules/portfolio/domain/pension-result';
+import {PensionResultCard} from '@/modules/portfolio/ui/pension-result-card';
 import {PensionPanel} from '@/modules/portfolio/ui/pension-panel';
 import {readPensionAsset} from '@/modules/portfolio/application/irish-pension';
 import { getServerT } from "@/lib/i18n/server";
@@ -105,6 +107,9 @@ export default async function PositionPage({ params, searchParams }: PositionPag
   } : composition;
 
   const pension=await readPensionAsset(assetId);
+  const pensionPlan=pension?.plans.find(p=>p.id===assetId);
+  const pensionRate=reportingCurrency==='EUR'?1:reportingCurrency==='BRL'?month?.eurRate:month?.eurRate&&month?.usdRate?month.eurRate/month.usdRate:null;
+  const pensionBreakdown=pensionPlan&&history?pensionResult(pensionPlan.plan,history.referenceDay,reportingCurrency,pensionRate?String(pensionRate):null):null;
   return (
     <AppShell
       active="positions"
@@ -112,7 +117,7 @@ export default async function PositionPage({ params, searchParams }: PositionPag
       selectedMonth={selected?.month ?? null}
       context={history ? { kind: "position", label: positionTitle(history.assetName, history.ticker) } : undefined}
     >
-      <PositionDetail history={history} editing={pension?null:editing} composition={breakdown} pensionPanel={pension?<PensionPanel key={assetId} state={pension} assetId={assetId}/>:undefined} />
+      <PositionDetail history={history} editing={pension?null:editing} composition={breakdown} pensionComposition={pension?<PensionResultCard result={pensionBreakdown}/>:undefined} pensionPanel={pension?<PensionPanel key={assetId} state={pension} assetId={assetId}/>:undefined} />
     </AppShell>
   );
 }

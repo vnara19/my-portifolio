@@ -9,13 +9,48 @@ import {ensureDatedMonth} from './month-rollover';
 import {readIrishPension,irishPensionSchema,pensionProfileSchema,pensionLedger,pensionStatistics,pensionEventSchema,pensionParts,pensionMoney,pensionRoles,type IrishPension,type PensionProfile,type PensionEvent} from '../domain/irish-pension';
 const money=z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/);
 const common=z.object({portfolioId:z.string().uuid(),requestId:z.string().uuid()});
-const createSchema=common.extend({name:z.string().trim().min(1).max(120),provider:z.string().trim().min(1).max(120),planType:irishPensionSchema.shape.planType,day:z.string(),balance:money,age:z.number().int().min(16).max(74),earnings:money,retirementAge:z.number().int().min(50).max(75).nullable().optional()});
+const createSchema=common.extend({name:z.string().trim().min(1).max(120),provider:z.string().trim().min(1).max(120),planType:irishPensionSchema.shape.planType,day:z.string(),balance:money.default('0'),age:z.number().int().min(16).max(100).optional(),earnings:money.optional(),retirementAge:z.number().int().min(50).max(75).nullable().optional()});
 const eventSchema=common.extend({assetId:z.string().uuid(),day:z.string(),kind:z.enum(['contribution','valuation','withdrawal','fee']),includedInBalance:z.boolean().default(false),employee:money.default('0'),avc:money.default('0'),employer:money.default('0'),balance:money.optional(),amount:money.optional(),fee:money.default('0'),bonusNotIncluded:money.optional(),expectedProfileRevision:z.string().optional(),note:z.string().max(128).default('')});
 function date(day:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day||day<'2026-01-01'||day>new Date().toISOString().slice(0,10))throw Error('Choose a date from 2026 on or before today.');return day;}
 function db(){const value=getPrismaClient();if(!value)throw Error('Database unavailable.');return value;}
 async function allPlans(tx:Prisma.TransactionClient,userId:string){const rows=await withUserPensionScope(()=>tx.asset.findMany({where:{userId,assetType:'pension'},select:{id:true,userId:true,portfolioId:true,name:true,fixedIncomeContract:true}}));return rows.flatMap(row=>{const plan=readIrishPension(row.fixedIncomeContract);return plan?[{...row,plan}]:[];});}
 function planRevision(plan:IrishPension){return createHash('sha256').update(JSON.stringify(plan)).digest('hex');}
 function latestProfile(plans:{plan:IrishPension}[],year:number){return plans.flatMap(p=>p.plan.profiles).filter(p=>p.year===year).sort((a,b)=>b.revision.localeCompare(a.revision))[0]??null;}
+type AccountProfile={year:number;age:number;earnings:string;currency:string;revision:string};
+async function savedAccountProfile(tx:Prisma.TransactionClient,userId:string):Promise<AccountProfile|null>{
+ const user=await tx.user.findUniqueOrThrow({where:{id:userId},select:{financialAge:true,financialEarnings:true,financialCurrency:true,financialYear:true,financialRevision:true}});
+ return user.financialAge!==null&&user.financialEarnings!==null&&user.financialCurrency&&user.financialYear&&user.financialRevision?{year:user.financialYear,age:user.financialAge,earnings:user.financialEarnings,currency:user.financialCurrency,revision:user.financialRevision}:null;
+}
+async function fiscalProfile(tx:Prisma.TransactionClient,userId:string,rows:Awaited<ReturnType<typeof allPlans>>,year:number){
+ const account=await savedAccountProfile(tx,userId);
+ if(account?.year===year)return account.currency==='EUR'?pensionProfileSchema.parse(account):null;
+ return latestProfile(rows,year);
+}
+export async function readAccountFinancialProfile(){
+ const userId=await currentUserId(),client=db(),year=new Date().getUTCFullYear();
+ const [saved,portfolios,plans]=await Promise.all([savedAccountProfile(client,userId),client.portfolio.findMany({where:{userId},select:{enabledCurrencies:true}}),allPlans(client,userId)]);
+ const legacy=latestProfile(plans,year),profile=saved?.year===year?saved:legacy?{...legacy,currency:'EUR'}:null;
+ return {year,profile,currencies:[...new Set(portfolios.flatMap(p=>p.enabledCurrencies))].filter(c=>['USD','EUR','BRL'].includes(c))};
+}
+export async function saveAccountFinancialProfile(raw:unknown){
+ const input=z.object({age:z.number().int().min(16).max(100),earnings:money,currency:z.enum(['USD','EUR','BRL']),expectedRevision:z.string().nullable()}).parse(raw),userId=await currentUserId(),year=new Date().getUTCFullYear();
+ await pensionTransaction(async tx=>{
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}),hashtext(${'portfolio-edits'}))`;
+  const rows=await allPlans(tx,userId),saved=await savedAccountProfile(tx,userId),legacy=latestProfile(rows,year),current=saved?.year===year?saved:legacy;
+  if((current?.revision??null)!==input.expectedRevision)throw Error('The annual profile changed. Reopen the pension form.');
+  const portfolios=await tx.portfolio.findMany({where:{userId},select:{enabledCurrencies:true}});
+  if(!portfolios.some(p=>p.enabledCurrencies.includes(input.currency)))throw Error('Enable this income currency in one of your portfolios first.');
+  const next=revision(current?.revision),earnings=new Prisma.Decimal(input.earnings).toFixed(2);
+  await tx.user.update({where:{id:userId},data:{financialYear:year,financialAge:input.age,financialEarnings:earnings,financialCurrency:input.currency,financialRevision:next}});
+  if(input.currency==='EUR')await updateProfiles(tx,rows,{year,age:input.age,earnings,revision:next});
+ });
+}
+function checkWithdrawalAge(plan:IrishPension,profile:Pick<PensionProfile,'age'|'year'>|null,day:string){
+ if(!plan.retirementAge)return;
+ if(!profile)throw Error('Complete the annual age and earnings profile first.');
+ const ageAtYearEnd=profile.age+Number(day.slice(0,4))-profile.year;
+ if(ageAtYearEnd<plan.retirementAge)throw Error('This withdrawal is before the planned retirement age. Review the plan settings.');
+}
 let lastRevisionTime=0;
 function revision(after=''){lastRevisionTime=Math.max(Date.now(),lastRevisionTime+1,(Date.parse(after.slice(0,24))||0)+1);return new Date(lastRevisionTime).toISOString()+randomUUID();}
 async function updateProfiles(tx:Prisma.TransactionClient,rows:Awaited<ReturnType<typeof allPlans>>,profile:PensionProfile){for(const row of rows)await withUserPensionScope(()=>tx.asset.update({where:{id:row.id,userId:row.userId,assetType:"pension"},data:{fixedIncomeContract:{...row.plan,profiles:[...row.plan.profiles.filter(p=>p.year!==profile.year),profile]} as Prisma.InputJsonValue}}));}
@@ -33,8 +68,9 @@ async function snapshotRates(first:string){
 }
 /** This is deliberately user-wide for the tax allowance; financial writes remain portfolio-scoped. */
 export async function readPensions(){
- const userId=await currentUserId(),portfolioId=await currentPortfolioId(),rows=await allPlans(db(),userId),year=new Date().getUTCFullYear(),profile=latestProfile(rows,year);
- return {portfolioId,plans:rows.filter(r=>r.portfolioId===portfolioId).map(r=>({id:r.id,name:r.name,revision:planRevision(r.plan),plan:r.plan})),profile,statistics:profile?pensionStatistics(rows.map(r=>r.plan),profile):null};
+ const userId=await currentUserId(),portfolioId=await currentPortfolioId(),rows=await allPlans(db(),userId),year=new Date().getUTCFullYear(),profile=await fiscalProfile(db(),userId,rows,year);
+ const accountProfile=await savedAccountProfile(db(),userId),ageProfile=accountProfile?{year:accountProfile.year,age:accountProfile.age}:profile?{year:profile.year,age:profile.age}:null;
+ return {portfolioId,ageProfile,plans:rows.filter(r=>r.portfolioId===portfolioId).map(r=>({id:r.id,name:r.name,revision:planRevision(r.plan),plan:r.plan})),profile,statistics:profile?pensionStatistics(rows.map(r=>r.plan),profile):null};
 }
 export async function readPensionAsset(assetId:string){const owned=await (await getUserDb())?.asset.findFirst({where:{id:assetId,assetType:"pension"},select:{id:true}});if(!owned)return null;const state=await readPensions();return state.plans.some(p=>p.id===assetId)?state:null;}
 async function saveSnapshots(tx:Prisma.TransactionClient,userId:string,portfolioId:string,assetId:string,accountId:string,plan:IrishPension,monthlyFx:Awaited<ReturnType<typeof snapshotRates>>){
@@ -80,8 +116,9 @@ export async function createPension(raw:unknown){
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}),hashtext(${'portfolio-edits'}))`;
   const owned=await tx.portfolio.findFirstOrThrow({where:{id:input.portfolioId,userId}});if(!owned.enabledCurrencies.includes('EUR'))throw Error('Enable EUR for this portfolio before adding an Irish pension.');
   const duplicate=await tx.asset.findFirst({where:{userId,portfolioId:input.portfolioId,normalizedKey:`pension:${input.requestId}`},select:{id:true}});if(duplicate)return duplicate;
-  const rows=await allPlans(tx,userId),savedProfile=latestProfile(rows,year),profile=savedProfile??{year,age:input.age,earnings:input.earnings,revision:revision()};
-  const plan:IrishPension={type:'irish-pension',version:1,planId:input.requestId,provider:input.provider,planType:input.planType,retirementAge:input.retirementAge??null,profiles:[profile],events:[{id:randomUUID(),day:input.day,kind:'opening',balance:input.balance,employee:'0',avc:'0',employer:'0',fee:'0',revision:revision(),...fx,note:''}]};
+  if(await tx.asset.findFirst({where:{userId,portfolioId:input.portfolioId,assetType:'pension',name:{equals:input.name,mode:'insensitive'}}}))throw Error('Choose a different pension plan name.');
+  const rows=await allPlans(tx,userId),savedProfile=await fiscalProfile(tx,userId,rows,year),profile=savedProfile??(input.age!==undefined&&input.earnings!==undefined?{year,age:input.age,earnings:input.earnings,revision:revision()}:null);
+  const plan:IrishPension={type:'irish-pension',version:1,planId:input.requestId,provider:input.provider,planType:input.planType,retirementAge:input.retirementAge??null,profiles:profile?[profile]:[],events:[{id:randomUUID(),day:input.day,kind:'opening',balance:input.balance,employee:'0',avc:'0',employer:'0',fee:'0',revision:revision(),...fx,note:''}]};
   const institution=await tx.institution.findFirst({where:{userId,portfolioId:input.portfolioId,normalizedName:'pension-plans'}})??await tx.institution.create({data:{userId,portfolioId:input.portfolioId,normalizedName:'pension-plans',name:'Pension plans'}});
   const account=await tx.account.findFirst({where:{userId,portfolioId:input.portfolioId,institutionId:institution.id,name:'Pension'}})??await tx.account.create({data:{userId,portfolioId:input.portfolioId,institutionId:institution.id,name:'Pension'}});
   const asset=await tx.asset.create({data:{userId,portfolioId:input.portfolioId,normalizedKey:`pension:${input.requestId}`,name:input.name,baseCurrency:'EUR',quoteSymbol:'EUR',assetType:'pension',cashAccount:false,fixedIncomeContract:plan as Prisma.InputJsonValue}});
@@ -95,17 +132,18 @@ export async function addPensionEvent(raw:unknown){
   const asset=await tx.asset.findFirstOrThrow({where:{id:input.assetId,userId,portfolioId:input.portfolioId,assetType:'pension'}}),plan=readIrishPension(asset.fixedIncomeContract);if(!plan)throw Error('This pension plan needs review.');
   if(plan.events.some(e=>e.id===input.requestId))return;
   if(!input.includedInBalance&&input.day<(plan.events.find(e=>e.kind==='opening'&&!e.deleted)?.day??input.day))throw Error('The contribution cannot precede the opening balance.');
-  const rows=await allPlans(tx,userId),year=Number(input.day.slice(0,4));let profile=latestProfile(rows,year);if(!profile)throw Error('Complete the annual age and earnings profile first.');
+  const rows=await allPlans(tx,userId),year=Number(input.day.slice(0,4));let profile=await fiscalProfile(tx,userId,rows,year);
+  if(input.kind==='withdrawal')checkWithdrawalAge(plan,await savedAccountProfile(tx,userId)??profile,input.day);
   if(input.kind!=='contribution'&&input.bonusNotIncluded!==undefined)throw Error('A balance update cannot change annual earnings.');
-  if(input.bonusNotIncluded!==undefined){if(input.kind!=='contribution')throw Error('Record the bonus with a pension contribution.');if(input.expectedProfileRevision!==undefined&&input.expectedProfileRevision!==profile.revision)throw Error('The annual profile changed. Reopen the pension form.');if(new Prisma.Decimal(input.avc).lte(0))throw Error('Record the AVC separately from the gross bonus.');profile={...profile,earnings:new Prisma.Decimal(profile.earnings).plus(input.bonusNotIncluded).toFixed(2),revision:revision()};await updateProfiles(tx,rows,profile);}
+  if(input.bonusNotIncluded!==undefined){if(!profile)throw Error('Complete the annual age and earnings profile first.');if(input.kind!=='contribution')throw Error('Record the bonus with a pension contribution.');if(input.expectedProfileRevision!==undefined&&input.expectedProfileRevision!==profile.revision)throw Error('The annual profile changed. Reopen the pension form.');if(new Prisma.Decimal(input.avc).lte(0))throw Error('Record the AVC separately from the gross bonus.');profile={...profile,earnings:new Prisma.Decimal(profile.earnings).plus(input.bonusNotIncluded).toFixed(2),revision:revision()};await updateProfiles(tx,rows,profile);const saved=await savedAccountProfile(tx,userId);if(saved?.year===year&&saved.currency==='EUR')await tx.user.update({where:{id:userId},data:{financialEarnings:profile.earnings,financialRevision:profile.revision}});}
   const event:PensionEvent={id:input.requestId,day:input.day,kind:input.kind==='contribution'&&input.includedInBalance?'prior-contribution':input.kind,employee:input.employee,avc:input.avc,employer:input.employer,balance:input.balance,amount:input.amount,fee:input.fee,revision:revision(),...fx,bonusAdded:input.bonusNotIncluded,note:input.note};
-  const next=irishPensionSchema.parse({...plan,profiles:[...plan.profiles.filter(p=>p.year!==year),profile],events:[...plan.events,event]});pensionLedger(next.events);
+  const next=irishPensionSchema.parse({...plan,profiles:profile?[...plan.profiles.filter(p=>p.year!==year),profile]:plan.profiles,events:[...plan.events,event]});pensionLedger(next.events);
   await persistPlan(tx,userId,input.portfolioId,asset.id,next,[event],monthlyFx);
  });
 }
 export async function updatePensionProfile(raw:unknown){
  const input=common.extend({year:z.number(),age:z.number(),earnings:money,expectedProfileRevision:z.string().nullable().optional()}).parse(raw);await ownership(input.portfolioId);const profile=pensionProfileSchema.parse({...input,revision:revision()}),userId=await currentUserId();
- await pensionTransaction(async tx=>{await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}),hashtext(${'portfolio-edits'}))`;const plans=await allPlans(tx,userId),current=latestProfile(plans,input.year);if(input.expectedProfileRevision!==undefined&&(current?.revision??null)!==input.expectedProfileRevision)throw Error('The annual profile changed. Reopen the pension form.');if(!plans.some(p=>p.portfolioId===input.portfolioId))throw Error('Create a pension plan first.');await updateProfiles(tx,plans,profile);});
+ await pensionTransaction(async tx=>{await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}),hashtext(${'portfolio-edits'}))`;const plans=await allPlans(tx,userId),current=latestProfile(plans,input.year);if(input.expectedProfileRevision!==undefined&&(current?.revision??null)!==input.expectedProfileRevision)throw Error('The annual profile changed. Reopen the pension form.');if(!plans.some(p=>p.portfolioId===input.portfolioId))throw Error('Create a pension plan first.');await updateProfiles(tx,plans,profile);if(input.year===new Date().getUTCFullYear())await tx.user.update({where:{id:userId},data:{financialYear:input.year,financialAge:input.age,financialEarnings:input.earnings,financialCurrency:'EUR',financialRevision:profile.revision}});});
 }
 
 const correctionSchema=z.object({portfolioId:z.string().uuid(),assetId:z.string().uuid(),eventId:z.string().uuid(),expectedRevision:z.string()});
@@ -123,7 +161,7 @@ async function changeEvent(input:z.infer<typeof correctionSchema>,change:(event:
   const owned=await tx.asset.findFirstOrThrow({where:{id:input.assetId,userId,portfolioId:input.portfolioId,assetType:'pension'}}),plan=readIrishPension(owned.fixedIncomeContract)!;
   const current=plan.events.find(e=>e.id===input.eventId&&!e.deleted);if(!current||(current.revision??'')!==input.expectedRevision)throw Error('This pension record changed. Reopen it before editing.');
   const rows=await allPlans(tx,userId);
-  for(const event of changed)if(!event.deleted&&['contribution','prior-contribution'].includes(event.kind)&&!latestProfile(rows,Number(event.day.slice(0,4))))throw Error('Complete the annual age and earnings profile first.');
+  for(const event of changed)if(!event.deleted&&event.kind==='withdrawal')checkWithdrawalAge(plan,await savedAccountProfile(tx,userId)??await fiscalProfile(tx,userId,rows,Number(event.day.slice(0,4))),event.day);
   const next=irishPensionSchema.parse({...plan,events:replace(plan.events)});
   await persistPlan(tx,userId,input.portfolioId,input.assetId,next,changed,monthlyFx);
  });
@@ -162,8 +200,8 @@ export async function removePensionEvent(raw:unknown){
  });
 }
 export async function updatePensionPlan(raw:unknown){
- const input=common.extend({assetId:z.string().uuid(),name:z.string().trim().min(1).max(120),provider:z.string().trim().min(1).max(120),planType:irishPensionSchema.shape.planType,retirementAge:z.number().int().min(50).max(75).nullable()}).parse(raw);await ownership(input.portfolioId);const userId=await currentUserId();
- await pensionTransaction(async tx=>{await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}),hashtext(${'portfolio-edits'}))`;const asset=await tx.asset.findFirstOrThrow({where:{id:input.assetId,userId,portfolioId:input.portfolioId}}),plan=readIrishPension(asset.fixedIncomeContract);if(!plan)throw Error('This pension plan needs review.');await tx.asset.update({where:{id:asset.id,userId,portfolioId:input.portfolioId},data:{name:input.name,fixedIncomeContract:{...plan,provider:input.provider,planType:input.planType,retirementAge:input.retirementAge} as Prisma.InputJsonValue}});});
+ const input=common.extend({assetId:z.string().uuid(),name:z.string().trim().min(1).max(120),provider:z.string().trim().min(1).max(120),planType:irishPensionSchema.shape.planType,retirementAge:z.number().int().min(50).max(75).nullable(),expectedRevision:z.string().optional()}).parse(raw);await ownership(input.portfolioId);const userId=await currentUserId();
+ await pensionTransaction(async tx=>{await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}),hashtext(${'portfolio-edits'}))`;const asset=await tx.asset.findFirstOrThrow({where:{id:input.assetId,userId,portfolioId:input.portfolioId}}),plan=readIrishPension(asset.fixedIncomeContract);if(!plan)throw Error('This pension plan needs review.');if(input.expectedRevision!==undefined&&input.expectedRevision!==planRevision(plan))throw Error('This pension plan changed. Reopen the form.');if(await tx.asset.findFirst({where:{id:{not:asset.id},userId,portfolioId:input.portfolioId,assetType:'pension',name:{equals:input.name,mode:'insensitive'}}}))throw Error('Choose a different pension plan name.');await tx.asset.update({where:{id:asset.id,userId,portfolioId:input.portfolioId},data:{name:input.name,fixedIncomeContract:{...plan,settingsRevision:revision(),provider:input.provider,planType:input.planType,retirementAge:input.retirementAge} as Prisma.InputJsonValue}});});
 }
 
 /** Runs inside the import transaction, including checks that are deliberately rolled back. */
@@ -184,8 +222,8 @@ export async function importPensionFileRows(rows:import('../domain/transaction-f
    const asset=await tx.asset.findFirstOrThrow({where:{id:assetId,userId,portfolioId,assetType:'pension'}}),plan=readIrishPension(asset.fixedIncomeContract)!;
    const wasNew=!owned,oldEvents=replace||wasNew?[]:plan.events;
    const ordered=[...oldEvents,...events];if(!ordered.some(e=>e.kind==='opening'&&!e.deleted))ordered.unshift(pensionEventSchema.parse({id:randomUUID(),day:first,kind:'opening',balance:'0',employee:'0',avc:'0',employer:'0',fee:'0',...await rates(first),revision:revision(),note:''}));
-   const profiles=(await allPlans(tx,userId)).flatMap(p=>p.plan.profiles);
-   for(const event of events)if(['contribution','prior-contribution'].includes(event.kind)&&!profiles.some(p=>p.year===Number(event.day.slice(0,4))))throw Error('Complete the annual age and earnings profile first.');
+   const plans=await allPlans(tx,userId);
+   for(const event of events)if(event.kind==='withdrawal')checkWithdrawalAge(plan,await savedAccountProfile(tx,userId)??await fiscalProfile(tx,userId,plans,Number(event.day.slice(0,4))),event.day);
    await persistPlan(tx,userId,portfolioId,assetId!,{...plan,events:ordered},events,monthlyFx);
   });
  }

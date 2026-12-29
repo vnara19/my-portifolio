@@ -1,0 +1,17 @@
+'use client';
+import {useState} from 'react';
+import {useRouter} from 'next/navigation';
+import {PencilSimpleIcon} from '@phosphor-icons/react/dist/ssr';
+import {Picker} from '@/components/ui/picker';
+import {useT} from '@/lib/i18n/provider';
+import {updatePensionPlanAction} from '@/app/actions/irish-pension';
+import type {readPensions} from '../application/irish-pension';
+import {InlineTransactionCell} from './inline-transaction-cell';
+import {pensionPlanTypes} from './pension-dialog';
+import {secondaryButtonClass,primaryButtonClass} from './edit-dialogs';
+export function PensionPlanSettings({state,assetId}:{state:Awaited<ReturnType<typeof readPensions>>;assetId:string}){
+ const tr=useT(),router=useRouter(),plan=state.plans.find(p=>p.id===assetId)!,[editing,setEditing]=useState(false),[type,setType]=useState(plan.plan.planType),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const update=(patch:Record<string,unknown>)=>updatePensionPlanAction({portfolioId:state.portfolioId,requestId:crypto.randomUUID(),assetId,expectedRevision:plan.revision,name:plan.name,provider:plan.plan.provider,planType:plan.plan.planType,retirementAge:plan.plan.retirementAge??null,...patch});
+ const refresh=()=>router.refresh();
+ return <dl className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4"><div><dt className="mb-1 text-muted-foreground">{tr('Plan name')}</dt><dd><InlineTransactionCell label="Plan name" type="text" maxLength={120} align="left" value={plan.name} onSave={v=>update({name:v})} onSaved={refresh}>{plan.name}</InlineTransactionCell></dd></div><div><dt className="mb-1 text-muted-foreground">{tr('Pension provider')}</dt><dd><InlineTransactionCell label="Pension provider" type="text" maxLength={120} align="left" value={plan.plan.provider} onSave={v=>update({provider:v})} onSaved={refresh}>{plan.plan.provider}</InlineTransactionCell></dd></div><div><dt className="mb-1 text-muted-foreground">{tr('Plan type')}</dt><dd>{editing?<div className="space-y-2"><Picker aria-label={tr('Plan type')} value={type} onValueChange={v=>setType(v as typeof type)} options={pensionPlanTypes.map(([value,label])=>({value,label:tr(label)}))}/><div className="flex gap-2"><button disabled={busy} className={primaryButtonClass} onClick={async()=>{setBusy(true);try{const result=await update({planType:type});if(result.ok){setEditing(false);refresh();}else setError(result.message);}catch{setError('Could not save your changes. Please try again.');}finally{setBusy(false);}}}>{tr('Save')}</button><button disabled={busy} className={secondaryButtonClass} onClick={()=>{setEditing(false);setError('');}}>{tr('Cancel')}</button></div>{error?<p role="alert" className="text-destructive">{tr(error)}</p>:null}</div>:<span className="inline-flex items-center gap-1">{tr(pensionPlanTypes.find(([value])=>value===plan.plan.planType)![1])}<button type="button" aria-label={tr('Edit Plan type')} onClick={()=>setEditing(true)} className="grid size-7 place-items-center rounded hover:bg-muted text-foreground"><PencilSimpleIcon size={12}/></button></span>}</dd></div><div><dt className="mb-1 text-muted-foreground">{tr('Planned retirement age')}</dt><dd><InlineTransactionCell label="Planned retirement age" type="text" maxLength={2} align="left" value={String(plan.plan.retirementAge??'')} onSave={v=>update({retirementAge:v.trim()?Number(v):null})} onSaved={refresh}>{plan.plan.retirementAge??'—'}</InlineTransactionCell></dd></div></dl>;
+}

@@ -77,16 +77,17 @@ export type PositionEditing = {
   catalog: EditingCatalog;
 };
 
-export function PositionDetail(props: {pensionPanel?:React.ReactNode;history: PositionHistoryView | null; editing: PositionEditing | null; composition?: Omit<GainComposition, "historicalReferences"> | null}) {
+export function PositionDetail(props: {pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;history: PositionHistoryView | null; editing: PositionEditing | null; composition?: Omit<GainComposition, "historicalReferences"> | null}) {
   return <PositionMoneyProvider currency={props.history?.displayCurrency ?? "BRL"}><PositionDetailContent {...props} /></PositionMoneyProvider>;
 }
 function PositionDetailContent({
   pensionPanel,
+  pensionComposition,
   history: storedHistory,
   editing,
   composition,
 }: {
-  pensionPanel?:React.ReactNode;
+  pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;
   history: PositionHistoryView | null;
   editing: PositionEditing | null;
   composition?: Omit<GainComposition, "historicalReferences"> | null;
@@ -347,6 +348,7 @@ function PositionDetailContent({
       </div>
 
       {!pensionPanel&&composition !== undefined ? <GainCompositionCard composition={composition} /> : null}
+      {pensionComposition}
       {pensionPanel}
 
 
@@ -356,6 +358,7 @@ function PositionDetailContent({
         </h2>
         <div className="mt-5">
           <PositionEvolutionChart
+            valuationOnly={Boolean(pensionPanel)}
             prices={storedHistory?.native?.estimated?null:history.prices}
             priceUnitScale={priceUnitScale}
             transactions={transactions}
@@ -400,14 +403,14 @@ function PositionDetailContent({
         </section>
       ) : null}
 
-      <div className="mt-6 grid grid-cols-1 gap-6 [&>*]:min-w-0">
+      {!pensionPanel?<div className="mt-6 grid grid-cols-1 gap-6 [&>*]:min-w-0">
         <section className="premium-panel rounded-[24px] p-5 sm:p-7" aria-labelledby="balance-change-title">
           <h2 id="balance-change-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Monthly Balance Change")}</h2>
           <div className="mt-5">
             <BalanceChangeChart slots={slots} selectedMonth={history.selectedMonth} scope={scope} />
           </div>
         </section>
-      </div>
+      </div>:null}
 
 
 

@@ -37,9 +37,9 @@ const GAP_FILL = "oklch(1 0 0 / 0.035)";
 export function PositionEvolutionChart({
   slots,
   selectedMonth,
-  scopeLabel,prices=null,transactions=[],asOf,priceUnitScale=1,
+  scopeLabel,valuationOnly=false,prices=null,transactions=[],asOf,priceUnitScale=1,
 }: {
-  prices?:PriceHistory|null;transactions?:PositionTransactionView[];asOf?:string;priceUnitScale?:number;
+  valuationOnly?:boolean;prices?:PriceHistory|null;transactions?:PositionTransactionView[];asOf?:string;priceUnitScale?:number;
   slots: HistorySlot[];
   selectedMonth: string;
   quoted: boolean;
@@ -102,7 +102,7 @@ export function PositionEvolutionChart({
 
   return (
     <div>
-      <p className="mb-3 text-xs text-muted-foreground">{tr("TWR")}</p>
+      {!valuationOnly?<p className="mb-3 text-xs text-muted-foreground">{tr("TWR")}</p>:null}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <ul aria-label={tr("Legend")} className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -123,7 +123,7 @@ export function PositionEvolutionChart({
       </div>
 
 
-      {returns[selectedPeriod].points.length||selectedPeriod==='1m' ? <PositionTrailingChart points={returns[selectedPeriod].points}/> : <div className="h-[300px] w-full" data-testid="position-evolution-chart" {...touch.containerProps}>
+      {!valuationOnly&&(returns[selectedPeriod].points.length||selectedPeriod==='1m') ? <PositionTrailingChart points={returns[selectedPeriod].points}/> : <div className="h-[300px] w-full" data-testid="position-evolution-chart" {...touch.containerProps}>
         <ResponsiveContainer height="100%" width="100%">
           <AreaChart
             data={rows.slice(range[0], range[1] + 1)}
@@ -231,7 +231,7 @@ export function PositionEvolutionChart({
           </AreaChart>
         </ResponsiveContainer>
       </div>}
-        {returns[selectedPeriod].percent===null ? <p role="status" className="mt-3 text-center text-xs text-muted-foreground">{tr("Not enough daily history to calculate this return.")}</p> : null}
+        {!valuationOnly&&returns[selectedPeriod].percent===null ? <p role="status" className="mt-3 text-center text-xs text-muted-foreground">{tr("Not enough daily history to calculate this return.")}</p> : null}
         <div className="mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
           {PRESETS.map((preset) => (
             <button
@@ -242,7 +242,7 @@ export function PositionEvolutionChart({
               className={`rounded-md px-2.5 py-1 text-[11px] font-medium outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 ${selectedPeriod === preset.key ? "bg-white/[0.06] text-foreground" : "text-muted-foreground"}`}
             >
               {tr(englishLabel(preset.label))}
-              <span className={cn("mt-1 block font-mono text-[10px]", gainLabel(preset.key).startsWith("-") ? "text-destructive" : "text-primary")}>{gainLabel(preset.key)}</span>
+              {!valuationOnly?<span className={cn("mt-1 block font-mono text-[10px]", gainLabel(preset.key).startsWith("-") ? "text-destructive" : "text-primary")}>{gainLabel(preset.key)}</span>:null}
             </button>
           ))}
         </div>

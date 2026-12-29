@@ -6,12 +6,15 @@ import { CASH_CURRENCIES, type CashCurrency } from "../domain/cash-ledger";
 import { assetCashCurrency, CurrencyRequiredError, parseEnabledCurrencies, validateCurrencySelection, type CurrencySettings } from "../domain/currency-settings";
 type Db = Prisma.TransactionClient;
 export async function readCurrencySettings(db: Db, id: string, reportingCurrency?: string): Promise<CurrencySettings> {
-  const [user, assets, movements] = await Promise.all([
+  const [user, assets, movements,financial,otherPortfolios] = await Promise.all([
     db.portfolio.findFirstOrThrow({ where: { id:await currentPortfolioId(), userId:id }, select: { enabledCurrencies: true, reportingCurrency: true } }),
     db.asset.findMany({ where: { OR: [{ positions: { some: {} } }, { cashAccount: true }] }, select: { baseCurrency: true, assetType: true } }),
     db.cashMovement.findMany({ select: { currency: true, toCurrency: true, feeCurrency: true } }),
+    db.user.findUniqueOrThrow({where:{id},select:{financialCurrency:true}}),
+    db.portfolio.findMany({where:{userId:id,id:{not:await currentPortfolioId()}},select:{enabledCurrencies:true}}),
   ]);
-  const used = new Set([reportingCurrency ?? user.reportingCurrency, ...assets.map(asset => assetCashCurrency(asset.baseCurrency, asset.assetType)), ...movements.flatMap(row => [row.currency, row.toCurrency, row.feeCurrency])]);
+  const incomeCurrency=financial.financialCurrency&&!otherPortfolios.some(p=>p.enabledCurrencies.includes(financial.financialCurrency!))?financial.financialCurrency:null;
+  const used = new Set([incomeCurrency,reportingCurrency ?? user.reportingCurrency, ...assets.map(asset => assetCashCurrency(asset.baseCurrency, asset.assetType)), ...movements.flatMap(row => [row.currency, row.toCurrency, row.feeCurrency])]);
   const locked = CASH_CURRENCIES.filter(code => used.has(code));
   return { locked, enabled: CASH_CURRENCIES.filter(code => user.enabledCurrencies.includes(code) || locked.includes(code)) };
 }

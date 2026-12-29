@@ -19,6 +19,11 @@ model User {
   enabledCurrencies        String[]            @default(["USD"]) @map("enabled_currencies")
   benchmark                String              @default("SP500") @map("benchmark")
   mcpEnabled               Boolean             @default(false) @map("mcp_enabled")
+  financialAge             Int?                @map("financial_age")
+  financialEarnings        String?             @map("financial_earnings")
+  financialCurrency        String?             @map("financial_currency")
+  financialYear            Int?                @map("financial_year")
+  financialRevision        String?             @map("financial_revision")
   positionColumns          Json?               @map("position_columns")
   emailVerified            Boolean             @default(false) @map("email_verified")
   image                    String?
