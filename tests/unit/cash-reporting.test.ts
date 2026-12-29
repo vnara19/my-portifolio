@@ -84,3 +84,13 @@ test("three native cash balances enter NAV once in every reporting currency whil
  ]);
  assert.deepEqual(realizedHistoryWithCash([],legs,"2026-01-03","USD",()=>null),[]);
  });
+
+
+test('cash unrealized amounts per currency preserve confirmed zero and reconcile with aggregate FX gains',()=>{
+ const legs=[leg('usd','2026-01-01','100',true,'USD'),leg('eur','2026-01-01','100',true,'EUR'),leg('brl','2026-01-01','100',true,'BRL')];
+ const rates:CashFx=(from,to,day)=>to!=='USD'?null:from==='USD'?1:from==='EUR'?(day==='2026-01-01'?1.1:1.2):(day==='2026-01-01'?.2:.18);
+ const values=['USD','EUR','BRL'].map(code=>cashGains(legs.filter(row=>row.currency===code),'2026-01-31','USD',rates)?.unrealized);
+ assert.equal(values[0],0);assert.ok(Math.abs(values[1]!-10)<1e-8);assert.ok(Math.abs(values[2]!+2)<1e-8);
+ assert.ok(Math.abs(values.reduce<number>((sum,v)=>sum+(v??0),0)-cashGains(legs,'2026-01-31','USD',rates)!.unrealized)<1e-8);
+ assert.equal(cashGains(legs.filter(row=>row.currency==='EUR'),'2026-01-31','USD',()=>null),null);
+});

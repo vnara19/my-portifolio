@@ -1,3 +1,4 @@
+import {toYahooSymbol} from "./yahoo";
 import { unstable_cache } from "next/cache";
 import { limitedBytes } from "@/lib/request-body";
 import { parseCompanySector, parseFundSectors } from "../domain/fund-sectors";
@@ -26,9 +27,10 @@ async function getSession():Promise<ProviderSession>{
 }
 /** Cache contains public composition only, never accounts, balances or credentials. */
 export const getFundSectors=unstable_cache(async(symbol:string)=>{
- const payload=await readYahooSummary(symbol,"topHoldings");
- return parseFundSectors(payload,symbol,new Date().toISOString());
-},["fund-sector-composition-v2"],{revalidate:86400});
+ const providerSymbol=toYahooSymbol(symbol);
+ const payload=await readYahooSummary(providerSymbol,"topHoldings");
+ return parseFundSectors(payload,providerSymbol,new Date().toISOString());
+},["fund-sector-composition-v3"],{revalidate:86400});
 
 /** Shared public provider session for fund composition and company identity. */
 export async function readYahooSummary(symbol:string,modules:"topHoldings"|"assetProfile,quoteType"){

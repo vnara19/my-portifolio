@@ -67,7 +67,7 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
   const publicView=incomeView||view==="countries";
   const loadingPublic=view==="sectors"&&sectorLoading||publicView&&!publicData.ready&&(view==="countries"||data.assets.some(row=>row.income?.kind==="fund"&&row.countrySecurity));
   const rows=view==="sectors"?(liveSectors??data.sectors):publicView?publicDistribution[view as "countries"|"maturities"|"fixedIncomeSectors"]:data[view as "assets"|"classes"|"products"|"currencies"];
-  const displayLabel=(row: DistributionRow) => view==="countries"&&row.label==="Not Classified"?tr("No Country Exposure"):view === "assets" && !row.key.startsWith("cash:") ? row.label : tr(row.label);
+  const displayLabel=(row: DistributionRow) => view === "assets" && !row.key.startsWith("cash:") ? row.label : tr(row.label);
   const active=rows.find(row=>row.key===hover);
   const maturity=active&&view==="assets"?displayMaturityDate(active.maturityDate):null;
   const tooltipName=active?maturity?`${displayLabel(active).replace(new RegExp(`\\s*${active.maturityDate!.slice(0,4)}$`)," ").trim()} — ${maturity}`:displayLabel(active):"";
@@ -131,7 +131,7 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
               <circle data-distribution-slice={row.key} cx="260" cy="260" r={RING_RADIUS} fill="none" stroke={row.color} strokeWidth="64" strokeDasharray={`${svgCoordinate(length)} ${svgCoordinate(circumference-length)}`} transform={`rotate(${svgCoordinate(start * 180 / Math.PI)} 260 260)`} tabIndex={0} role="img" aria-label={`${displayLabel(row)}: ${formatCurrency(row.valueUsd,currency)}, ${formatSharePercent(row.share)}`} onMouseEnter={()=>activate(row)} onClick={()=>activate(row)} onFocus={()=>activate(row)} onBlur={()=>setHover(null)} className="outline-none"/>
             </g>;
           })}
-          {[...slices].sort((a, b) => b.row.share - a.row.share).map(({ row, middle }) => <DistributionLabel key={row.key} row={row} angle={middle} displayName={displayLabel(row)} />)}
+          {[...slices].sort((a, b) => b.row.share - a.row.share).map(({ row, middle }) => <DistributionLabel key={row.key} row={row} angle={middle} displayName={row.label==="Information Technology"?tr("Technology"):displayLabel(row)} />)}
         </svg>
         {active&&tooltipAnchor?<div role="tooltip" style={{left:`${(tooltipAnchor.x-CHART_LEFT)/CHART_WIDTH*100}%`,top:`${(tooltipAnchor.y-CHART_TOP)/CHART_HEIGHT*100}%`,transform:`translate(${tooltipAnchor.x>260?"-100%":"0"}, -100%)`}} className="pointer-events-none absolute z-10 w-max max-w-[calc(100vw-32px)] rounded-md border border-white/10 bg-[#292929] px-3 py-2.5 text-xs shadow-xl">
           <div className="flex items-center gap-2"><span className="size-2 shrink-0 rounded-full" style={{backgroundColor:active.color}}/><span title={tooltipName} className="min-w-0 truncate whitespace-nowrap">{tooltipName}</span></div>

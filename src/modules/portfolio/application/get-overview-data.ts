@@ -309,7 +309,8 @@ const requestOverviewData=cache(async function requestOverviewData(referenceKey:
       if (balance.isZero()) continue;
       const fx = accountingCashFx?.(code, currency, cashOn) ?? null;
       if (fx === null) continue;
-      uniqueHoldings.set(`cash:${code}`, { assetId: `cash:${code}`, label: ({USD:"US Dollar",EUR:"Euro",BRL:"Brazilian Real"})[code], sectorExposure:{weights:[{sector:"Cash & Savings",weight:100}],sources:[]}, assetClass: "Cash", productType: "Cash", currency: code, valueUsd: balance.mul(fx).toNumber(), unrealizedGainUsd: null, countryExposure: { weights: [{ country: "Not Classified", weight: 100 }], sources: [] } });
+      const currencyGain=accountingCashFx?cashGains(cash.legs.filter(leg=>leg.currency===code),cashOn,currency,accountingCashFx):null;
+      uniqueHoldings.set(`cash:${code}`, { assetId: `cash:${code}`, label: ({USD:"US Dollar",EUR:"Euro",BRL:"Brazilian Real"})[code], sectorExposure:{weights:[{sector:"Cash & Savings",weight:100}],sources:[]}, assetClass: "Cash", productType: "Cash", currency: code, valueUsd: balance.mul(fx).toNumber(), unrealizedGainUsd: currencyGain?.unrealized??null, countryExposure: { weights: [{ country: "Not Classified", weight: 100 }], sources: [] } });
     }
     const distribution=buildPortfolioDistribution([...uniqueHoldings.values()],selectedHistory.day??selected.referenceDate.toISOString().slice(0,10));
     const gains = referenceGains;

@@ -29,7 +29,7 @@ test('all class views use distinct stable colors regardless of amount/order and 
  assert.equal(new Set(distribution.classes.map(row=>row.color)).size,classes.length);
  assert.equal(reordered.classes.length,classes.length);
  assert.equal(distribution.classes[0].color,'#4285ff');assert.equal(distribution.assets.find(r=>r.key==='Pension')?.color,categoryColor('Pension'));
- assert.equal(distribution.products.find(r=>r.key==='Pension Plan')?.color,categoryColor('Pension'));
+ assert.equal(distribution.products.find(r=>r.key==='Pension Plan')?.color,'#4285ff');
  for(const rows of [distribution.assets,distribution.classes,distribution.products,distribution.countries,distribution.sectors,distribution.currencies])assert.equal(rows.reduce((n,r)=>n+r.valueUsd,0),2100);
  assert.equal(distribution.currencies.find(r=>r.key==='EUR')?.valueUsd,600);
  assert.equal(distribution.countries.find(r=>r.key===OTHER_COUNTRY)?.valueUsd,2100,'Unknown fund geography stays unclassified.');

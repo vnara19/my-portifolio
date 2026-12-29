@@ -312,3 +312,9 @@ Distribution labels use one line and a measured constant gap from the ring.
 Labels and their percentages share visibility: if either cannot fit, both hide,
 while hover/focus still reveals the holding. Distribution tooltips have two lines:
 name plus inline maturity, then value plus allocation. Long text does not wrap.
+
+Targeted allocation refinements: country rows use Not Classified again. The ring
+may abbreviate Information Technology to Technology; full labels remain in the
+table, accessible slice label and tooltip. Only Pension Plan in Product Types
+uses its ranked palette color instead of the semantic pension override, avoiding
+the adjacent purple Stock slice. Approved asset and other category colors stay.

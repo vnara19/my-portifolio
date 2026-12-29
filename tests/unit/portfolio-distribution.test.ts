@@ -53,3 +53,13 @@ test('published bond fund sectors replace unknown exposure without inventing cor
  const future=buildPortfolioDistribution([{...holdings[2],income:{kind:'fund'},incomeExposure:{maturity:null,sectors:{weights:[{label:'Government Bonds',weight:100}],sources:[{label:'Future report',asOf:'2027-01-01',note:'Not available yet'}]}}}], '2026-12-29');
  assert.equal(future.sectors[0].label,'Sector Unavailable');
 });
+
+
+test('only the pension product uses its existing orange slot instead of the adjacent purple stock color',()=>{
+ const inputs=[['ETF','Equities',240],['Bond','Fixed Income',200],['Pension Plan','Pension',180],['Stock','Equities',130]].map(([productType,assetClass,valueUsd],i)=>({assetId:String(i),label:String(productType),productType:String(productType),assetClass:String(assetClass),valueUsd:Number(valueUsd),currency:'USD',unrealizedGainUsd:0}));
+ const data=buildPortfolioDistribution(inputs);
+ assert.equal(data.products.find(r=>r.label==='Pension Plan')?.color,'#ff850d');
+ assert.equal(data.products.find(r=>r.label==='Stock')?.color,'#ad80f8');
+ assert.equal(data.products.find(r=>r.label==='ETF')?.color,'#4285ff');
+ assert.equal(data.assets.find(r=>r.label==='Pension Plan')?.color,'#a995ff');
+});

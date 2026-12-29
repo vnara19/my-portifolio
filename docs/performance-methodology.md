@@ -459,3 +459,10 @@ exposure, respects publication dates and preserves an undisclosed remainder.
 Contractual debt families are available as bond categories, never fabricated
 company industries. Pension underlying composition remains unavailable unless
 explicitly provided.
+
+Cash allocation rows now use the existing cash-ledger cost calculation separately
+for each currency. Confirmed zero is numeric zero; foreign-currency unrealized FX
+is retained, and unavailable dated FX remains unknown. Category totals aggregate
+these exact values. Pension balance-only tracking deliberately has no inferred
+underlying fund sector. Brazilian fund composition normalizes .SAO to Yahoo .SA
+just like prices; failure to retrieve a valid breakdown stays unavailable.
