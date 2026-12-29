@@ -1,4 +1,5 @@
 "use client";
+import {useIntlLocale} from "@/lib/i18n/formatters";
 import { useT } from "@/lib/i18n/provider";
 
 import { useCurrencySettings } from "./currency-settings-context";
@@ -12,7 +13,7 @@ import { formatCurrency } from "../presentation/portfolio-format";
 const percent=(value:number|null)=>value===null?"—":new Intl.NumberFormat("en-GB",{style:"percent",minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:"exceptZero"}).format(value/100);
 const money=(value:number|null,currency:ReportingCurrency="USD",signed=true)=>value===null?"—":formatCurrency(value,currency,signed);
 export function OverviewKpis({overview,metrics}:{overview:OverviewData;metrics:OverviewPerformanceMetrics}){
- const tr = useT();
+ const tr = useT(),locale=useIntlLocale();
 
  const currency=useReportingCurrency();
  const total=overview.reporting.total,gains=overview.gains;
@@ -27,7 +28,7 @@ export function OverviewKpis({overview,metrics}:{overview:OverviewData;metrics:O
   unique: "XIRR from dated whole-portfolio funding and value in the selected portfolio currency.",
  }[metrics.annualizedStatus];
  return <section aria-label={tr("Portfolio summary")} className="overview-summary grid auto-rows-fr gap-3 min-[520px]:grid-cols-2 min-[960px]:grid-cols-4 [&>article]:h-full [&>article]:py-3 [&>article]:min-h-[112px] [&>article]:min-w-0">
-  <KpiCard compact valueClassName="text-xl" label={tr("Portfolio Value")} testId="portfolio-total" valueText={money(value,currency,false)} value={value===null?"—":<NumberFlow value={value} format={{style:"currency",currency,currencyDisplay:"code",maximumFractionDigits:2}} locales="en-GB"/>} detail={<span className="flex flex-wrap gap-x-3 gap-y-1 font-mono">{equivalents.map(code=><span key={code} data-currency={code}>{money(total[code],code,false)}</span>)}</span>}/>
+  <KpiCard compact valueClassName="text-xl" label={tr("Portfolio Value")} testId="portfolio-total" valueText={money(value,currency,false)} value={value===null?"—":<span className="inline-flex items-baseline gap-1.5"><NumberFlow value={value} format={{minimumFractionDigits:2,maximumFractionDigits:2}} locales={locale}/><span className="text-[11px] font-normal">{currency}</span></span>} detail={<span className="flex flex-wrap gap-x-3 gap-y-1 font-mono">{equivalents.map(code=><span key={code} data-currency={code}>{money(total[code],code,false)}</span>)}</span>}/>
 
   <GainCard label={tr("Unrealized Gain")} testId="unrealized-gain" value={gains.unrealizedUsd} percentage={gains.unrealizedPercent} percentageTitle="Unrealized return in the selected portfolio currency." detail={gains.unrealizedUsd===null?reason:<span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span>{tr("Last Day")}</span><span className="font-mono text-[13px] sm:text-sm">{money(metrics.dailyUsd,currency)}</span><span className="font-mono text-[11px] sm:text-xs">{percent(metrics.dailyPercent)}</span></span>}/>
   <GainCard label={tr("Realized Gain")} testId="realized-gain" value={gains.realizedUsd} percentage={gains.realizedPercent} percentageTitle="Realized return, including commissions, in the selected portfolio currency." detail={<span title={tr("Net dividends converted using the exchange rates captured on each payment date.")}>{tr("Total Dividends") + " "}<span className="font-mono">{money(overview.dividendsReceived,currency,false)}</span></span>}/>
@@ -41,5 +42,10 @@ function GainCard({label,testId,value,percentage,percentageTitle,detail}:{label:
  const tr = useT();
 
  const currency=useReportingCurrency();
- return <KpiCard compact label={tr(label)} testId={testId} tone={value===null||value===0?"neutral":value>0?"up":"down"} valueText={money(value,currency)} valueClassName="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xl" value={<><span>{money(value,currency)}</span>{percentage!=null ? <span className="text-sm" title={percentageTitle} aria-label={tr("Portfolio return {0}", {"0": String(percent(percentage))})}>{percent(percentage)}</span> : null}</>} detail={detail}/>;
+ return <KpiCard compact label={tr(label)} testId={testId} tone={value===null||value===0?"neutral":value>0?"up":"down"} valueText={money(value,currency)} valueClassName="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xl" value={<><CompactMetricMoney value={value} currency={currency}/>{percentage!=null ? <span className="text-sm" title={tr(percentageTitle)} aria-label={tr("Portfolio return {0}", {"0": String(percent(percentage))})}>{percent(percentage)}</span> : null}</>} detail={detail}/>;
+}
+
+function CompactMetricMoney({value,currency}:{value:number|null;currency:ReportingCurrency}){
+ const locale=useIntlLocale();
+ return <span className="inline-flex items-baseline gap-1.5">{value===null?'—':new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'}).format(value)}{value!==null?<span className="text-[11px] font-normal">{currency}</span>:null}</span>;
 }

@@ -392,26 +392,6 @@ table.sr-only {
     font-size: 10px;
     line-height: 1.5;
   }
-  .overview-market-strip {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px 8px;
-    overflow: visible;
-  }
-  .overview-market-strip > div {
-    min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 5px;
-  }
-  .overview-market-strip > div > div > p:first-child {
-    font-size: 9px;
-    letter-spacing: 0.03em;
-  }
-  .overview-market-strip > div > div > p:nth-child(2) {
-    font-size: clamp(9px, 2.5vw, 12px);
-    letter-spacing: -0.04em;
-  }
   .portfolio-chart-modes {
     display: flex;
     width: fit-content;

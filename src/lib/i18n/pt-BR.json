@@ -2618,5 +2618,15 @@
   "Daily Gainers": "Altas do Dia",
   "Daily Losers": "Baixas do Dia",
   "Risk and return series": "Séries de Risco e Retorno",
-  "Expected payments over the next 30 days. Confirm the net amount when received. Dividend Yield is annual.": "Pagamentos previstos nos próximos 30 dias. Confirme o valor líquido ao receber. Dividend Yield é anual."
+  "Expected payments over the next 30 days. Confirm the net amount when received. Dividend Yield is annual.": "Pagamentos previstos nos próximos 30 dias. Confirme o valor líquido ao receber. Dividend Yield é anual.",
+  "Show Notes": "Mostrar Notas",
+  "No Country Exposure": "Sem Exposição a País",
+  "About allocation coverage": "Sobre a Cobertura da Distribuição",
+  "Prices do not identify sectors. Fund and pension sectors require a published holdings breakdown; missing data remains unavailable.": "Cotações não identificam setores. Fundos e previdência precisam de uma composição publicada; dados ausentes ficam indisponíveis.",
+  "Cash & Savings": "Caixa e Depósitos",
+  "Gold": "Ouro",
+  "Other Exposures": "Outras Exposições",
+  "Preferred Shares": "Ações Preferenciais",
+  "Convertible Securities": "Títulos Conversíveis",
+  "Cash and cryptocurrencies are separate from issuer-country exposure. Fund and pension country exposure requires an underlying holdings breakdown.": "Caixa e criptomoedas ficam separados da exposição por país emissor. Fundos e previdência dependem da composição dos investimentos."
 }

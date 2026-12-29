@@ -1,3 +1,4 @@
+import {positionTitle} from "../presentation/position-display";
 import {transactionFileAssets} from './transaction-file-symbols';
 import {pensionSourceRecords,type PensionSourceRecord} from './pension-source-records';
 import {readIrishPension} from '../domain/irish-pension';
@@ -121,6 +122,7 @@ export type PositionTransactionView = {
   baseCurrency?: string;
   moneyUnavailable?: boolean;
   fixedIncomePurchase?: { quantity: string | null; contract: NonNullable<ReturnType<typeof readFixedIncomeContract>>; maturityDate: string };
+  maturityDate?: string|null;
   bondPurchase?: InternationalBond | null;
   kind: "OPENING" | "CONTRIBUTION" | "WITHDRAWAL" | "INCOME";
 
@@ -581,7 +583,8 @@ export async function readTransactions(assetId?: string): Promise<PositionTransa
       ...(receipt ? { receiptFx: Object.fromEntries((["USD", "EUR", "BRL"] as const).flatMap(currency => { const rate = cashReceiptDivisor(receipt, currency); return rate?.gt(0) ? [[currency, rate.toNumber()]] : []; })) } : {}),
       positionId: row.positionId,
       assetId: row.position.asset.id,
-      assetName: readInternationalBond(row.position.asset.fixedIncomeContract)?.issuer ?? row.position.asset.name,
+      assetName: positionTitle(row.position.asset.name,row.position.asset.ticker,readInternationalBond(row.position.asset.fixedIncomeContract)?.issuer,readInternationalBond(row.position.asset.fixedIncomeContract)?.treasuryMarket?.securityType),
+      maturityDate: row.position.asset.maturityDate?toDateKey(row.position.asset.maturityDate):null,
       ticker: row.position.asset.ticker,
       quoteSymbol: row.position.asset.quoteSymbol,
       listingExchange:row.position.asset.assetType==='treasury'?'Tesouro Direto':row.position.asset.assetType==='crypto'?null:readInternationalBond(row.position.asset.fixedIncomeContract)?.family==='Sovereign'&&['US','United States'].includes(readInternationalBond(row.position.asset.fixedIncomeContract)?.issuerCountry??'')?'US Treasury':identities.get(row.position.asset.id)??null,

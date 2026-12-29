@@ -1,3 +1,4 @@
+import {parseCompanySector} from "../../src/modules/quotes/domain/fund-sectors";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseFundSectors } from "../../src/modules/quotes/domain/fund-sectors";
@@ -37,4 +38,13 @@ test("explicit preferred and convertible allocations stay identified, without ph
  assert.equal(exposure.weights.find(w=>w.sector==="Convertible Securities")?.weight,2);
  assert.equal(exposure.weights.some(w=>w.sector==="Sector Unavailable"),false);
  assert.equal(parseFundSectors(payload({otherPosition:{raw:0.2}}),"X","2026-11-24"),null);
+});
+
+
+test('company sectors validate identity and distinguish unavailable data from sector names',()=>{
+ const payload={quoteSummary:{result:[{quoteType:{symbol:'AAPL',quoteType:'EQUITY'},assetProfile:{sector:'Technology'}}]}};
+ assert.equal(parseCompanySector(payload,'AAPL','2026-12-29')?.weights[0].sector,'Information Technology');
+ assert.equal(parseCompanySector(payload,'SAP','2026-12-29'),null);
+ assert.equal(parseCompanySector({quoteSummary:{result:[{quoteType:{symbol:'AAPL',quoteType:'ETF'},assetProfile:{sector:'Technology'}}]}},'AAPL','2026-12-29'),null);
+ assert.equal(parseCompanySector({quoteSummary:{result:[{quoteType:{symbol:'AAPL',quoteType:'EQUITY'},assetProfile:{sector:'Made up'}}]}},'AAPL','2026-12-29'),null);
 });

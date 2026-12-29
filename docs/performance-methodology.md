@@ -438,3 +438,17 @@ Upcoming Payments uses one shared future window for All, Dividends, Coupons and
 Maturities: after the valuation date through day 30 inclusive (UTC calendar days).
 Accrued bank interest is not a forecast cash coupon. Historical dividend receipts
 remain available independently of this forecast window.
+
+Allocation coverage distinguishes prices from composition. Company sectors use
+validated provider equity profiles; REIT/FII company countries use equity profiles
+rather than fund look-through. Sovereign bonds and bank debt use their recorded
+issuer category. Cash and crypto have no country exposure under this methodology;
+the UI separates that from unavailable fund/pension composition. No pension
+underlying sector or country is inferred from its plan/provider country.
+
+Daily movers use the same financial calculation with a close-only listing reader
+and the same 10-year close window. They skip inception discovery, capitalization,
+all-time Treasury origin downloads, benchmark enrichment and sold-holding expansion.
+Public close results remain cached; no financial records or quote refresh policies
+are changed. The removed quote-strip service and its standalone index reads have
+no remaining callers; holdings valuation and the selected benchmark are retained.

@@ -1,3 +1,4 @@
+import {positionTitle} from "./position-display";
 type BondLabelInput = { assetId:string; bondIssuer?:string; bondSecurityType?:string; maturityDate:string|null };
 
 /** Keep identifiers in asset details; add the month only for issuer/year collisions. */
@@ -9,6 +10,6 @@ export function bondChartLabels(positions:BondLabelInput[]):Map<string,string> {
   return new Map(bonds.map(bond=>{
     const date=new Date(`${bond.maturityDate}T00:00:00Z`);
     const maturity=new Intl.DateTimeFormat("en-GB",{year:"numeric",...((groups.get(key(bond))??0)>1?{month:"short" as const}:{}),timeZone:"UTC"}).format(date);
-    return [bond.assetId,`${bond.bondIssuer!.trim()}${bond.bondSecurityType?` ${bond.bondSecurityType}`:""} ${maturity}`];
+    return [bond.assetId,`${positionTitle("",null,bond.bondIssuer!.trim(),bond.bondSecurityType)} ${maturity}`];
   }));
 }

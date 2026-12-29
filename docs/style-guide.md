@@ -294,3 +294,11 @@ remain available. Fixed-income identity rows reserve an inline maturity slot and
 ellipsize long names rather than wrapping the date below. Treasury types come
 from verified contract metadata (Bill, Note, Bond, TIPS or FRN), shared by position
 names, asset headings and chart labels. Missing types are never inferred.
+
+Overview no longer renders a fixed market quote strip. Asset and single-class
+product distribution slices inherit the shared class color. Other category colors
+are deterministic by category key, not weight/rank. Cash assets use localized
+currency names. Transaction identities share Treasury types and inline maturity;
+names stay on one line with horizontal scrolling. Notes are hidden by default
+behind Show Notes, preserved and still editable when shown. Overview main amounts
+use a small trailing currency code; risk gauges use reduced vertical spacing.

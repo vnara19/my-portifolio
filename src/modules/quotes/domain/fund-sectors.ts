@@ -27,3 +27,14 @@ export function parseFundSectors(payload:unknown,symbol:string,retrievedAt:strin
  else if(known!==100)for(const weight of weights)weight.weight=weight.weight/known*100;
  return {weights,sources:[{label:`${symbol} · Yahoo Finance fund composition`,url:`https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}/holdings/`,retrievedAt,note:"Provider-reported fund sectors, mapped to common sector labels. Retrieval date is not the holdings publication date, which the provider does not supply. Equity weights are applied only to the equity portion; cash, bonds, provider-reported other exposures and missing classifications remain separate."}]};
 }
+
+/** Only a validated company profile may classify a stock; listing country is irrelevant. */
+export function parseCompanySector(payload:unknown,symbol:string,retrievedAt:string):SectorExposure|null{
+ const result=z.object({quoteSummary:z.object({result:z.array(z.object({assetProfile:z.object({sector:z.string()}),quoteType:z.object({symbol:z.string(),quoteType:z.literal('EQUITY')})})).min(1)})}).safeParse(payload);
+ if(!result.success)return null;
+ const row=result.data.quoteSummary.result[0];if(row.quoteType.symbol!==symbol)return null;
+ const aliases:Record<string,string>={'Technology':'Information Technology','Consumer Cyclical':'Consumer Discretionary','Consumer Defensive':'Consumer Staples','Basic Materials':'Materials','Healthcare':'Health Care','Financial Services':'Financials'};
+ const sector=aliases[row.assetProfile.sector]??row.assetProfile.sector;
+ if(!['Energy','Materials','Industrials','Consumer Discretionary','Consumer Staples','Health Care','Financials','Information Technology','Communication Services','Utilities','Real Estate'].includes(sector))return null;
+ return {weights:[{sector,weight:100}],sources:[{label:`${symbol} · Yahoo Finance company profile`,url:`https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}/profile/`,retrievedAt,note:'Provider company sector mapped to GICS labels; not inferred from listing venue.'}]};
+}

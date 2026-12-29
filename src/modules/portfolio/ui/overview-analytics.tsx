@@ -85,11 +85,11 @@ export function OverviewAnalytics({upcomingPayments,overview,observations,usd,be
   </section>
   <CashHistoryChart points={cashHistory} asOf={asOf}/>
   <DividendHistoryChart payments={dividendPayments} asOf={asOf} historyStart={cashHistory[0]?.day ?? observations[0]?.day}/>
-  <section className={panel} aria-label={tr("Risks")}><div className="flex items-center gap-2"><h2 className="text-base font-semibold">{tr("Risks")}</h2><RiskHelp name={tr("Risks")}>{tr("Shows how your portfolio responds to investment risk.")}</RiskHelp></div><div className="portfolio-risk-grid mt-5 grid gap-6 md:grid-cols-3">{[
+  <section className={panel} aria-label={tr("Risks")}><div className="flex items-center gap-2"><h2 className="text-base font-semibold">{tr("Risks")}</h2><RiskHelp name={tr("Risks")}>{tr("Shows how your portfolio responds to investment risk.")}</RiskHelp></div><div className="portfolio-risk-grid mt-3 grid gap-4 md:grid-cols-3">{[
    {name:"Beta",value:risks.beta,market:risks.beta===null?null:1,help:`How strongly your portfolio moves with ${tr(benchmarkLabel)}. 1 = similar sensitivity; above 1 = larger swings.`},
    {name:"Sharpe Ratio",value:risks.sharpe,market:risks.benchmarkSharpe,help:"Return above the risk-free rate for the volatility taken. Higher is better."},
    {name:"Sortino Ratio",value:risks.sortino,market:risks.benchmarkSortino,help:"Like Sharpe, but focuses on downside movements. Higher is better."}
-  ].map(r=><article key={r.name} className="min-w-0"><div className="flex items-center gap-2"><h3 className="text-sm font-semibold">{tr(r.name)}</h3><RiskHelp name={r.name}>{r.help}</RiskHelp></div><RiskGauge name={r.name} value={r.value} market={r.market}/></article>)}</div><p className="mt-5 text-xs text-muted-foreground">{tr("Risk-Free Rate") + " "}{rate===null ? "—" : `${rate}%`} {" " + tr("Per Year ·") + " "}<a className="text-primary underline" href="/configuracao">{tr("Edit Rate")}</a></p></section>
+  ].map(r=><article key={r.name} className="min-w-0"><div className="flex items-center gap-2"><h3 className="text-sm font-semibold">{tr(r.name)}</h3><RiskHelp name={r.name}>{r.help}</RiskHelp></div><RiskGauge name={r.name} value={r.value} market={r.market}/></article>)}</div><p className="mt-2 text-xs text-muted-foreground">{tr("Risk-Free Rate") + " "}{rate===null ? "—" : `${rate}%`} {" " + tr("Per Year ·") + " "}<a className="text-primary underline" href="/configuracao">{tr("Edit Rate")}</a></p></section>
 
   <ReturnComparisonTables observations={observations} benchmark={benchmark} rows={rows} asOf={asOf}/>
 

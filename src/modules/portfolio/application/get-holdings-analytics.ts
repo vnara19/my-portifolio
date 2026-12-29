@@ -48,13 +48,13 @@ async function readTreasuryOrigins(): Promise<Record<string, MarketPoint> | null
  }
 }
 /** Read-only enrichment. Public requests contain listing symbols only, never balances or trades. */
-export async function getHoldingsAnalytics(month:MonthPositions,ledger:PortfolioLedger|null,currency:ReportingCurrency="USD", listingReader:typeof getPublicListingHistory=getPublicListingHistory){
+export async function getHoldingsAnalytics(month:MonthPositions,ledger:PortfolioLedger|null,currency:ReportingCurrency="USD", listingReader:typeof getPublicListingHistory=getPublicListingHistory,options:{dailyOnly?:boolean}={}){
  const asOf=month.referenceDay;
  const treasuryDb=month.positions.some(p=>p.assetType==='international-bond'&&!p.bondAtCost)?await getUserDb():null;
  const usContracts=new Map((treasuryDb?await treasuryDb.asset.findMany({where:{id:{in:month.positions.filter(p=>p.assetType==='international-bond').map(p=>p.assetId)}},select:{id:true,fixedIncomeContract:true}}):[]).flatMap(a=>{const b=readInternationalBond(a.fixedIncomeContract);return b?.treasuryMarket?[[a.id,b] as const]:[];}));
  const symbolFor=(p:MonthPositions["positions"][number])=>p.assetType==='crypto'?`${(p.ticker??p.quoteSymbol??'').replace(/(?:-?USD|-?EUR|-?BRL)$/,'')}-${p.valueCurrency}`:p.quoteSymbol;
  const positions=[...month.positions];
- if(ledger){
+ if(ledger&&!options.dailyOnly){
   const current=new Set(positions.map(p=>`${p.accountId}:${p.assetId}`));
   const groups=new Map<string,typeof ledger.originals>();
   for(const t of ledger.originals.filter(t=>t.occurredOn<=asOf)){const id=`${t.accountId}:${t.assetId}`;groups.set(id,[...(groups.get(id)??[]),t]);}
@@ -88,7 +88,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
  const treasurySymbols = [...new Set(positions.flatMap(p =>
   p.quoteSymbol?.startsWith("TD:") ? [p.quoteSymbol] : [],
  ))];
- const treasuryOrigins = treasurySymbols.length ? readTreasuryOrigins() : null;
+ const treasuryOrigins = treasurySymbols.length && !options.dailyOnly ? readTreasuryOrigins() : null;
  const treasuryHistory = new Map<string, MarketPoint[]>();
  const db = treasurySymbols.length ? await getUserDb() : null;
  const treasuryFilter = { symbol: { in: treasurySymbols }, baseCurrency: "BRL", instrumentType: "TESOURO" };
@@ -122,8 +122,8 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
    results.set(symbol, await listingReader(symbol));
   }));
  }
- const benchmark=await getPortfolioBenchmark();
- const benchmarkByCurrency=new Map(await Promise.all((["USD","EUR","BRL"] as const).filter(code=>positions.some(p=>p.valueCurrency===code)).map(async code=>[code,(await getOverviewBenchmark(benchmark,benchmark.points[0]?.day,asOf,code)).points] as const)));
+ const benchmark=options.dailyOnly?null:await getPortfolioBenchmark();
+ const benchmarkByCurrency=new Map(await Promise.all((["USD","EUR","BRL"] as const).filter(code=>benchmark!==null&&positions.some(p=>p.valueCurrency===code)).map(async code=>[code,(await getOverviewBenchmark(benchmark!,benchmark!.points[0]?.day,asOf,code)).points] as const)));
  const treasuryBook = await treasuryOrigins;
  const rateAt=(rows:MarketPoint[],day:string)=>{let lo=0,hi=rows.length-1,index=-1;while(lo<=hi){const mid=(lo+hi)>>>1;if(rows[mid].day<=day){index=mid;lo=mid+1;}else hi=mid-1;}const p=rows[index];return p&&Date.parse(day)-Date.parse(p.day)<=7*86400000?p.value:null;};
  const [{ holdingCompositions, nativeHoldingCompositions, byHolding, byHoldingNative, remainingCosts, nativeRemainingCosts, fundedCosts, nativeFundedCosts, recordedTotals, nativeRecordedTotals, fxHistory, reportingMovements }, accrualInputs] = await Promise.all([reportingGains, accrualRates]);
@@ -163,7 +163,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
   }
   market.exchange=p.quoteSymbol?listingVenue(p.quoteSymbol,source?.exchange)?.exchange??null:null;
   market.marketCap=month.isCurrent&&source?.currency===p.valueCurrency?source.marketCap??null:null;
-  if(month.isCurrent&&p.assetType==='crypto'&&market.marketCap===null&&p.ticker)market.marketCap=await cryptoCap(p.ticker,p.valueCurrency);
+  if(!options.dailyOnly&&month.isCurrent&&p.assetType==='crypto'&&market.marketCap===null&&p.ticker)market.marketCap=await cryptoCap(p.ticker,p.valueCurrency);
   // Native cost and income use the same recorded transaction amounts as the existing asset pages.
   const entries=(ledger?.editEntries??[]).filter(t=>t.accountId===p.accountId&&t.assetId===p.assetId&&t.occurredOn<=asOf).sort((a,b)=>a.occurredOn.localeCompare(b.occurredOn));
   const valid=entries.length>0&&entries.every(t=>!t.moneyUnavailable&&!t.transferId);

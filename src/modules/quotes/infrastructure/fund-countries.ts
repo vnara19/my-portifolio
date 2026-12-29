@@ -4,7 +4,7 @@ import {EUROPEAN_LISTINGS} from "@/modules/portfolio/domain/market-assets";
 import type {CountrySecurity} from "@/modules/portfolio/domain/country-exposure";
 import {justEtfMoreCountriesPath,parseCompanyCountry,parseEuropeanFundCountries,parseFtFundIsin,parseUsFundCountries} from "../domain/fund-countries";
 import {fetchProvider} from "./http";
-import {readYahooSummary} from "./yahoo-fund-sectors";
+import {getCompanyProfile} from "./yahoo-fund-sectors";
 const headers={"user-agent":"Mozilla/5.0 (compatible; my-portfolio/1.0)"};
 export async function readPublicExposurePage(url:string,cookie?:string,ajax=false){
  const response=await fetchProvider(url,{headers:{...headers,...(ajax?{"Wicket-Ajax":"true","X-Requested-With":"XMLHttpRequest","Wicket-Ajax-BaseURL":"etf-profile.html"}:{}),...(cookie?{cookie}:{} )},cache:"no-store",signal:AbortSignal.timeout(4500)});
@@ -16,7 +16,7 @@ const exchanges:Record<string,string>={DE:"GER",L:"LSE",PA:"PAR",MI:"MIL",AS:"AE
 /** Only public instrument metadata is cached; portfolios and balances never enter this cache. */
 export async function readSecurityCountries(security:CountrySecurity){
  const retrievedAt=new Date().toISOString();
- if(security.kind==="stock")return parseCompanyCountry(await readYahooSummary(security.symbol.replace(/\.SAO$/,".SA"),"assetProfile,quoteType"),security.symbol.replace(/\.SAO$/,".SA"),retrievedAt);
+ if(security.kind==="stock")return parseCompanyCountry(await getCompanyProfile(security.symbol.replace(/\.SAO$/,".SA")),security.symbol.replace(/\.SAO$/,".SA"),retrievedAt);
  if(/^[A-Z0-9][A-Z0-9-]{0,14}$/.test(security.symbol)){
   const {body}=await readPublicExposurePage(`https://tickerinside.com/api/v1/fund/${security.symbol.toLowerCase()}.json`);
   return parseUsFundCountries(JSON.parse(body),security.symbol,retrievedAt);

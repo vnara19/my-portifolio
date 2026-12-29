@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { fetchYahooHoldingHistory } from "../infrastructure/yahoo";
+import { fetchYahooDailyHistory, fetchYahooHoldingHistory } from "../infrastructure/yahoo";
 
 export type Listing=Awaited<ReturnType<typeof fetchYahooHoldingHistory>>;
 const cachedListing = unstable_cache(fetchYahooHoldingHistory, ["public-holding-history-v2"], { revalidate: 300 });
@@ -12,3 +12,10 @@ export function getPublicListingHistory(symbol:string){
  cache.set(symbol,{until:Date.now()+300000,value});
  return value;
 }
+
+/** Daily movers need closes, not inception lookups or capitalization providers. */
+const dailyListing=unstable_cache(async(symbol:string):Promise<Listing>=>{
+ const series=await fetchYahooDailyHistory(symbol,10);
+ return {currency:series.currency,exchange:null,marketCap:null,allTimeAvailable:false,points:series.points.map(point=>({...point,high:null,low:null,volume:null}))};
+},['daily-mover-listings-v1'],{revalidate:300});
+export async function getDailyMoverListing(symbol:string):Promise<Listing|null>{try{return await dailyListing(symbol);}catch{return null;}}

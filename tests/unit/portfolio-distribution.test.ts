@@ -36,3 +36,10 @@ test("cryptocurrency currency exposure follows its denomination with legacy USD 
  assert.equal(exposureCurrency("crypto","BRL"),"BRL");
  assert.equal(exposureCurrency("crypto","BTC"),"USD");
 });
+
+
+test('asset colors match their class and stay stable when weights and row order change',()=>{
+ const a=buildPortfolioDistribution(holdings),b=buildPortfolioDistribution([...holdings].reverse().map(p=>({...p,valueUsd:1000-p.valueUsd})));
+ for(const row of a.assets){const holding=holdings.find(p=>p.assetId===row.key)!;assert.equal(row.color,a.classes.find(c=>c.label===holding.assetClass)?.color);assert.equal(row.color,b.assets.find(c=>c.key===row.key)?.color);}
+ for(const row of a.currencies)assert.equal(row.color,b.currencies.find(c=>c.key===row.key)?.color);
+});

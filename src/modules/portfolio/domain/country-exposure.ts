@@ -39,6 +39,7 @@ export function holdingCountryMetadata(position:{assetType:string;productType?:s
  if(position.productType==="Cryptocurrency"||position.assetType==="crypto"||position.productType==="Cash Account"||["EGLN.L","PPFD.SG","CSH2.PA"].includes(position.quoteSymbol??""))return {countryExposure:nonCountryExposure()};
  if(position.assetType==="treasury"||position.assetType==="fixed-income")return {countryExposure:countryExposure("Brazil",{...recorded,note:"Brazilian sovereign or domestic fixed-income product."})??undefined};
  if(position.assetType==="international-bond"||position.assetType==="savings")return {countryExposure:!position.savingsFund&&position.issuerCountry?countryExposure(position.issuerCountry,recorded)??undefined:undefined};
- if(position.quoteSymbol)return {countrySecurity:{symbol:position.quoteSymbol,kind:position.productType==="Stock"||position.productType==="REIT/FII"?"stock":"fund",currency:position.valueCurrency} as CountrySecurity};
+ if(position.assetType==="pension")return {};
+ if(position.quoteSymbol)return {countrySecurity:{symbol:position.quoteSymbol,kind:["Stock","REIT","FII","REIT/FII"].includes(position.productType??"")?"stock":"fund",currency:position.valueCurrency} as CountrySecurity};
  return {};
 }

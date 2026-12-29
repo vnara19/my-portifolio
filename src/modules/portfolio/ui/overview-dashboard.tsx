@@ -2,7 +2,6 @@ import {getReportingCurrency} from '../application/reporting-preference';
 import {getMonthlyFunding} from '../application/get-monthly-funding';
 import {MonthlyFundingPanel} from './monthly-funding-panel';
 import { getServerT } from "@/lib/i18n/server";
-import type { OverviewMarketStrip } from "@/modules/quotes/application/overview-market-strip";
 import { Suspense } from "react";
 import type { PortfolioLedger } from "../application/get-portfolio-ledger";
 import { DailyMoversSection } from "./daily-movers-section";
@@ -13,12 +12,10 @@ import type { OverviewData } from "@/modules/portfolio/application/get-overview-
 import { toMonthParam } from "@/modules/portfolio/presentation/reference-month";
 import { PortfolioDistributionPanel } from "./portfolio-distribution";
 import { EmptyPortfolio } from "@/modules/portfolio/ui/empty-portfolio";
-import { OverviewQuotes } from "@/modules/portfolio/ui/overview-quotes";
 import { OverviewKpis } from "@/modules/portfolio/ui/overview-kpis";
 import { PortfolioEvolutionChart } from "@/modules/portfolio/ui/portfolio-evolution-chart";
-import type { SelicMonthView } from "@/modules/quotes/application/selic-reference";
 
-export async function OverviewDashboard({ overview, selic, performance, benchmark, ledger, marketStrip }: { overview: OverviewData | null;marketStrip:OverviewMarketStrip; selic: SelicMonthView | null; performance: TwrObservation[]; benchmark: Sp500Benchmark; ledger:PortfolioLedger|null; }) {
+export async function OverviewDashboard({ overview, performance, benchmark, ledger }: { overview: OverviewData | null;performance: TwrObservation[]; benchmark: Sp500Benchmark; ledger:PortfolioLedger|null; }) {
  const tr = await getServerT(),currency=await getReportingCurrency();
 
   if (!overview) {
@@ -28,6 +25,7 @@ export async function OverviewDashboard({ overview, selic, performance, benchmar
   const monthParam = toMonthParam(overview.referenceDate);
   const asOf = overview.history.find(p=>p.month===monthParam)?.day??`${monthParam}-31`;
   const referenceMetrics = overviewPerformanceMetrics(performance, asOf);
+  const dailyContent=DailyMoversSection({referenceDate:overview.referenceDate,ledger,labels:Object.fromEntries(overview.distribution.assets.map(asset=>[asset.key,asset.label]))});
 
   return (
     <div className="relative mx-auto w-full max-w-[1472px] px-5 py-5 sm:px-7 sm:py-6 xl:px-12">
@@ -44,7 +42,6 @@ export async function OverviewDashboard({ overview, selic, performance, benchmar
         <OverviewKpis overview={overview} metrics={referenceMetrics} />
       </div>
 
-      <div className="mt-3"><OverviewQuotes overview={overview} selic={selic} market={marketStrip} /></div>
 
       <section
         id="evolucao"
@@ -72,7 +69,7 @@ export async function OverviewDashboard({ overview, selic, performance, benchmar
 
       <MonthlyFundingPanel months={await getMonthlyFunding(asOf,currency)} currency={currency} asOf={asOf}/>
       <PortfolioDistributionPanel data={overview.distribution} asOf={asOf} />
-      <Suspense fallback={<p role="status" className="mt-6 text-sm text-muted-foreground">{tr("Loading daily performance…")}</p>}><DailyMoversSection referenceDate={overview.referenceDate} ledger={ledger} labels={Object.fromEntries(overview.distribution.assets.map(asset=>[asset.key,asset.label]))}/></Suspense>
+      <Suspense fallback={<p role="status" className="mt-6 text-sm text-muted-foreground">{tr("Loading daily performance…")}</p>}>{dailyContent}</Suspense>
     </div>
   );
 }

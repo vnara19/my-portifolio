@@ -28,3 +28,9 @@ test("sector look-through preserves portfolio value and unknown exposure without
  assert.ok(data.sectors.every(r=>r.unrealizedGainUsd===null));
  assert.equal(data.sectorSources.length,1);
 });
+
+
+test('sovereign bonds have government exposure while pension holdings remain unknown',()=>{
+ assert.equal(sectorExposure({...security,assetType:'international-bond',quoteSymbol:null,ticker:null,bondFamily:'Sovereign'},'2026-12-29').weights[0].sector,'Government Bonds');
+ assert.equal(sectorExposure({...security,assetType:'pension',quoteSymbol:'EUR'},'2026-12-29').weights[0].sector,'Sector Unavailable');
+});

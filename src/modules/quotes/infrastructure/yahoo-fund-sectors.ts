@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { limitedBytes } from "@/lib/request-body";
-import { parseFundSectors } from "../domain/fund-sectors";
+import { parseCompanySector, parseFundSectors } from "../domain/fund-sectors";
 import { fetchProvider } from "./http";
 const headers={"user-agent":"Mozilla/5.0 (compatible; my-portfolio/1.0)"};
 type ProviderSession={cookie:string;crumb:string};
@@ -40,3 +40,6 @@ export async function readYahooSummary(symbol:string,modules:"topHoldings"|"asse
  const payload=JSON.parse(new TextDecoder().decode(await limitedBytes(response.body,2_000_000)));
  return payload;
 }
+
+export const getCompanyProfile=unstable_cache((symbol:string)=>readYahooSummary(symbol,'assetProfile,quoteType'),['company-profile-v1'],{revalidate:86400});
+export const getCompanySectors=unstable_cache(async(symbol:string)=>parseCompanySector(await getCompanyProfile(symbol.replace(/\.SAO$/,'.SA')),symbol.replace(/\.SAO$/,'.SA'),new Date().toISOString()),['company-sector-v1'],{revalidate:86400});

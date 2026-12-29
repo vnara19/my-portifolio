@@ -30,7 +30,8 @@ export function nativeUnitPrice(priceBrl: number | null, currency: "BRL" | "USD"
 
 /** Normalize generated ETF labels without renaming saved assets or repeating their ticker. */
 export function positionTitle(name: string, ticker: string | null, bondIssuer?: string, bondSecurityType?: string) {
-  if (bondIssuer) return bondSecurityType ? `${bondIssuer} ${bondSecurityType}` : bondIssuer;
+  name=name.replace(/\bDemo\s+/gi, "");
+  if (bondIssuer) {const issuer=bondIssuer.replace(/\bDemo\s+/gi, "");return bondSecurityType ? `${issuer} ${bondSecurityType}` : issuer;}
   if (/^Tesouro\s/i.test(name)) {
     return name.replace(/\s*[·–—]\s*(?:\d{2}\/\d{2}\/(\d{4})|(\d{4})-\d{2}-\d{2})(?:\s*[·–—].*)?$/, (_, year, isoYear) => ` ${year ?? isoYear}`);
   }

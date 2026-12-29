@@ -34,20 +34,22 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
   const currency = useReportingCurrency();
   const [view,setView]=useState<typeof VIEWS[number]["key"]>("assets");
   const [hover,setHover]=useState<string|null>(null);
+  const [sectorLoading,setSectorLoading]=useState(false);
   const [live,setLive]=useState<{asOf:string;exposures:Record<string,SectorExposure|null>}|null>(null);
   const symbols=JSON.stringify([...new Set(data.assets.flatMap(row=>row.sectorSymbol?[row.sectorSymbol]:[]))].sort());
+  const stocks=JSON.stringify(data.assets.filter(row=>row.countrySecurity?.kind==="stock").map(row=>row.sectorSymbol).filter(Boolean).sort());
   useEffect(()=>{
     if(view!=="sectors"||!asOf||asOf!==new Date().toISOString().slice(0,10)||symbols==="[]")return;
     const controller=new AbortController();
-    const load=async()=>{try{
-      const response=await fetch("/api/quotes/sectors",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbols:JSON.parse(symbols)}),signal:controller.signal});
+    const load=async()=>{setSectorLoading(true);try{
+      const response=await fetch("/api/quotes/sectors",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbols:JSON.parse(symbols),stocks:JSON.parse(stocks)}),signal:controller.signal});
       if(!response.ok)return;
       const result=await response.json() as {exposures:Record<string,SectorExposure|null>};
       if(!controller.signal.aborted)setLive({asOf,exposures:result.exposures});
-    }catch{/* Preserve reviewed exposure when the composition provider is unavailable. */}};
+    }catch{/* Preserve reviewed exposure when the composition provider is unavailable. */}finally{if(!controller.signal.aborted)setSectorLoading(false);}};
     void load();const timer=setInterval(()=>{if(document.visibilityState==="visible")void load();},60*60_000);
     return()=>{controller.abort();clearInterval(timer);};
-  },[view,asOf,symbols]);
+  },[view,asOf,symbols,stocks]);
   const liveSectors=live&&live.asOf===asOf?buildPortfolioDistribution(data.assets.map(row=>{
     const candidate=row.sectorSymbol?live.exposures[row.sectorSymbol]:null;
     const valid=candidate?.sources.some(source=>source.retrievedAt&&Date.now()-Date.parse(source.retrievedAt)<7*86400_000);
@@ -62,9 +64,9 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
   })),asOf),[data,publicData.values,currency,asOf]);
   const incomeView=view==="maturities"||view==="fixedIncomeSectors";
   const publicView=incomeView||view==="countries";
-  const loadingPublic=publicView&&!publicData.ready&&(view==="countries"||data.assets.some(row=>row.income?.kind==="fund"&&row.countrySecurity));
+  const loadingPublic=view==="sectors"&&sectorLoading||publicView&&!publicData.ready&&(view==="countries"||data.assets.some(row=>row.income?.kind==="fund"&&row.countrySecurity));
   const rows=view==="sectors"?(liveSectors??data.sectors):publicView?publicDistribution[view as "countries"|"maturities"|"fixedIncomeSectors"]:data[view as "assets"|"classes"|"products"|"currencies"];
-  const displayLabel=(row: DistributionRow) => view === "assets" ? row.label : tr(row.label);
+  const displayLabel=(row: DistributionRow) => view==="countries"&&row.label==="Not Classified"?tr("No Country Exposure"):view === "assets" && !row.key.startsWith("cash:") ? row.label : tr(row.label);
   const active=rows.find(row=>row.key===hover);
   const selected=VIEWS.find(item=>item.key===view)!;
   const slices=useMemo(()=>{const slices:{row:DistributionRow;start:number;middle:number}[]=[];for(const row of rows){const previous=slices.at(-1),start=previous?previous.start+previous.row.share/100*Math.PI*2:-Math.PI/2;slices.push({row,start,middle:start+row.share/100*Math.PI});}return slices;},[rows]);
@@ -96,7 +98,7 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
   const tooltipAnchor=activeSlice?point(activeSlice.middle,165):null;
   const activate=(row:DistributionRow)=>setHover(row.key);
   return <section id="alocacao" aria-labelledby="distribution-title" className="premium-panel mt-6 scroll-mt-32 rounded-[24px] p-5 sm:p-7">
-    <div className="flex items-center gap-2"><h2 id="distribution-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Portfolio Distribution")}</h2>
+    <div className="flex items-center gap-2"><h2 id="distribution-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Portfolio Distribution")}</h2>{view==="countries"||view==="sectors"?<span tabIndex={0} role="note" title={tr(view==="countries"?"Cash and cryptocurrencies are separate from issuer-country exposure. Fund and pension country exposure requires an underlying holdings breakdown.":"Prices do not identify sectors. Fund and pension sectors require a published holdings breakdown; missing data remains unavailable.")} className="cursor-help text-xs text-muted-foreground" aria-label={tr("About allocation coverage")}>ⓘ</span>:null}
       {publicView&&(incomeView?publicDistribution.incomeSources:publicDistribution.countrySources).some(source=>source.url?.startsWith("https://tickerinside.com/")) ? <a href="https://tickerinside.com/api/" target="_blank" rel="noreferrer" aria-label={tr("Allocation data: TickerInside, CC BY 4.0")} title={tr("Allocation data: TickerInside · CC BY 4.0")} className="rounded text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">ⓘ</a> : null}
     </div>
     <div role="group" aria-label={tr("Distribution view")} className="mt-5 flex flex-wrap gap-1">
