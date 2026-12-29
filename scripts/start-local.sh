@@ -32,7 +32,11 @@ export PORTFOLIO_TEST_DIST_DIR="${PORTFOLIO_TEST_DIST_DIR:-.next-vscode}"
 export BETTER_AUTH_URL="http://localhost:3000"
 export AUTH_ALLOWED_HOSTS="localhost:3000,127.0.0.1:3000"
 echo "Starting local portfolio at http://localhost:3000"
-echo "Keep this terminal open. Press Control+C to stop the site."
+if [[ "${PORTFOLIO_BACKGROUND_SERVICE:-0}" == "1" ]]; then
+  echo "Running independently in the macOS background service."
+else
+  echo "Keep this terminal open. Press Control+C to stop the site."
+fi
 # Allow a real TCP handshake before advancing to another IPv4/IPv6 candidate.
 # The Node default (250 ms) can abandon the remote database on this local network.
 bundler="--webpack"

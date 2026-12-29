@@ -17,3 +17,14 @@ test("Docker commands reject invalid ports and identifiers", () => {
   assert.throws(() => validateDockerEnvironment({ ...config, POSTGRES_DB: "other" }));
   assert.throws(() => validateDockerEnvironment({ ...config, POSTGRES_PASSWORD: "" }));
 });
+
+test('background site service uses only the guarded Docker launcher and survives terminal closure', async () => {
+  const {servicePlist}=await import('../../scripts/docker-site-service.mjs');
+  const plist=servicePlist('/tmp/Portfolio & Review','/tmp/logs');
+  assert.ok(plist.includes('/tmp/Portfolio &amp; Review/scripts/docker-local.sh'));
+  assert.ok(plist.includes('<string>start</string>'));
+  assert.ok(plist.includes('<key>KeepAlive</key><true/>'));
+  assert.ok(plist.includes('<key>RunAtLoad</key><true/>'));
+  assert.ok(!plist.includes('DATABASE_URL'));
+  assert.ok(!plist.includes('start-local.sh'));
+});

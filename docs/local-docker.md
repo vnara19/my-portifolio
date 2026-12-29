@@ -130,3 +130,23 @@ dividend series passed all six standard chart periods. The optional
 `scripts/audit-local-demo-risk.ts` also checked the normal public S&P 500 provider,
 36 monthly returns and finite beta, Sharpe and Sortino values in all three
 currencies. It requires internet for the public benchmark but never reads Neon.
+
+## Background site on macOS
+
+Docker Desktop runs the database, not the Next.js website. To keep the website
+independent of a terminal or chat, install the per-user background launcher once:
+
+```sh
+../bin/node scripts/docker-site-service.mjs install
+```
+
+The macOS login service starts the guarded Docker launcher, retries every 30
+seconds after a failure (including Docker being closed), and starts again on login.
+Open Docker Desktop and then http://localhost:3000; allow the initial compile to
+finish. No terminal or Codex session is required. This is a local development
+server, available only on loopback. It never falls back to Neon or runs migrations.
+Logs: `~/Library/Logs/Portfolio/site.log` and `site-error.log`.
+Use `../bin/node scripts/docker-site-service.mjs status` to inspect it or `stop`
+to stop the background site. Run `install` to enable it again. Stop this service
+before starting a second foreground server on port 3000. No database or volume is
+removed when stopping the site.
