@@ -16,20 +16,22 @@ async function main() {
   const original=process.env.DATABASE_URL!; assert.ok(original);
   const originalFetch=globalThis.fetch;
   const direct=new URL(original);direct.hostname=direct.hostname.replace('-pooler.','.');
-  assert.equal(direct.hostname,'ep-polished-surf-b6kte70u.c-2.sa-east-1.aws.neon.tech','Use the verified development database only.');
+  assert.ok(['localhost','127.0.0.1'].includes(direct.hostname)&&direct.port==='5433','Docker only.');
+  process.env.BETTER_AUTH_SECRET??=randomUUID()+randomUUID();
   const schema=`mcp_test_${Date.now()}`;assert.match(schema,/^mcp_test_\d+$/);
   const control=new Client({connectionString:direct.toString(),connectionTimeoutMillis:15000}); await control.connect();
   try {
     await control.query(`CREATE SCHEMA "${schema}"`);
     const setup=new Client({connectionString:direct.toString(),options:`-c search_path="${schema}"`,connectionTimeoutMillis:15000});await setup.connect();
-    try { const batches=[]; for(const folder of (await readdir('prisma/migrations')).filter(name=>/^\d/.test(name)).sort()) {const sql=await readFile(`prisma/migrations/${folder}/migration.sql`,'utf8');assert.ok(!/public\.|"public"|DROP SCHEMA|^BEGIN;|^COMMIT;|CONCURRENTLY/im.test(sql));batches.push(`BEGIN;\n${sql}\nCOMMIT;`);} await setup.query(batches.join('\n')); } finally {await setup.end();}
+    try { for(const folder of (await readdir('prisma/migrations')).filter(name=>/^\d/.test(name)).sort()) {const sql=await readFile(`prisma/migrations/${folder}/migration.sql`,'utf8');assert.ok(!/public\.|"public"|DROP SCHEMA|CONCURRENTLY/im.test(sql));await setup.query(sql);} } finally {await setup.end();}
     const isolated=new URL(direct);isolated.searchParams.set('schema',schema);process.env.DATABASE_URL=isolated.toString();process.env.BETTER_AUTH_URL='http://localhost:3000';process.env.AUTH_ALLOWED_HOSTS='localhost:3000';process.env.MCP_SERVER_URL='http://localhost:3000/api/mcp';
     globalThis.fetch=async raw=>{const url=new URL(raw instanceof Request?raw.url:String(raw));assert.equal(url.hostname,'api.frankfurter.dev','Unexpected external request in isolated MCP test.');return Response.json({date:url.searchParams.get('date'),base:url.pathname.includes('/EUR/')?'EUR':'USD',quote:'BRL',rate:url.pathname.includes('/EUR/')?6:5});};
     const db=getPrismaClient()!,auth=getAuth(),origin='http://localhost:3000';
     const call=async(path:string,body?:unknown,cookie?:string,form=false)=>{const response=await auth.handler(new Request(`${origin}/api/auth${path}`,{method:body?'POST':'GET',headers:{origin,'x-forwarded-for':'127.0.0.1','content-type':form?'application/x-www-form-urlencoded':'application/json',...(cookie?{cookie}:{})},...(body?{body:form?new URLSearchParams(body as Record<string,string>):JSON.stringify(body)}:{})}));if(!response.ok){const diagnostic=await response.clone().json().catch(()=>({}));console.log(JSON.stringify({path:path.split('?')[0],status:response.status,code:diagnostic.code,error:diagnostic.error,message:diagnostic.message,description:diagnostic.error_description}));}return response;};
     const password=`Mcp!9${randomBytes(18).toString('hex')}`,email=`mcp-${randomUUID()}@example.invalid`;
     const invalid=await call('/sign-up/email',{name:'Missing preferences',email,password});assert.notEqual(invalid.status,200);
-    const signup=await call('/sign-up/email',{name:'MCP isolated',email,password,reportingCurrency:'EUR',enabledCurrencies:['USD','EUR','BRL'],riskFreeRate:3.25});const signupResult=await signup.json();assert.equal(signup.status,200,`Registration failed: ${String(signupResult.code ?? '')} ${String(signupResult.message ?? '')}`);const userId=signupResult.user.id;
+    const signup=await call('/sign-up/email',{name:'MCP isolated',portfolioName:'MCP fixture',email,password,reportingCurrency:'EUR',enabledCurrencies:['USD','EUR','BRL'],riskFreeRate:3.25});const signupResult=await signup.json();assert.equal(signup.status,200,`Registration failed: ${String(signupResult.code ?? '')} ${String(signupResult.message ?? '')}`);const userId=signupResult.user.id;
+    const portfolio=await db.portfolio.findFirstOrThrow({where:{userId}}),portfolioId=portfolio.id;
     const user=await db.user.findUniqueOrThrow({where:{id:userId}});assert.equal(user.reportingCurrency,'EUR');assert.equal(user.riskFreeRate.toFixed(),'3.25');assert.deepEqual(user.enabledCurrencies,['USD','EUR','BRL']);assert.equal(user.mcpEnabled,false);
     const login=await call('/sign-in/email',{email,password});assert.equal(login.status,200);
     const cookie=login.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ');
@@ -51,13 +53,13 @@ async function main() {
       const tokens=await exchanged.json();assert.ok(tokens.access_token);assert.ok(tokens.refresh_token);return tokens;
     };
     const tokens=await authorize();
-    const institution=await db.institution.create({data:{userId,name:'Portfolio',normalizedName:'portfolio'}}),account=await db.account.create({data:{userId,name:'Main',institutionId:institution.id}});
+    const institution=await db.institution.create({data:{userId,portfolioId,name:'Portfolio',normalizedName:'portfolio'}}),account=await db.account.create({data:{userId,portfolioId,name:'Main',institutionId:institution.id}});
     const date=new Date().toISOString().slice(0,10),monthDate=new Date(`${date.slice(0,7)}-01`);
-    const month=await db.portfolioMonth.create({data:{userId,referenceDate:monthDate}}),asset=await db.asset.create({data:{userId,name:'Own isolated holding',normalizedKey:'mcp-own',assetType:'br-stock',baseCurrency:'BRL'}});
-    const held=await db.position.create({data:{userId,accountId:account.id,assetId:asset.id,portfolioMonthId:month.id,quantity:3,totalBrl:300,unitPriceBrl:100}});
-    await db.positionTransaction.create({data:{userId,positionId:held.id,kind:'CONTRIBUTION',occurredOn:new Date(date),quantity:3,amountBrl:300,unitPriceBrl:100,note:'Purchase: 3 × BRL 100; commission BRL 0; FX 1 BRL/BRL.'}});
-    await db.cashBook.create({data:{userId}});await db.cashMovement.create({data:{userId,kind:'DEPOSIT',occurredOn:new Date(date),currency:'BRL',amount:300,fxBrl:1,usdRateBrl:5,eurRateBrl:6}});
-    await db.asset.create({data:{userId:other.id,name:'Other user private holding',normalizedKey:'mcp-other',assetType:'us-stock',baseCurrency:'USD'}});
+    const month=await db.portfolioMonth.create({data:{userId,portfolioId,referenceDate:monthDate}}),asset=await db.asset.create({data:{userId,portfolioId,name:'Own isolated holding',normalizedKey:'mcp-own',assetType:'br-stock',baseCurrency:'BRL'}});
+    const held=await db.position.create({data:{userId,portfolioId,accountId:account.id,assetId:asset.id,portfolioMonthId:month.id,quantity:3,totalBrl:300,unitPriceBrl:100}});
+    await db.positionTransaction.create({data:{userId,portfolioId,positionId:held.id,kind:'CONTRIBUTION',occurredOn:new Date(date),quantity:3,amountBrl:300,unitPriceBrl:100,note:'Purchase: 3 × BRL 100; commission BRL 0; FX 1 BRL/BRL.'}});
+    await db.cashBook.create({data:{userId}});await db.cashMovement.create({data:{userId,portfolioId,kind:'DEPOSIT',occurredOn:new Date(date),currency:'BRL',amount:300,fxBrl:1,usdRateBrl:5,eurRateBrl:6}});
+    await db.asset.create({data:{userId:other.id,portfolioId:(await db.portfolio.findFirstOrThrow({where:{userId:other.id}})).id,name:'Other user private holding',normalizedKey:'mcp-other',assetType:'us-stock',baseCurrency:'USD'}});
     for(const symbol of ['USD','EUR']) {
       await db.dailyQuote.create({data:{symbol,instrumentType:'FIAT',baseCurrency:symbol,quoteDate:new Date(date),valueBrl:symbol==='USD'?5:6,provider:'isolated-test',fetchedAt:new Date()}});
       await db.marketQuote.create({data:{referenceDate:monthDate,symbol,instrumentType:'FIAT',baseCurrency:symbol,quoteDate:new Date(date),valueBrl:symbol==='USD'?5:6}});
@@ -67,7 +69,7 @@ async function main() {
     assert.equal((await request('tools/list',{},tokens.access_token,'https://untrusted.invalid')).status,403);
     const initialize=await request('server/discover',{},tokens.access_token);assert.equal(initialize.status,200,await initialize.clone().text());
     const decode=async(response:Response)=>{const text=await response.text();if(response.headers.get('content-type')?.includes('application/json'))return JSON.parse(text);return JSON.parse(text.split('\n').find(line=>line.startsWith('data: '))!.slice(6));};
-    const tools=await decode(await request('tools/list',{},tokens.access_token));assert.equal(tools.result.tools.length,5);assert.ok(tools.result.tools.every((tool:{annotations:{readOnlyHint:boolean}})=>tool.annotations.readOnlyHint));
+    const tools=await decode(await request('tools/list',{},tokens.access_token));assert.equal(tools.result.tools.length,6);assert.ok(tools.result.tools.every((tool:{annotations:{readOnlyHint:boolean}})=>tool.annotations.readOnlyHint));
     const deniedReadOnly=await decode(await request('tools/call',{name:'portfolio_record_trade',arguments:{requestId:randomUUID(),assetId:asset.id,side:'BUY',date,currency:'BRL',quantity:'1',price:'100',commission:'0'}},tokens.access_token));
     assert.ok(deniedReadOnly.error || deniedReadOnly.result?.isError,'A valid read-only token cannot invoke the trade tool.');
     const positionResponse=await request('tools/call',{name:'portfolio_positions',arguments:{}},tokens.access_token);assert.equal(positionResponse.status,200,await positionResponse.clone().text());const positions=await decode(positionResponse);assert.ok(positions.result && !positions.result.isError,JSON.stringify(positions.error ?? {}));const data=JSON.parse(positions.result.content[0].text);assert.equal(data.reportingCurrency,'EUR');assert.equal(data.positions.length,1);assert.equal(data.positions[0].name,'Own isolated holding');assert.equal(data.positions[0].reportingValue,50);assert.ok(!JSON.stringify(data).includes('Other user private holding'));
@@ -84,7 +86,7 @@ async function main() {
     assert.equal(writableRegistration.status,201);
     const writableClient=await writableRegistration.json(),writable=await authorize(writableClient,'portfolio:read portfolio:write offline_access');
     const writableTools=await decode(await request('tools/list',{},writable.access_token));
-    assert.equal(writableTools.result.tools.length,6);
+    assert.equal(writableTools.result.tools.length,7);
     assert.equal(writableTools.result.tools.filter((tool:{annotations:{readOnlyHint:boolean}})=>!tool.annotations.readOnlyHint).length,1);
     const connection=(await runAsUser(userId,()=>readMcpAccount())).connections[0];assert.equal(connection.canWrite,true);
     assert.equal((await db.user.findUniqueOrThrow({where:{id:userId}})).mcpEnabled,false,'The retired global flag does not block explicit OAuth authorization.');
@@ -99,6 +101,37 @@ async function main() {
     const retry=await decode(await request('tools/call',{name:'portfolio_record_trade',arguments:funded},writable.access_token));
     assert.equal(JSON.parse(retry.result.content[0].text).alreadyRecorded,true);
     assert.equal(await db.positionTransaction.count({where:{userId}}),2);assert.equal(await db.cashMovement.count({where:{userId}}),2);
+    const second=await db.portfolio.create({data:{userId,name:'Second isolated portfolio',reportingCurrency:'BRL',enabledCurrencies:['BRL']}});
+    const foreignPortfolio=await db.portfolio.findFirstOrThrow({where:{userId:other.id}});
+    const globalScope='portfolio:read portfolio:write portfolio:all offline_access';
+    const globalRegistration=await call('/oauth2/register',{client_name:'Account-wide isolated client',redirect_uris:[redirect],token_endpoint_auth_method:'none',application_type:'native',grant_types:['authorization_code','refresh_token'],response_types:['code'],scope:globalScope});
+    assert.equal(globalRegistration.status,201);
+    const globalClient=await globalRegistration.json(),globalTokens=await authorize(globalClient,globalScope);
+    const invoke=async(name:string,args:object,token=globalTokens.access_token)=>decode(await request('tools/call',{name,arguments:args},token));
+    const mismatched=await mcpPost(new Request(resource,{method:'POST',headers:{host:'localhost:3000','content-type':'application/json',accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28','MCP-Method':'tools/call','Mcp-Name':'portfolio_record_trade',authorization:`Bearer ${globalTokens.access_token}`},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'portfolio_list',arguments:{}}})}));
+    assert.equal(mismatched.status,400,'Protocol hints cannot route a financial operation under the portfolio-list exception.');
+    const listed=JSON.parse((await invoke('portfolio_list',{})).result.content[0].text);
+    assert.deepEqual(new Set(listed.portfolios.map((p:{id:string})=>p.id)),new Set([portfolioId,second.id]));
+    assert.equal((await invoke('portfolio_positions',{})).result.isError,true,'Multiple portfolios never default silently.');
+    for(const target of [second.id,foreignPortfolio.id])assert.equal((await invoke('portfolio_positions',{portfolioId:target},writable.access_token)).result.isError,true,'Legacy authorization remains bound to its original portfolio.');
+    assert.equal((await invoke('portfolio_positions',{portfolioId:foreignPortfolio.id})).result.isError,true);
+    const firstPositions=JSON.parse((await invoke('portfolio_positions',{portfolioId})).result.content[0].text);
+    assert.equal(firstPositions.portfolioId,portfolioId);assert.equal(firstPositions.positions.length,1);
+    const secondPositions=JSON.parse((await invoke('portfolio_positions',{portfolioId:second.id})).result.content[0].text);
+    assert.equal(secondPositions.portfolioId,second.id);assert.equal(secondPositions.positions.length,0);
+    const beforeGlobalTrade=await db.positionTransaction.count({where:{userId}});
+    assert.equal((await invoke('portfolio_record_trade',funded)).result.isError,true);
+    assert.equal((await invoke('portfolio_record_trade',{...funded,portfolioId:second.id})).result.isError,true,'An asset from the first portfolio cannot be traded in the second.');
+    assert.equal(await db.positionTransaction.count({where:{userId}}),beforeGlobalTrade);
+    const globalRetry={...funded,portfolioId};
+    const globalSaved=await invoke('portfolio_record_trade',{...globalRetry,requestId:randomUUID()});
+    assert.ok(!globalSaved.result.isError,JSON.stringify(globalSaved.result));
+    const connectionFromSecond=await runAsUser(userId,()=>readMcpAccount(),second.id);
+    assert.ok(connectionFromSecond.connections.some(c=>c.clientId===globalClient.client_id&&c.allPortfolios));
+    const globalGrant=connectionFromSecond.connections.find(c=>c.clientId===globalClient.client_id)!;
+    await runAsUser(userId,()=>revokeMcpConnection(globalGrant.id),second.id);
+    assert.equal((await request('tools/list',{},globalTokens.access_token)).status,403);
+    assert.notEqual((await call('/oauth2/token',{grant_type:'refresh_token',client_id:globalClient.client_id,refresh_token:globalTokens.refresh_token,resource},undefined,true)).status,200);
     await runAsUser(userId,()=>revokeMcpConnection(connection.id));
     assert.equal((await request('tools/list',{},writable.access_token)).status,403);
     const writeRefresh=await call('/oauth2/token',{grant_type:'refresh_token',client_id:writableClient.client_id,refresh_token:writable.refresh_token,resource},undefined,true);assert.notEqual(writeRefresh.status,200);
@@ -106,7 +139,7 @@ async function main() {
     const newPassword=`Next!9${randomBytes(18).toString('hex')}`;assert.equal((await call('/change-password',{currentPassword:password,newPassword,revokeOtherSessions:true},cookie)).status,200);
     assert.equal(await (await call('/get-session',undefined,secondCookie)).json(),null,'Password changes still revoke other browser sessions.');
     assert.equal((await call('/sign-in/email',{email,password:newPassword})).status,200);
-    console.log('PASS: signup preferences, decimal session serialization, OAuth PKCE, signed consent, scoped read-only MCP, user isolation, origin rejection, no real portfolio writes, per-client revocation, old-token rejection, always-available consent, scoped write access, atomic funding, idempotent trade recording and refresh revocation.');
+    console.log('PASS: signup preferences, decimal session serialization, OAuth PKCE, signed consent, scoped read-only MCP, user isolation, origin rejection, no real portfolio writes, per-client revocation, old-token rejection, always-available consent, scoped write access, atomic funding, idempotent trade recording, explicit account-wide consent, two-portfolio selection, legacy grant isolation, foreign-asset rejection and account-wide revocation.');
   } finally {globalThis.fetch=originalFetch;await getPrismaClient()?.$disconnect();await control.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);await control.end();process.env.DATABASE_URL=original;}
 }
 main().catch(error=>{console.error(error instanceof Error?(error.stack ?? error.message).split('\n').slice(0,5).join('\n').replace(/postgres(?:ql)?:\/\/\S+/g,'[redacted]'):'Isolated MCP verification failed.');process.exitCode=1;});

@@ -15,7 +15,7 @@ import { jwt } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
-import { mcpResource, PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE } from "@/modules/mcp/config";
+import { ALL_PORTFOLIOS_SCOPE, mcpResource, PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE } from "@/modules/mcp/config";
 import { nextCookies } from "better-auth/next-js";
 
 import { consumeRateLimit } from "@/lib/rate-limit";
@@ -147,15 +147,16 @@ function createAuth() {
       jwt({ disableSettingJwtHeader: true,jwt:{definePayload:async({user})=>tokenUserProfile(user)} }),
       mcp({
         loginPage: "/entrar", consentPage: "/mcp/authorize", resource: mcpResource(),
-        scopes: [PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE, "offline_access"],
-        resources: [{ identifier: mcpResource(), name: "My Portfolio", allowedScopes: [PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE], accessTokenTtl: 900 }],
+        scopes: [PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE, ALL_PORTFOLIOS_SCOPE, "offline_access"],
+        resources: [{ identifier: mcpResource(), name: "My Portfolio", allowedScopes: [PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE, ALL_PORTFOLIOS_SCOPE], accessTokenTtl: 900 }],
         grantTypes: ["authorization_code", "refresh_token"],
-        postLogin:{page:"/mcp/authorize",shouldRedirect:()=>false,consentReferenceId:async({user})=>{
+        postLogin:{page:"/mcp/authorize",shouldRedirect:()=>false,consentReferenceId:async({user,scopes})=>{
+          if(scopes.includes(ALL_PORTFOLIOS_SCOPE))return user.id;
           let requested:string|undefined;try{requested=(await cookies()).get('portfolio-id')?.value;}catch{}
           return (await resolvePortfolioForUser(user.id,requested)).id;
         }},
         allowDynamicClientRegistration: true, allowUnauthenticatedClientRegistration: true,
-        clientRegistrationDefaultApplicationType: "infer", clientRegistrationDefaultScopes: [PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE, "offline_access"],
+        clientRegistrationDefaultApplicationType: "infer", clientRegistrationDefaultScopes: [PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE, ALL_PORTFOLIOS_SCOPE, "offline_access"],
         clientPrivileges: () => false, resourcePrivileges: () => false,
         extensions: [{ claims: { accessToken: async ({ user, client, referenceId }) => {
           if (!user?.id) throw new APIError("FORBIDDEN", { message: "A portfolio user is required." });

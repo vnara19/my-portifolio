@@ -9,7 +9,7 @@ test("read-only MCP tools support modern and stateless legacy clients without a 
   const handler=createMcpHandler(()=>portfolioMcpServer('no-auth-context'),{legacy:'stateless'});
   const response=await handler.fetch(new Request('http://localhost:3000/api/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream','MCP-Protocol-Version':version,'MCP-Method':'tools/list'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list',params:version==='2026-07-28'?{_meta:{[PROTOCOL_VERSION_META_KEY]:version,[CLIENT_CAPABILITIES_META_KEY]:{}}}:{}})}));
   assert.equal(response.status,200,await response.clone().text());const payload=await decode(response);
-  assert.equal(payload.result.tools.length,5);assert.ok(payload.result.tools.every((tool:{annotations:{readOnlyHint:boolean;destructiveHint:boolean}})=>tool.annotations.readOnlyHint && !tool.annotations.destructiveHint));
+  assert.equal(payload.result.tools.length,6);assert.ok(payload.result.tools.every((tool:{annotations:{readOnlyHint:boolean;destructiveHint:boolean}})=>tool.annotations.readOnlyHint && !tool.annotations.destructiveHint));
   await handler.close();
  }
 });
@@ -28,4 +28,13 @@ test("write authorization requires both signed token scope and current consent",
  assert.equal(hasMcpWriteAccess('portfolio:read',['portfolio:read','portfolio:write']),false);
  assert.equal(hasMcpWriteAccess('portfolio:read portfolio:write',['portfolio:read']),false);
  assert.equal(hasMcpWriteAccess(undefined,['portfolio:read','portfolio:write']),false);
+});
+
+import {chooseMcpPortfolio} from '@/modules/mcp/portfolio-target';
+test('financial MCP calls require a chosen authorized portfolio and reject foreign or malformed targets',()=>{
+ const a={id:'10000000-0000-4000-8000-000000000001'},b={id:'10000000-0000-4000-8000-000000000002'};
+ assert.deepEqual(chooseMcpPortfolio([a],undefined),{ok:true,portfolioId:a.id});
+ assert.equal(chooseMcpPortfolio([a,b],undefined).ok,false);
+ assert.deepEqual(chooseMcpPortfolio([a,b],b.id),{ok:true,portfolioId:b.id});
+ for(const value of [b.id,'invalid',null,{},''])assert.equal(chooseMcpPortfolio([a],value).ok,false);
 });

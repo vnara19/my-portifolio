@@ -394,3 +394,30 @@ movement conversion and captured receipt FX as the gain calculations. Commission
 are only known when the canonical execution breakdown reconciles with the stored
 ledger. Missing breakdowns or dated FX remain unavailable, rather than estimating
 fees from payment differences. These totals do not change cost basis, NAV or P&L.
+
+## Irish pension reference-band estimate
+
+Personal regular contributions and AVCs consume one age/income allowance across
+recorded Irish plans; employer contributions do not consume that personal limit.
+The tax-saving card calculates the difference between progressive Income Tax on
+eligible annual earnings before and after the eligible personal contribution.
+It is an estimate using the single-person band, before personal tax credits;
+it is not a confirmed refund or total tax liability and excludes USC/PRSI relief.
+
+The year-indexed single-person standard bands are €44,000 for 2026 and €46,500 from
+1 January 2027. Unknown years return unavailable instead of carrying a band forward.
+These are Income Tax bands, not the age-related pension contribution percentages
+or the €115,000 earnings ceiling. Rules are explicitly versioned in code and need
+review against official changes; no unattended tax-rule scraper is installed.
+
+Sources checked on 29 December 2026:
+- [Revenue 2026 table](https://www.revenue.ie/en/personal-tax-credits-reliefs-and-exemptions/tax-relief-charts/index.aspx?year=2026).
+- [Official Finance (No. 2) Bill 2026 memorandum, section 3](https://assets.gov.ie/static/documents/8ee6faff/Finance_No._2_Bill_2026_Explanatory_Memorandum.pdf).
+- [President’s 2026 legislation register, Act 46 signed 22 December](https://president.ie/en/the-president/2026-legislation/).
+- [Revenue pension contribution limits](https://www.revenue.ie/en/jobs-and-pensions/pension/relief/tax-relief-limits.aspx).
+- [Pensions Authority: accumulated DC benefits less charges](https://pensionsauthority.ie/web-page/how-does-my-pension-scheme-work/).
+
+Recorded plan costs are fund/provider administration or management charges, not
+Income Tax. No charge is assumed or generated. A cost already reflected in a
+provider valuation is informational and is never subtracted from that balance a
+second time. Employer-covered costs need not be recorded as member expenses.

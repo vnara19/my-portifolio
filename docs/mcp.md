@@ -1,7 +1,7 @@
 # Portfolio MCP
 
-Settings → MCP Connections is a standalone card after Data Backup and before
-Account Settings. It provides the endpoint, authorized clients and last use.
+Settings orders Language, Financial Profile, MCP Connections and Account Settings.
+MCP Connections is account-wide. It provides the endpoint, authorized clients and last use.
 The endpoint is always available without an enable/disable step. Each chatbot
 must still complete OAuth sign-in and explicit consent before accessing data.
 Revoke removes that client's consent and revokes its refresh/access records.
@@ -95,3 +95,27 @@ request; read the current history and use a new ID only for a new instruction.
 The retired `users.mcp_enabled` field remains stored for schema compatibility but
 is not consulted or changed. Removing the global switch requires no migration,
 financial write or automatic upgrade of existing read-only grants.
+
+## Multiple portfolios and existing authorizations
+
+New clients can request `portfolio:all` alongside read and optional trade scopes.
+The consent page explicitly names all current and future owned portfolios. Its
+reference is the user ID, but global access requires the new scope in **both**
+the signed token and the current consent. Old grants remain bound to their
+original portfolio, including migrated portfolios whose ID equals their user ID.
+Reconnecting with explicit account-wide consent is required to broaden access.
+
+`portfolio_list` returns only authorized portfolio IDs and names. Financial tools
+accept `portfolioId`; it is mandatory when multiple portfolios are authorized.
+The route verifies the target before entering its user/portfolio context. Foreign
+IDs, a legacy grant targeting another portfolio and batch calls are rejected.
+Every read result includes the selected portfolio ID. Purchases and sales reuse
+the existing atomic, idempotent trade flow and cannot target another portfolio’s
+asset. Account-wide access does not introduce broker execution or new pension
+mutation tools. Revoke works from either portfolio and revokes tokens only for
+the selected grant’s user, client, resource and reference.
+
+`DOTENV_CONFIG_PATH=.env.docker node --import tsx scripts/test-mcp-isolated.ts`
+uses only disposable schemas on loopback Docker PostgreSQL, never Neon. It checks
+PKCE, legacy scope isolation, account-wide consent, explicit selection, foreign
+ownership, read/write distinction, atomic funding, retries and revocation.

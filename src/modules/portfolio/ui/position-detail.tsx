@@ -77,10 +77,11 @@ export type PositionEditing = {
   catalog: EditingCatalog;
 };
 
-export function PositionDetail(props: {pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;pensionBalanceChart?:React.ReactNode;history: PositionHistoryView | null; editing: PositionEditing | null; composition?: Omit<GainComposition, "historicalReferences"> | null}) {
+export function PositionDetail(props: {pensionHeader?:React.ReactNode;pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;pensionBalanceChart?:React.ReactNode;history: PositionHistoryView | null; editing: PositionEditing | null; composition?: Omit<GainComposition, "historicalReferences"> | null}) {
   return <PositionMoneyProvider currency={props.history?.displayCurrency ?? "BRL"}><PositionDetailContent {...props} /></PositionMoneyProvider>;
 }
 function PositionDetailContent({
+  pensionHeader,
   pensionPanel,
   pensionComposition,
   pensionBalanceChart,
@@ -88,7 +89,7 @@ function PositionDetailContent({
   editing,
   composition,
 }: {
-  pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;pensionBalanceChart?:React.ReactNode;
+  pensionHeader?:React.ReactNode;pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;pensionBalanceChart?:React.ReactNode;
   history: PositionHistoryView | null;
   editing: PositionEditing | null;
   composition?: Omit<GainComposition, "historicalReferences"> | null;
@@ -207,6 +208,7 @@ function PositionDetailContent({
           <h1 className="mt-1.5 text-2xl font-semibold tracking-[-0.04em] break-words sm:text-3xl">
             {history.bond ? `${history.bond.issuer}${history.maturityDate ? ` · ${formatDayKey(history.maturityDate)}` : ""}` : positionTitle(history.assetName, history.ticker)}
           </h1>
+          {pensionHeader}
           <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="position-chips">
             {!history.quoteSymbol?.startsWith("TD:")?<span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-foreground/85">{history.ticker??tr(pensionPanel?"Pension":"Balance")}</span>:null}
             {exit ? (exit.month === history.selectedMonth ? (
@@ -349,8 +351,8 @@ function PositionDetailContent({
       </div>
 
       {!pensionPanel&&composition !== undefined ? <GainCompositionCard composition={composition} /> : null}
-      {pensionComposition}
       {pensionPanel}
+      {pensionComposition}
 
 
 

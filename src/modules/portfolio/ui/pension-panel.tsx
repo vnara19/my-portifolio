@@ -1,25 +1,43 @@
 'use client';
 import Link from 'next/link';
 import {Tooltip} from '@base-ui/react/tooltip';
+import {InfoIcon} from '@phosphor-icons/react/dist/ssr';
 import {useT,useIntlLocale} from '@/lib/i18n/provider';
 import {pensionPlanSummary} from '../domain/irish-pension';
 import {estimatePensionTaxRelief} from '../domain/pension-tax-estimate';
 import {titleCaseLabel} from '../presentation/title-case-label';
 import type {readPensions} from '../application/irish-pension';
-import {PensionPlanSettings} from './pension-plan-settings';
-export function PensionPanel({state,assetId,editable=true}:{state:Awaited<ReturnType<typeof readPensions>>;assetId:string;editable?:boolean}){
+function MetricInfo({text,label}:{text:string;label:string}){
+ return <Tooltip.Root><Tooltip.Trigger type="button" aria-label={label} className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><InfoIcon size={13}/></Tooltip.Trigger><Tooltip.Portal><Tooltip.Positioner sideOffset={6} className="z-50"><Tooltip.Popup className="max-w-64 rounded-xl border border-border bg-popover px-3 py-2 text-xs leading-5 text-popover-foreground shadow-lg">{text}</Tooltip.Popup></Tooltip.Positioner></Tooltip.Portal></Tooltip.Root>;
+}
+export function PensionPanel({state,assetId}:{state:Awaited<ReturnType<typeof readPensions>>;assetId:string;editable?:boolean}){
  const tr=useT(),locale=useIntlLocale(),plan=state.plans.find(p=>p.id===assetId),s=state.statistics;
  if(!plan)return null;
  const label=(key:string)=>titleCaseLabel(tr(key),locale),money=(v:string|number)=>new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'}).format(Number(v)),summary=pensionPlanSummary(plan.plan),year=state.profile?.year??new Date().getUTCFullYear();
  const estimate=s&&state.profile?estimatePensionTaxRelief(state.profile.earnings,s.eligible,state.profile.year):null;
- const cards=(items:(string|number)[][])=><dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">{items.map(([name,value])=><div key={name} className="rounded-xl border border-border p-3"><dt className="text-[11px] text-muted-foreground">{label(String(name))}</dt><dd className="mt-1 font-mono text-sm">{money(value)}</dd></div>)}</dl>;
+ type Card={name:string;value:string|number|null;help:string};
+ const cards=(items:Card[],columns='lg:grid-cols-4')=><dl className={`grid grid-cols-2 gap-2 ${columns}`}>{items.map(({name,value,help})=><div key={name} className="min-w-0 rounded-xl border border-border px-3 py-2.5"><dt className="flex items-center justify-between gap-1 text-[11px] text-muted-foreground"><span>{label(name)}</span><MetricInfo label={label(name)} text={help}/></dt><dd className="mt-0.5 font-mono text-sm">{value===null?'—':money(value)}</dd></div>)}</dl>;
+ const reference=estimate?`${tr('Reference Band · Single Person')}: 20% ${tr('up to')} ${money(estimate.standardBand)}; 40% ${tr('above')}. ${tr('Estimate before tax credits; excludes employer contributions, USC and PRSI.')}`:tr('No verified tax band is available for this year.');
  const slices=s?[{label:'Contributed',value:s.eligible,color:'bg-primary'},{label:'Remaining',value:s.remaining,color:'bg-muted'}]:[];
- return <section className="premium-panel my-5 rounded-2xl p-4 sm:p-5"><h2 className="mb-4 text-base font-semibold">{label('Pension plan')}</h2>{editable?<PensionPlanSettings state={state} assetId={assetId}/>:<p className="text-xs text-muted-foreground">{plan.plan.provider}</p>}
- <div className="mb-3 mt-5 flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-sm font-medium">{label('Annual pension allowance')} · {year}</h3><span className="text-[11px] text-muted-foreground">{label('All your Irish pension plans')}</span></div>
- {s?<>{cards([['Your contributions this year',s.personal],['Employer contributions',s.employer],['Tax-relief contribution limit',s.cap],['Remaining to contribute',s.remaining]])}
- <div className="mt-4 rounded-xl border border-border p-4"><div className="mb-3 flex justify-between gap-3 text-xs"><span>{label('Annual limit used')}</span><span className="font-mono">{new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(s.usedPercent)}%</span></div><Tooltip.Provider delay={100}><div role="group" aria-label={tr('Annual limit used')} className="flex h-5 overflow-hidden rounded-full bg-muted">{slices.map(part=><Tooltip.Root key={part.label}><Tooltip.Trigger aria-label={`${label(part.label)}: ${money(part.value)}`} className={`${part.color} cursor-default hover:brightness-125 focus-visible:outline-2 focus-visible:outline-ring ${Number(part.value)>0?'min-w-1':''}`} style={{flex:Number(part.value)||0}}/><Tooltip.Portal><Tooltip.Positioner sideOffset={8} className="z-50"><Tooltip.Popup className="rounded-xl border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg"><p>{label(part.label)} · <span className="font-mono">{money(part.value)}</span></p><p className="mt-1 text-muted-foreground">{label('Tax Limit')} · {money(s.cap)}</p></Tooltip.Popup></Tooltip.Positioner></Tooltip.Portal></Tooltip.Root>)}</div></Tooltip.Provider>{Number(s.excess)>0?<p className="mt-2 text-xs text-destructive">{label('Above the annual limit')} · {money(s.excess)}</p>:null}</div>
- <div className="mt-5"><h3 className="mb-3 text-sm font-medium">{label('Contribution breakdown')}</h3>{cards([['Your regular contributions',s.employee],['Extra contributions · AVC',s.avc]])}</div>
- <div className="mt-5"><h3 className="mb-3 text-sm font-medium">{label('Estimated tax relief')}</h3><div className="rounded-xl border border-border p-3 sm:max-w-sm" title={tr('Estimate before tax credits, using the reference band shown.')}><p className="text-[11px] text-muted-foreground">{label('Estimated Tax Saving')}</p><p className="mt-1 font-mono text-lg">{estimate?money(estimate.amount):'—'}</p>{estimate?<p className="mt-2 text-[11px] text-muted-foreground">{label('Reference Band · Single Person')}: 20% {tr('up to')} {money(estimate.standardBand)} · 40% {tr('above')}</p>:null}</div></div></>:<Link href="/configuracao#financial-profile" className="text-xs text-primary underline">{tr('Complete your annual financial profile in EUR in Account Settings.')}</Link>}
- <div className="mt-5"><h3 className="mb-3 text-sm font-medium">{label('Recorded plan totals')}</h3>{cards([['Contributions since opening',summary.contributions],['Withdrawals',summary.withdrawals],['Recorded fees',summary.fees],['Investment result in EUR',summary.netResult]])}</div>
- </section>;
+ return <Tooltip.Provider delay={100}><section className="premium-panel my-4 rounded-2xl p-4 sm:p-5">
+ <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold">{label('Annual pension allowance')} · {year}</h2><span className="text-[11px] text-muted-foreground">{label('All your Irish pension plans')}</span></div>
+ {s?<>{cards([
+ {name:'Your Contributions',value:s.personal,help:tr('Your regular contributions and AVCs in this tax year.')},
+ {name:'Employer',value:s.employer,help:tr('Company contributions this year; excluded from your personal tax-relief limit.')},
+ {name:'Tax Limit',value:s.cap,help:tr('Maximum personal contributions eligible for relief, based on age and eligible annual income.')},
+ {name:'Remaining',value:s.remaining,help:tr('Personal contributions still available within this year’s tax-relief limit.')},
+ ])}
+ <div className="mt-3 rounded-xl border border-border p-3"><div className="mb-2 flex justify-between gap-3 text-xs"><span>{label('Annual limit used')}</span><span className="font-mono">{new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(s.usedPercent)}%</span></div><div role="group" aria-label={tr('Annual limit used')} className="flex h-5 overflow-hidden rounded-full bg-muted">{slices.map(part=><Tooltip.Root key={part.label}><Tooltip.Trigger aria-label={`${label(part.label)}: ${money(part.value)}`} className={`${part.color} cursor-default hover:brightness-125 focus-visible:outline-2 focus-visible:outline-ring ${Number(part.value)>0?'min-w-1':''}`} style={{flex:Number(part.value)||0}}/><Tooltip.Portal><Tooltip.Positioner sideOffset={8} className="z-50"><Tooltip.Popup className="rounded-xl border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">{label(part.label)} · <span className="font-mono">{money(part.value)}</span></Tooltip.Popup></Tooltip.Positioner></Tooltip.Portal></Tooltip.Root>)}</div><dl className="mt-2 grid grid-cols-1 gap-1 text-[11px] sm:grid-cols-3">{[['Contributed',s.eligible],['Tax Limit',s.cap],['Remaining',s.remaining]].map(([name,value])=><div key={name} className="flex flex-wrap justify-between gap-x-2 sm:block"><dt className="text-muted-foreground">{label(name)}</dt><dd className="font-mono">{money(value)}</dd></div>)}</dl>{Number(s.excess)>0?<p className="mt-2 text-xs text-destructive">{label('Above the annual limit')} · {money(s.excess)}</p>:null}</div>
+ <div className="mt-3">{cards([
+ {name:'Regular Contributions',value:s.employee,help:tr('Your normal payroll contributions this tax year.')},
+ {name:'AVC',value:s.avc,help:tr('Your extra voluntary contributions, in addition to normal payroll contributions.')},
+ {name:'Estimated Tax Saving',value:estimate?.amount??null,help:reference},
+ ],'sm:grid-cols-3')}</div></>:<Link href="/configuracao#financial-profile" className="text-xs text-primary underline">{tr('Complete your annual financial profile in EUR in Account Settings.')}</Link>}
+ <div className="mt-4"><h3 className="mb-2 text-xs font-medium">{label('Recorded plan totals')}</h3>{cards([
+ {name:'Contributions',value:summary.contributions,help:tr('Personal and company money added since the opening balance; excludes investment gains.')},
+ {name:'Withdrawals',value:summary.withdrawals,help:tr('Recorded money taken out of this plan.')},
+ {name:'Plan Costs',value:summary.fees,help:tr('Recorded fund or provider charges, not Income Tax. Costs already included in a balance are not deducted again.')},
+ {name:'Investment Result',value:summary.netResult,help:tr('Recorded balance minus net contributions, in EUR; includes only gains or losses evidenced by recorded balances.')},
+ ])}</div>
+ </section></Tooltip.Provider>;
 }

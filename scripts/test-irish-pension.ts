@@ -37,6 +37,7 @@ async function main(){
    const accountAfter=await readAccountFinancialProfile();assert.equal(accountAfter.profile?.currency,'EUR');assert.equal(accountAfter.profile?.earnings,'50000.00');
    await assert.rejects(()=>saveAccountFinancialProfile({age:36,earnings:'50000',currency:'EUR',expectedRevision:null}),/profile changed/);
    const key=randomUUID(),input={portfolioId:portfolio.id,requestId:key,name:'Company pension',provider:'Example',planType:'workplace-unconfirmed',day:'2026-01-05',balance:'10000',age:35,earnings:'50000'};
+   await assert.rejects(()=>createPension({...input,requestId:randomUUID(),planType:'prsa'}));
    const created=await createPension(input);await createPension(input);assert.equal(await db!.asset.count({where:{userId:user.id}}),1);
    const event={portfolioId:portfolio.id,requestId:randomUUID(),assetId:created.id,day:'2026-01-10',kind:'contribution',employee:'250',avc:'2000',employer:'300',bonusNotIncluded:'2000',note:'Bonus AVC'};
    await addPensionEvent(event);await addPensionEvent(event);
@@ -106,6 +107,7 @@ async function main(){
    const valued=(await readPensions()).plans.find(p=>p.id===created.id)!.plan.events.find(e=>e.id===valuation.id)!;assert.equal(valued.fee,'12.34');assert.equal(Number(valued.balance),0,'Editing valuation fee must not subtract from the reported balance again');
    const feeGains=await getPortfolioGains(new Date('2026-02-01'),6.12345678,'EUR');assert.ok(Math.abs([...feeGains.recordedTotals].find(([key])=>key.endsWith(created.id))![1].commission!-13.34)<.001,'Recorded fees must include the valuation fee at its captured FX.');
    const planToRemove=(await readPensions()).plans.find(p=>p.name==='Second plan')!;
+   await assert.rejects(()=>updatePensionPlan({portfolioId:portfolio.id,assetId:planToRemove.id,requestId:randomUUID(),expectedRevision:planToRemove.revision,name:'Second plan',provider:'Other provider',planType:'occupational-dc',retirementAge:60}),/cannot be changed/);
    await updatePensionPlan({portfolioId:portfolio.id,assetId:planToRemove.id,requestId:randomUUID(),expectedRevision:planToRemove.revision,name:'Second plan',provider:'Other provider',planType:'prsa',retirementAge:60});
    await assert.rejects(()=>addPensionEvent({portfolioId:portfolio.id,assetId:planToRemove.id,requestId:randomUUID(),day:'2026-02-05',kind:'withdrawal',amount:'1'}),/planned retirement age/);
    await assert.rejects(()=>updatePensionPlan({portfolioId:portfolio.id,assetId:planToRemove.id,requestId:randomUUID(),expectedRevision:planToRemove.revision,name:'Overwrite stale',provider:'Other',planType:'prsa',retirementAge:60}),/changed/);
@@ -121,7 +123,7 @@ async function main(){
   },portfolio.id);
   await runAsUser(registered.user.id,async()=>{
    const registeredPortfolio=await db!.portfolio.findFirstOrThrow({where:{userId:registered.user.id}});
-   const created=await createPension({portfolioId:registeredPortfolio.id,requestId:randomUUID(),name:'Empty plan',provider:'Example',planType:'prsa',retirementAge:60,day:'2026-01-05'});
+   const created=await createPension({portfolioId:registeredPortfolio.id,requestId:randomUUID(),name:'Empty plan',provider:'Example',planType:'occupational-dc',retirementAge:60,day:'2026-01-05'});
    assert.equal((await db!.position.findFirstOrThrow({where:{assetId:created.id}})).quantity.toFixed(),'0');
    await addPensionEvent({portfolioId:registeredPortfolio.id,assetId:created.id,requestId:randomUUID(),day:'2026-01-10',kind:'contribution',employee:'100',avc:'20',employer:'80'});
    assert.equal((await readPensions()).statistics?.personal,'120.00');

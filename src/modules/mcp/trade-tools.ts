@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import { getUserDb } from "@/lib/user-db";
+import { currentPortfolioId, getUserDb } from "@/lib/user-db";
 import { addPosition, MonthEditError, type NewAssetInput } from "@/modules/portfolio/application/month-editing";
 import { cashEnabled, cashFunding } from "@/modules/portfolio/application/cash";
 import { ensureDatedMonth } from "@/modules/portfolio/application/month-rollover";
@@ -11,7 +11,7 @@ import { CurrencyRequiredError } from "@/modules/portfolio/domain/currency-setti
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value && value >= "2000-01-01" && value <= new Date().toISOString().slice(0,10));
 const amount = z.string().max(48).refine(value => { try { return cashDecimal(value).gte(0); } catch { return false; } });
 export const mcpTradeInput = z.object({
-  requestId: z.string().uuid(), assetId: z.string().uuid().optional(),
+  portfolioId:z.string().uuid().optional(), requestId: z.string().uuid(), assetId: z.string().uuid().optional(),
   market: z.enum(["crypto","us-market","eu-market","br-market"]).optional(), ticker: z.string().trim().min(1).max(120).optional(),
   side: z.enum(["BUY","SELL"]), date: day, currency: z.enum(CASH_CURRENCIES),
   quantity: amount.refine(value => cashDecimal(value).gt(0)), price: amount.refine(value => cashDecimal(value).gt(0)), commission: amount,
@@ -19,6 +19,7 @@ export const mcpTradeInput = z.object({
 }).refine(value => Boolean(value.assetId) !== Boolean(value.market && value.ticker), "Choose an owned assetId or an explicit market and ticker.");
 export async function recordMcpTrade(input: z.infer<typeof mcpTradeInput>) {
   const data = mcpTradeInput.parse(input), db = (await getUserDb())!;
+  if(data.portfolioId&&data.portfolioId!==await currentPortfolioId())throw new MonthEditError("Choose the authorized portfolio for this trade.");
   if (!await cashEnabled(db)) throw new MonthEditError("Enable cash in the application before recording trades through MCP.");
   const hash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
   const prior = await db.positionTransaction.findFirst({ where: { id: data.requestId }, select: { note: true, occurredOn: true } });

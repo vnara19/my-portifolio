@@ -1,3 +1,4 @@
+export const ALL_PORTFOLIOS_SCOPE = "portfolio:all";
 export const PORTFOLIO_WRITE_SCOPE = "portfolio:write";
 export const PORTFOLIO_READ_SCOPE = "portfolio:read";
 export function mcpResource() {

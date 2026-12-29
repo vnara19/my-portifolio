@@ -15,7 +15,8 @@ test('pension tax estimate applies progressive bands rather than assuming all re
  assert.equal(estimatePensionTaxRelief('40000','6000',2026)?.amount,'1200.00');
  assert.equal(estimatePensionTaxRelief('44000','0',2026)?.amount,'0.00');
  assert.equal(estimatePensionTaxRelief('1000','2000',2026)?.amount,'200.00');
- assert.equal(estimatePensionTaxRelief('60000','6000',2027),null,'No future tax band is invented.');
+ assert.equal(estimatePensionTaxRelief('60000','6000',2028),null,'No future tax band is invented.');
+ assert.equal(estimatePensionTaxRelief('50000','10000',2027)?.amount,'2700.00');
  assert.equal(estimatePensionTaxRelief('60000','10000',2026,'53000')?.amount,'3400.00');
 });
 test('all class views use distinct stable colors regardless of amount/order and language',()=>{

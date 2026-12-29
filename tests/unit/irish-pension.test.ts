@@ -81,3 +81,14 @@ test('pension CSV rejects mixed units, unsupported currency, excess fees and mis
 });
 
 test('the last provider update on the same day determines the closing balance',()=>{const entries=[event({id:'open',kind:'opening',balance:'1000',revision:'1'}),event({id:'z',kind:'valuation',balance:'1100',day:'2026-01-06',revision:'2'}),event({id:'a',kind:'valuation',balance:'1200',day:'2026-01-06',revision:'3'})];assert.equal(pensionLedger(entries).at(-1)?.balance,'1200.00');});
+
+test('both localized seven-column examples cover every pension movement with valid EUR amounts',async()=>{
+ const {transactionExample,transactionRows,csvRecords,fileRowIssue,TRANSACTION_DOWNLOAD_HEADERS}=await import('@/modules/portfolio/domain/transaction-file');
+ const {PENSION_FILE_SIDES}=await import('@/modules/portfolio/domain/pension-file');
+ for(const locale of ['en','pt-BR'] as const){
+  const records=csvRecords(transactionExample(locale));assert.deepEqual(records[0],TRANSACTION_DOWNLOAD_HEADERS);
+  const rows=transactionRows(records).filter(row=>row.symbol.startsWith('PENSION:'));
+  assert.deepEqual(new Set(rows.map(row=>row.side)),new Set(PENSION_FILE_SIDES));
+  for(const row of rows){assert.equal(row.currency,'EUR');assert.equal(row.price,'1');assert.equal(fileRowIssue(row),null,`${locale}: ${row.side}`);}
+ }
+});
