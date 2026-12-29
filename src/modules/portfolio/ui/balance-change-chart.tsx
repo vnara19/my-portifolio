@@ -1,7 +1,8 @@
 "use client";
+import {formatChartMonth} from '../presentation/chart-date';
 import { useFormatters } from "@/lib/i18n/formatters";
 
-import { useT } from "@/lib/i18n/provider";
+import { useT,useIntlLocale } from "@/lib/i18n/provider";
 
 import { usePositionMoney } from "./position-money-context";
 
@@ -36,13 +37,13 @@ const PERIODS = CHART_PERIODS;
 export function BalanceChangeChart({
   slots,
   selectedMonth,
-  scope,
+  scope,recordedOnly=false,
 }: {
   slots: HistorySlot[];
   selectedMonth: string;
-  scope: "account" | "all";
+  scope: "account" | "all";recordedOnly?:boolean;
 }) {
- const { monthLabel } = useFormatters();
+ const locale=useIntlLocale(),monthLabel=(key:string)=>formatChartMonth(key,locale);
  const { formatPercent } = useFormatters();
 
  const tr = useT();
@@ -87,9 +88,9 @@ export function BalanceChangeChart({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
       <ul aria-label={tr("Legend")} className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span className="size-2.5 rounded-[3px] bg-chart-up" />{tr("Return")}</li>
+          <span className="size-2.5 rounded-[3px] bg-chart-up" />{tr(recordedOnly?"Recorded Result":"Return")}</li>
         <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span className="size-2.5 rounded-[3px] bg-chart-down" />{tr("Negative return")}</li>
+          <span className="size-2.5 rounded-[3px] bg-chart-down" />{tr(recordedOnly?"Negative Recorded Result":"Negative return")}</li>
         <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <span className="size-2.5 rounded-[3px] bg-foreground/30" />{tr("Contributions and withdrawals")}</li>
         {hasMixed ? (
@@ -170,7 +171,7 @@ export function BalanceChangeChart({
                         <div className="mt-2 space-y-0.5 text-[10px]">
                           <p className="flex justify-between gap-4 text-muted-foreground">{tr("Contributions and withdrawals") + " "}<span className="font-mono text-foreground">{formatSignedBrl(row.flow)}</span>
                           </p>
-                          <p className="flex justify-between gap-4 text-muted-foreground">{tr("Return") + " "}<span className="font-mono text-foreground">{formatSignedBrl(row.income ?? 0)}</span>
+                          <p className="flex justify-between gap-4 text-muted-foreground">{tr(recordedOnly?"Recorded Result":"Return") + " "}<span className="font-mono text-foreground">{formatSignedBrl(row.income ?? 0)}</span>
                           </p>
                         </div>
                       ) : null}
@@ -189,7 +190,7 @@ export function BalanceChangeChart({
               <Cell key={row.month} fill="var(--foreground)" fillOpacity={row.month === selectedMonth ? 0.42 : 0.2} />
             ))}
           </Bar>
-          <Bar dataKey="income" name={tr("Return")} stackId="change" maxBarSize={28}>
+          <Bar dataKey="income" name={tr(recordedOnly?"Recorded Result":"Return")} stackId="change" maxBarSize={28}>
             {rows.map((row) => (
               <Cell
                 key={row.month}

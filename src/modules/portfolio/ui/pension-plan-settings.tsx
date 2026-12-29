@@ -7,7 +7,7 @@ import {useT} from '@/lib/i18n/provider';
 import {updatePensionPlanAction} from '@/app/actions/irish-pension';
 import type {readPensions} from '../application/irish-pension';
 import {InlineTransactionCell} from './inline-transaction-cell';
-import {pensionPlanTypes} from './pension-dialog';
+import {pensionPlanTypes} from '../presentation/pension-plan-labels';
 import {secondaryButtonClass,primaryButtonClass} from './edit-dialogs';
 export function PensionPlanSettings({state,assetId}:{state:Awaited<ReturnType<typeof readPensions>>;assetId:string}){
  const tr=useT(),router=useRouter(),plan=state.plans.find(p=>p.id===assetId)!,[editing,setEditing]=useState(false),[type,setType]=useState(plan.plan.planType),[busy,setBusy]=useState(false),[error,setError]=useState('');

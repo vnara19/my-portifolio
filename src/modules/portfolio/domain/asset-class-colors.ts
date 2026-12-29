@@ -1,0 +1,4 @@
+/** Stable class identities shared by filters, holdings and allocation charts. */
+export const ASSET_CLASS_COLORS={cash:'#56b4e9',crypto:'#f4a340',fixed:'#35bd91',equities:'#e6d95c',commodities:'#ed84ad',pension:'#a995ff'} as const;
+const aliases:Record<string,string>={Cash:ASSET_CLASS_COLORS.cash,Caixa:ASSET_CLASS_COLORS.cash,Cryptocurrency:ASSET_CLASS_COLORS.crypto,Cripto:ASSET_CLASS_COLORS.crypto,Cryptocurrencies:ASSET_CLASS_COLORS.crypto,'Fixed Income':ASSET_CLASS_COLORS.fixed,'Renda Fixa':ASSET_CLASS_COLORS.fixed,Equities:ASSET_CLASS_COLORS.equities,'Renda Variável':ASSET_CLASS_COLORS.equities,Commodities:ASSET_CLASS_COLORS.commodities,Reserva:ASSET_CLASS_COLORS.commodities,Pension:ASSET_CLASS_COLORS.pension,Previdência:ASSET_CLASS_COLORS.pension,'Pension Plan':ASSET_CLASS_COLORS.pension};
+export function assetClassColor(label:string){return aliases[label]??null;}

@@ -8,7 +8,7 @@ const expand = tv({base:"grid size-6 shrink-0 place-items-center rounded-md text
 /** Cash and security rows share the same fixed icon slots and wrapping name. */
 export function HoldingIdentity({color,classLabel,icon,ticker,name}:{color:string;classLabel:string;icon:ReactNode;ticker?:string|null;name:string}) {
  return <span data-holding-identity className={identity()}>
-  <span aria-hidden="true" title={classLabel} className="flex h-6 w-2 shrink-0 items-center"><span className="size-2 rounded-full" style={{backgroundColor:color}}/></span>
+  <span aria-hidden="true" title={classLabel} className="flex h-6 w-2.5 shrink-0 items-center"><span className="size-2.5 rounded-full" style={{backgroundColor:color}}/></span>
   <span className="size-5 shrink-0">{icon}</span>
   {ticker?<span className="shrink-0 rounded bg-muted px-1.5 font-mono font-normal">{ticker}</span>:null}
   <span className="min-w-32 break-words">{name}</span>

@@ -2207,3 +2207,9 @@ share dated public FX lookups. The final cash replay and ownership/quantity chec
 remain mandatory. Whole owned histories round-trip with their original records
 and valuations, while new rows use normal domain rules. Shared quotes cannot be
 supplied by the spreadsheet. Existing JSON backups remain compatible.
+
+## New asset product coverage
+
+Every added product must undergo the cross-surface review in
+[asset product coverage](asset-product-coverage.md), including all distribution
+views, charts, class colors, records and transaction-file compatibility.

@@ -415,7 +415,7 @@ export function PositionsWorkspace({
                     : "border-border bg-card/60 text-muted-foreground hover:text-foreground",
                 )}
               >
-                <span className="size-2 rounded-full" style={{ backgroundColor: categoryColor(assetClass) }} />
+                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(assetClass) }} />
                 {tr(englishLabel(assetClass))}
               </button>
             );

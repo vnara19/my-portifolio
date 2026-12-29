@@ -1,4 +1,5 @@
 "use client";
+import {formatChartDay,formatChartAxis} from '../presentation/chart-date';
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
@@ -16,7 +17,7 @@ import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceL
 import { cn } from "@/lib/utils";
 import { monthFromKey } from "@/modules/portfolio/domain/position-history";
 
-import { formatUsd, monthLabel } from "@/modules/portfolio/presentation/position-page";
+import { formatUsd } from "@/modules/portfolio/presentation/position-page";
 import { portfolioQuoteHistory, type PriceHistory, type PricePoint } from "@/modules/quotes/domain/price-history";
 import { useTouchTooltip } from "@/modules/portfolio/ui/use-touch-tooltip";
 
@@ -33,7 +34,7 @@ type PriceRow = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const dayFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric" });
+
 
 
 export function AssetPriceChart({
@@ -55,6 +56,7 @@ export function AssetPriceChart({
  const { formatPercent } = useFormatters();
 
  const intl = useIntlLocale();
+ const dayFormat={format:(date:Date)=>formatChartDay(date.toISOString(),intl)};
 
  const tr = useT();
 
@@ -134,7 +136,7 @@ export function AssetPriceChart({
         {averagePriceBrl !== null && activeCurrency === "BRL" ? (
           <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <span className="w-3.5 border-t border-dashed border-[#a78bfa]" />
-            {averageLabel}
+            {tr(averageLabel)}
           </li>
         ) : null}
         {visibleMarkers.length > 0 ? (
@@ -155,7 +157,7 @@ export function AssetPriceChart({
               domain={domain}
               ticks={ticks}
               tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-              tickFormatter={(value: number) => new Intl.DateTimeFormat(intl,{timeZone:'UTC',...(domain[1]-domain[0]<=90*DAY_MS?{day:'2-digit' as const,month:'short' as const}:{month:'short' as const,year:'2-digit' as const})}).format(new Date(value))}
+              tickFormatter={(value: number) => formatChartAxis(value,intl,domain[1]-domain[0])}
               tickLine={false}
             />
             <YAxis
@@ -187,7 +189,7 @@ export function AssetPriceChart({
                 strokeOpacity={1}
                 strokeDasharray="5 4"
                 ifOverflow="extendDomain"
-                shape={({x1,y1,x2,y2}:{x1:number;y1:number;x2:number;y2:number})=><g tabIndex={0} role="button" aria-label={`${averageLabel}: ${format(averagePriceBrl)}`} className="outline-none focus-visible:stroke-foreground" onMouseEnter={()=>{if(!touch.isTouch())setHovered({average:true});}} onMouseLeave={()=>setHovered(null)} onFocus={()=>setHovered({average:true})} onBlur={()=>setHovered(null)} onTouchStart={()=>setHovered({average:true})} onTouchEnd={()=>setHovered(null)} onKeyDown={event=>{if(event.key==='Escape')setHovered(null);}}>
+                shape={({x1,y1,x2,y2}:{x1:number;y1:number;x2:number;y2:number})=><g tabIndex={0} role="button" aria-label={`${tr(averageLabel)}: ${format(averagePriceBrl)}`} className="outline-none focus-visible:stroke-foreground" onMouseEnter={()=>{if(!touch.isTouch())setHovered({average:true});}} onMouseLeave={()=>setHovered(null)} onFocus={()=>setHovered({average:true})} onBlur={()=>setHovered(null)} onTouchStart={()=>setHovered({average:true})} onTouchEnd={()=>setHovered(null)} onKeyDown={event=>{if(event.key==='Escape')setHovered(null);}}>
                   <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={14} pointerEvents="stroke"/>
                   <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#a78bfa" strokeDasharray="5 4" pointerEvents="none"/>
                 </g>}
@@ -248,7 +250,7 @@ export function AssetPriceChart({
             {hovered.marker.quantity!==null?<p>{tr("Quantity:") + " "}<span className="font-mono">{new Intl.NumberFormat(intl,{maximumFractionDigits:8}).format(hovered.marker.quantity)}</span></p>:null}
             <p>{tr("Execution price:") + " "}<span className="font-mono">{format(hovered.marker.unitPriceBrl)}</span></p>
             {hovered.marker.amountBrl!==null?<p>{hovered.marker.kind==='CONTRIBUTION'?tr("Total paid"):tr("Proceeds")}: <span className="font-mono">{formatBrl(hovered.marker.amountBrl)}</span></p>:null}
-          </>:<><p className="text-[#a78bfa]">{averageLabel}</p><p className="font-mono">{averagePriceBrl===null?'—':format(averagePriceBrl)}</p></>}
+          </>:<><p className="text-[#a78bfa]">{tr(averageLabel)}</p><p className="font-mono">{averagePriceBrl===null?'—':format(averagePriceBrl)}</p></>}
         </div> : null}
       </div>
 
@@ -265,7 +267,7 @@ export function AssetPriceChart({
           {tableRows.map((row) => (
             <tr key={row.point.day}>
               <th scope="row">{dayFormat.format(new Date(row.t))}</th>
-              <td>{pointLabel(row.point)}</td>
+              <td>{pointLabel(row.point,tr)}</td>
               <td>{format(row.value!)}</td>
             </tr>
           ))}
@@ -349,7 +351,6 @@ function timeTicks(start: number, end: number) {
   return ticks;
 }
 
-function pointLabel(point: PricePoint) {
-  if(point.source==='daily')return `Market price on ${dayFormat.format(new Date(point.t))}`;
-  return point.open ? `Latest quote for ${monthLabel(point.month)}` : `Closing price for ${monthLabel(point.month)}`;
+function pointLabel(point: PricePoint,tr:ReturnType<typeof useT>) {
+  return tr(point.source==='daily'?'Market Price':point.open?'Latest Quote':'Closing Price');
 }

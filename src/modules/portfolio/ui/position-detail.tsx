@@ -77,17 +77,18 @@ export type PositionEditing = {
   catalog: EditingCatalog;
 };
 
-export function PositionDetail(props: {pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;history: PositionHistoryView | null; editing: PositionEditing | null; composition?: Omit<GainComposition, "historicalReferences"> | null}) {
+export function PositionDetail(props: {pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;pensionBalanceChart?:React.ReactNode;history: PositionHistoryView | null; editing: PositionEditing | null; composition?: Omit<GainComposition, "historicalReferences"> | null}) {
   return <PositionMoneyProvider currency={props.history?.displayCurrency ?? "BRL"}><PositionDetailContent {...props} /></PositionMoneyProvider>;
 }
 function PositionDetailContent({
   pensionPanel,
   pensionComposition,
+  pensionBalanceChart,
   history: storedHistory,
   editing,
   composition,
 }: {
-  pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;
+  pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;pensionBalanceChart?:React.ReactNode;
   history: PositionHistoryView | null;
   editing: PositionEditing | null;
   composition?: Omit<GainComposition, "historicalReferences"> | null;
@@ -373,6 +374,7 @@ function PositionDetailContent({
         </div>
       </section>
 
+      {pensionBalanceChart}
       {history.prices && chartSymbol ? (
         <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-7" aria-labelledby="asset-price-title">
           <h2 id="asset-price-title" className="text-base font-semibold tracking-[-0.025em]">
@@ -403,14 +405,14 @@ function PositionDetailContent({
         </section>
       ) : null}
 
-      {!pensionPanel?<div className="mt-6 grid grid-cols-1 gap-6 [&>*]:min-w-0">
+      <div className="mt-6 grid grid-cols-1 gap-6 [&>*]:min-w-0">
         <section className="premium-panel rounded-[24px] p-5 sm:p-7" aria-labelledby="balance-change-title">
           <h2 id="balance-change-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Monthly Balance Change")}</h2>
           <div className="mt-5">
-            <BalanceChangeChart slots={slots} selectedMonth={history.selectedMonth} scope={scope} />
+            <BalanceChangeChart recordedOnly={Boolean(pensionPanel)} slots={slots} selectedMonth={history.selectedMonth} scope={scope} />
           </div>
         </section>
-      </div>:null}
+      </div>
 
 
 
@@ -700,7 +702,7 @@ function PositionKpis({
 
 function averagePriceLabel(costSource: PositionSummary["costSource"], dollarBalance: boolean) {
   const subject = dollarBalance ? "Average Exchange Rate" : "Average Price";
-  return costSource === "known" ? `${subject} at purchase` : costSource === "opening" ? `${subject} with opening balance` : `${subject} (estimated)`;
+  return costSource === "known" ? `${subject} at Purchase` : costSource === "opening" ? `${subject} with Opening Balance` : `${subject} (Estimated)`;
 }
 
 function PriceHistoryNotice({ state }: { state: PositionHistoryView["history"] }) {

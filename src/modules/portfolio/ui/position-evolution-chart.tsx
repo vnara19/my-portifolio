@@ -1,7 +1,8 @@
 "use client";
 import { useFormatters } from "@/lib/i18n/formatters";
 
-import { useT } from "@/lib/i18n/provider";
+import {formatChartMonth} from "../presentation/chart-date";
+import { useT,useIntlLocale } from "@/lib/i18n/provider";
 
 import type { PriceHistory } from '@/modules/quotes/domain/price-history';
 import type { PositionTransactionView } from '../application/get-position-history';
@@ -18,7 +19,7 @@ import { Area, AreaChart, Line, ReferenceArea, ReferenceLine, ResponsiveContaine
 import { cn } from "@/lib/utils";
 import type { HistorySlot } from "@/modules/portfolio/domain/position-history";
 
-import { monthLabel } from "@/modules/portfolio/presentation/position-page";
+
 import { useTouchTooltip } from "@/modules/portfolio/ui/use-touch-tooltip";
 
 type EvolutionRow = {
@@ -48,13 +49,13 @@ export function PositionEvolutionChart({
 
   scopeLabel: "account" | "all";
 }) {
- const tr = useT();
+ const tr = useT(),locale=useIntlLocale();
 
  const { formatBrl } = usePositionMoney();
 
   const touch = useTouchTooltip();
 
-  const { rows, bridges, missingRuns, defaultEnd } = useMemo(() => buildRows(slots, selectedMonth), [slots, selectedMonth]);
+  const { rows, bridges, missingRuns, defaultEnd } = useMemo(() => buildRows(slots, selectedMonth,locale), [slots, selectedMonth,locale]);
   const selectedSlot=slots.find(slot=>slot.month===selectedMonth&&slot.kind==='present');
   const returns=useMemo(()=>Object.fromEntries(PRESETS.map(preset=>[preset.key,positionTrailingHistory(prices,transactions,asOf??'',selectedSlot?.kind==='present'?selectedSlot.quantity:null,priceUnitScale,preset.key)])) as Record<ChartPeriod,ReturnType<typeof positionTrailingHistory>>,[prices,transactions,asOf,selectedSlot,priceUnitScale]);
   const [selectedPeriod, setSelectedPeriod] = useState<ChartPeriod>("all");
@@ -250,7 +251,7 @@ export function PositionEvolutionChart({
   );
 }
 
-function buildRows(slots: HistorySlot[], selectedMonth: string) {
+function buildRows(slots: HistorySlot[], selectedMonth: string,locale:string) {
   const firstIndex = slots.findIndex((slot) => slot.kind === "present");
 
   if (firstIndex === -1) {
@@ -259,7 +260,7 @@ function buildRows(slots: HistorySlot[], selectedMonth: string) {
 
   const rows: EvolutionRow[] = slots.slice(firstIndex).map((slot) => ({
     month: slot.month,
-    label: monthLabel(slot.month),
+    label: formatChartMonth(slot.month,locale),
     slot,
     value: slot.kind === "present" ? slot.valueBrl : null,
     applied: slot.kind === "present" ? slot.appliedBrl : null,

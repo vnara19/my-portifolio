@@ -6,10 +6,11 @@ import Link from 'next/link';
 import {Picker} from '@/components/ui/picker';
 import {useT} from '@/lib/i18n/provider';
 import {readPensionsAction,createPensionAction,addPensionEventAction,editPensionEventAction,updatePensionPlanAction} from '@/app/actions/irish-pension';
+import {pensionPlanTypes} from '../presentation/pension-plan-labels';
 import {Field,backdropClass,centeredPopupClass,inputClass,primaryButtonClass,secondaryButtonClass} from './edit-dialogs';
 type State=Awaited<ReturnType<typeof readPensionsAction>>;
 type Mode='create'|'contribution'|'valuation'|'withdrawal'|'fee'|'settings';
-export const pensionPlanTypes=[['workplace-unconfirmed','Workplace plan · type to confirm'],['occupational-dc','Occupational defined contribution'],['prsa','PRSA'],['prsa-avc','PRSA AVC']] as const;
+export {pensionPlanTypes} from '../presentation/pension-plan-labels';
 export function PensionDialog({onClose,assetId,initialMode='contribution',eventId}:{onClose:()=>void;assetId?:string;initialMode?:Mode;eventId?:string}){
  const tr=useT(),router=useRouter(),today=new Date().toISOString().slice(0,10);
  const [state,setState]=useState<State|null>(null),[mode,setMode]=useState<Mode>(initialMode),[busy,setBusy]=useState(false),[error,setError]=useState(''),[eventRevision,setEventRevision]=useState(''),[eventKind,setEventKind]=useState(''),[id]=useState(()=>crypto.randomUUID());

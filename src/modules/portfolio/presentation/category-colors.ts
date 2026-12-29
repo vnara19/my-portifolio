@@ -1,3 +1,4 @@
+import {assetClassColor} from '../domain/asset-class-colors';
 import { englishLabel } from "@/lib/english-labels";
 
 
@@ -76,6 +77,8 @@ const FALLBACK_COLORS = [OKABE_ITO.blue, OKABE_ITO.vermillion, OKABE_ITO.purple,
 export const UNCLASSIFIED_COLOR = "#6b7280";
 
 export function categoryColor(label: string) {
+  const semantic=assetClassColor(label);
+  if(semantic)return semantic;
   if (CATEGORY_COLORS[label]) {
     return CATEGORY_COLORS[label];
   }
