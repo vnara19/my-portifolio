@@ -452,3 +452,10 @@ all-time Treasury origin downloads, benchmark enrichment and sold-holding expans
 Public close results remain cached; no financial records or quote refresh policies
 are changed. The removed quote-strip service and its standalone index reads have
 no remaining callers; holdings valuation and the selected benchmark are retained.
+
+Overall sector distribution also consumes the published fixed-income sector
+breakdown already obtained for bond funds. It replaces only fully unknown sector
+exposure, respects publication dates and preserves an undisclosed remainder.
+Contractual debt families are available as bond categories, never fabricated
+company industries. Pension underlying composition remains unavailable unless
+explicitly provided.

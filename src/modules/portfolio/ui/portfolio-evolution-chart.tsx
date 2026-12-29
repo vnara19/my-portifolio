@@ -85,7 +85,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
   const unavailable=isPerformance&&data.some(p=>p.portfolio===null);
   const format=(value:number)=>isPerformance?`${value.toLocaleString("en-GB",{maximumFractionDigits:2})}%`:formatCurrency(value,currency);
   return <div data-testid="portfolio-change-chart">
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
       <div role="group" aria-label={tr("Portfolio chart view")} className="portfolio-chart-modes flex max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card/60 p-1">
         {MODES.map(m=><button key={m.key} type="button" aria-pressed={mode===m.key} onClick={()=>setMode(m.key)} className={cn("rounded-lg px-3 py-1.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",mode===m.key?"bg-primary text-primary-foreground":"text-muted-foreground hover:text-foreground")}>{tr(m.label)}</button>)}
       </div>

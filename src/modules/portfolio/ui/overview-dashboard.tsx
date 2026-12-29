@@ -52,7 +52,7 @@ export async function OverviewDashboard({ overview, performance, benchmark, ledg
           <h2 id="evolution-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Portfolio Change")}</h2>
         </div>
 
-        <div className="mt-5">
+        <div className="mt-2">
           <PortfolioEvolutionChart
             eurUsd={1}
             observations={performance}

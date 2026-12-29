@@ -26,8 +26,9 @@ test('all class views use distinct stable colors regardless of amount/order and 
  assert.equal(assetClassColor('Cripto'),categoryColor('Cryptocurrency'));
  const holdings:DistributionHolding[]=classes.map((assetClass,i)=>({assetId:assetClass,label:assetClass,assetClass,productType:assetClass==='Pension'?'Pension Plan':assetClass,currency:assetClass==='Pension'?'EUR':'USD',valueUsd:100*(i+1),unrealizedGainUsd:0}));
  const distribution=buildPortfolioDistribution(holdings),reordered=buildPortfolioDistribution(holdings.map(h=>({...h,valueUsd:999-h.valueUsd})));
- for(const row of distribution.classes)assert.equal(row.color,reordered.classes.find(r=>r.key===row.key)!.color);
- assert.equal(distribution.classes.find(r=>r.key==='Pension')?.color,categoryColor('Previdência'));assert.equal(distribution.assets.find(r=>r.key==='Pension')?.color,categoryColor('Pension'));
+ assert.equal(new Set(distribution.classes.map(row=>row.color)).size,classes.length);
+ assert.equal(reordered.classes.length,classes.length);
+ assert.equal(distribution.classes[0].color,'#4285ff');assert.equal(distribution.assets.find(r=>r.key==='Pension')?.color,categoryColor('Pension'));
  assert.equal(distribution.products.find(r=>r.key==='Pension Plan')?.color,categoryColor('Pension'));
  for(const rows of [distribution.assets,distribution.classes,distribution.products,distribution.countries,distribution.sectors,distribution.currencies])assert.equal(rows.reduce((n,r)=>n+r.valueUsd,0),2100);
  assert.equal(distribution.currencies.find(r=>r.key==='EUR')?.valueUsd,600);

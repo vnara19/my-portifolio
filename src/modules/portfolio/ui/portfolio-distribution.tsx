@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PortfolioDistribution, DistributionRow } from "../domain/portfolio-distribution";
 import { buildPortfolioDistribution } from "../domain/portfolio-distribution";
 import type { SectorExposure } from "../domain/sector-exposure";
+import {distributionLabelBox} from "../presentation/distribution-label-layout";
 import { displayMaturityDate } from "../presentation/position-display";
 
 import { cn } from "@/lib/utils";
@@ -50,13 +51,13 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
     void load();const timer=setInterval(()=>{if(document.visibilityState==="visible")void load();},60*60_000);
     return()=>{controller.abort();clearInterval(timer);};
   },[view,asOf,symbols,stocks]);
-  const liveSectors=live&&live.asOf===asOf?buildPortfolioDistribution(data.assets.map(row=>{
-    const candidate=row.sectorSymbol?live.exposures[row.sectorSymbol]:null;
-    const valid=candidate?.sources.some(source=>source.retrievedAt&&Date.now()-Date.parse(source.retrievedAt)<7*86400_000);
-    return {assetId:row.key,label:row.label,assetClass:"",productType:"",currency,valueUsd:row.valueUsd,unrealizedGainUsd:row.unrealizedGainUsd,sectorExposure:valid?candidate!:row.sectorExposure};
-  })).sectors:null;
   const securities=useMemo(()=>data.assets.flatMap(row=>row.countrySecurity?[{...row.countrySecurity,income:!!row.income}]:[]),[data]);
   const publicData=usePublicExposures(securities,asOf);
+  const liveSectors=buildPortfolioDistribution(data.assets.map(row=>{
+    const candidate=row.sectorSymbol&&live&&live.asOf===asOf?live.exposures[row.sectorSymbol]:null;
+    const valid=candidate?.sources.some(source=>source.retrievedAt&&Date.now()-Date.parse(source.retrievedAt)<7*86400_000);
+    return {assetId:row.key,label:row.label,assetClass:"",productType:"",currency,valueUsd:row.valueUsd,unrealizedGainUsd:row.unrealizedGainUsd,income:row.income,incomeExposure:row.countrySecurity?publicData.values[row.countrySecurity.symbol]?.fixedIncome??undefined:row.incomeExposure,maturityDate:row.maturityDate,sectorExposure:valid?candidate!:row.sectorExposure};
+  }),asOf).sectors;
   const publicDistribution=useMemo(()=>buildPortfolioDistribution(data.assets.map(row=>({
     assetId:row.key,label:row.label,assetClass:"",productType:"",currency,valueUsd:row.valueUsd,unrealizedGainUsd:null,maturityDate:row.maturityDate,income:row.income,
     incomeExposure:row.countrySecurity?publicData.values[row.countrySecurity.symbol]?.fixedIncome??undefined:undefined,
@@ -68,6 +69,8 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
   const rows=view==="sectors"?(liveSectors??data.sectors):publicView?publicDistribution[view as "countries"|"maturities"|"fixedIncomeSectors"]:data[view as "assets"|"classes"|"products"|"currencies"];
   const displayLabel=(row: DistributionRow) => view==="countries"&&row.label==="Not Classified"?tr("No Country Exposure"):view === "assets" && !row.key.startsWith("cash:") ? row.label : tr(row.label);
   const active=rows.find(row=>row.key===hover);
+  const maturity=active&&view==="assets"?displayMaturityDate(active.maturityDate):null;
+  const tooltipName=active?maturity?`${displayLabel(active).replace(new RegExp(`\\s*${active.maturityDate!.slice(0,4)}$`)," ").trim()} — ${maturity}`:displayLabel(active):"";
   const selected=VIEWS.find(item=>item.key===view)!;
   const slices=useMemo(()=>{const slices:{row:DistributionRow;start:number;middle:number}[]=[];for(const row of rows){const previous=slices.at(-1),start=previous?previous.start+previous.row.share/100*Math.PI*2:-Math.PI/2;slices.push({row,start,middle:start+row.share/100*Math.PI});}return slices;},[rows]);
   const chartRef = useRef<SVGSVGElement>(null);
@@ -76,15 +79,27 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
     const chart = chartRef.current;
     if (!chart) return;
     const measure = () => {
+      const bounds=chart.getBoundingClientRect(),scale=bounds.width/CHART_WIDTH;
+      if(!scale)return;
+      const labels=[...chart.querySelectorAll<SVGForeignObjectElement>("[data-slice-label]")];
+      for(const label of labels){
+        const name=label.querySelector("span")!;
+        const width=Math.min(220,Math.max(name.scrollWidth,name.getBoundingClientRect().width/scale));
+        const height=name.getBoundingClientRect().height/scale;
+        const box=distributionLabelBox(Number(label.dataset.sliceAngle),width,height);
+        label.setAttribute("x",String(box.x));label.setAttribute("y",String(box.y));
+        label.setAttribute("width",String(width));label.setAttribute("height",String(height));
+      }
       const occupied: DOMRect[] = [];
-      for (const label of chart.querySelectorAll<SVGForeignObjectElement>("[data-slice-label]")) {
-        const box = label.getBoundingClientRect();
-        const name = label.querySelector("span")!.getBoundingClientRect();
-        const fits = name.height <= box.height && name.width <= box.width &&
-          !occupied.some(other => name.left < other.right + 3 && name.right + 3 > other.left &&
-            name.top < other.bottom + 3 && name.bottom + 3 > other.top);
-        label.parentElement!.style.visibility = fits ? "visible" : "hidden";
-        if (fits) occupied.push(name);
+      for(const label of labels){
+        const box=label.getBoundingClientRect(),element=label.querySelector("span")!,name=element.getBoundingClientRect();
+        const percentage=label.parentElement!.querySelector<SVGTextElement>("[data-slice-percentage]");
+        const share=Number(label.dataset.sliceShare),available=2*RING_RADIUS*Math.sin(Math.PI*Math.min(share,50)/100);
+        const fits=!!percentage&&percentage.getBBox().width<=available&&element.scrollWidth<=element.clientWidth+1&&name.height<=box.height+1&&
+          name.left>=bounds.left&&name.right<=bounds.right&&name.top>=bounds.top&&name.bottom<=bounds.bottom&&
+          !occupied.some(other=>name.left<other.right+3&&name.right+3>other.left&&name.top<other.bottom+3&&name.bottom+3>other.top);
+        label.parentElement!.style.visibility=fits?"visible":"hidden";
+        if(fits)occupied.push(name);
       }
     };
     measure();
@@ -99,7 +114,7 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
   const activate=(row:DistributionRow)=>setHover(row.key);
   return <section id="alocacao" aria-labelledby="distribution-title" className="premium-panel mt-6 scroll-mt-32 rounded-[24px] p-5 sm:p-7">
     <div className="flex items-center gap-2"><h2 id="distribution-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Portfolio Distribution")}</h2>{view==="countries"||view==="sectors"?<span tabIndex={0} role="note" title={tr(view==="countries"?"Cash and cryptocurrencies are separate from issuer-country exposure. Fund and pension country exposure requires an underlying holdings breakdown.":"Prices do not identify sectors. Fund and pension sectors require a published holdings breakdown; missing data remains unavailable.")} className="cursor-help text-xs text-muted-foreground" aria-label={tr("About allocation coverage")}>ⓘ</span>:null}
-      {publicView&&(incomeView?publicDistribution.incomeSources:publicDistribution.countrySources).some(source=>source.url?.startsWith("https://tickerinside.com/")) ? <a href="https://tickerinside.com/api/" target="_blank" rel="noreferrer" aria-label={tr("Allocation data: TickerInside, CC BY 4.0")} title={tr("Allocation data: TickerInside · CC BY 4.0")} className="rounded text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">ⓘ</a> : null}
+      {(publicView||view==="sectors")&&(incomeView||view==="sectors"?publicDistribution.incomeSources:publicDistribution.countrySources).some(source=>source.url?.startsWith("https://tickerinside.com/")) ? <a href="https://tickerinside.com/api/" target="_blank" rel="noreferrer" aria-label={tr("Allocation data: TickerInside, CC BY 4.0")} title={tr("Allocation data: TickerInside · CC BY 4.0")} className="rounded text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">ⓘ</a> : null}
     </div>
     <div role="group" aria-label={tr("Distribution view")} className="mt-5 flex flex-wrap gap-1">
       {VIEWS.map(item=><button key={item.key} type="button" aria-pressed={view===item.key} onClick={()=>{setView(item.key);setHover(null);}} className={cn("rounded-lg px-3 py-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",view===item.key?"bg-white/10 text-foreground":"text-muted-foreground hover:bg-white/5 hover:text-foreground")}>{tr(item.label)}</button>)}
@@ -118,10 +133,9 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
           })}
           {[...slices].sort((a, b) => b.row.share - a.row.share).map(({ row, middle }) => <DistributionLabel key={row.key} row={row} angle={middle} displayName={displayLabel(row)} />)}
         </svg>
-        {active&&tooltipAnchor?<div role="tooltip" style={{left:`${(tooltipAnchor.x-CHART_LEFT)/CHART_WIDTH*100}%`,top:`${(tooltipAnchor.y-CHART_TOP)/CHART_HEIGHT*100}%`,transform:`translate(${tooltipAnchor.x>260?"-100%":"0"}, -100%)`}} className="pointer-events-none absolute z-10 w-max max-w-[80%] rounded-md border border-white/10 bg-[#292929] px-3 py-2.5 text-xs shadow-xl">
-          <div className="flex items-center gap-2"><span className="size-2 shrink-0 rounded-full" style={{backgroundColor:active.color}}/><span className="min-w-0 break-words">{displayLabel(active)}</span></div>
-          {view==="assets"&&displayMaturityDate(active.maturityDate)?<div className="mt-1 pl-4 font-mono text-muted-foreground">{displayMaturityDate(active.maturityDate)}</div>:null}
-          <div className="mt-1 pl-4 font-mono whitespace-nowrap">{formatCurrency(active.valueUsd,currency)} ({formatSharePercent(active.share)})</div>
+        {active&&tooltipAnchor?<div role="tooltip" style={{left:`${(tooltipAnchor.x-CHART_LEFT)/CHART_WIDTH*100}%`,top:`${(tooltipAnchor.y-CHART_TOP)/CHART_HEIGHT*100}%`,transform:`translate(${tooltipAnchor.x>260?"-100%":"0"}, -100%)`}} className="pointer-events-none absolute z-10 w-max max-w-[calc(100vw-32px)] rounded-md border border-white/10 bg-[#292929] px-3 py-2.5 text-xs shadow-xl">
+          <div className="flex items-center gap-2"><span className="size-2 shrink-0 rounded-full" style={{backgroundColor:active.color}}/><span title={tooltipName} className="min-w-0 truncate whitespace-nowrap">{tooltipName}</span></div>
+            <div className="mt-1 pl-4 font-mono whitespace-nowrap">{formatCurrency(active.valueUsd,currency)} ({formatSharePercent(active.share)})</div>
         </div>:null}
       </div>
       <div className="min-w-0 overflow-x-auto rounded-lg [scrollbar-width:thin]">
@@ -145,26 +159,18 @@ function DistributionLabel({ row, angle, displayName }: { row: DistributionRow; 
 
   if (row.share < 3) return null;
   const percentage = point(angle, RING_RADIUS);
-  const anchor = point(angle, RING_RADIUS + 53);
-  const nearVertical = Math.abs(Math.cos(angle)) < 0.49;
-  const left = anchor.x < 260;
-  const width = 128;
-  const height = 52;
-  const closestY = Math.max(0, Math.abs(anchor.y - 260) - height / 2);
-  const outsideRing = Math.sqrt((RING_RADIUS + 47) ** 2 - closestY ** 2);
-  const x = nearVertical ? anchor.x - width / 2 : 260 + (left ? -outsideRing - width : outsideRing);
-  const y = nearVertical ? (anchor.y < 260 ? 22 - height : 498) : anchor.y - height / 2;
+  const width=220,height=28;
+  const anchor=point(angle,RING_RADIUS+53);
+  const x=anchor.x-width/2,y=anchor.y-height/2;
 
   return (
     <g data-slice-label-pair="" pointerEvents="none" aria-hidden="true" visibility="hidden">
       {row.share >= 3 ? (
-        <text x={percentage.x} y={percentage.y} dy="0.35em" textAnchor="middle" fill="white" fontSize="16" fontWeight="500">{Math.round(row.share)}%</text>
+        <text data-slice-percentage="" x={percentage.x} y={percentage.y} dy="0.35em" textAnchor="middle" fill="white" fontSize="16" fontWeight="500">{Math.round(row.share)}%</text>
       ) : null}
-      <foreignObject data-slice-label="" x={svgCoordinate(x)} y={svgCoordinate(y)} width={width} height={height}>
-        <div className={cn("flex h-full text-[13px] leading-tight font-semibold text-muted-foreground [overflow-wrap:anywhere]",
-          nearVertical ? cn("justify-center text-center", anchor.y < 260 ? "items-end" : "items-start") :
-            cn("items-center", left ? "justify-end text-right" : "text-left"))}>
-          <span className="min-w-0">
+      <foreignObject data-slice-label="" data-slice-angle={angle} data-slice-share={row.share} x={svgCoordinate(x)} y={svgCoordinate(y)} width={width} height={height}>
+        <div className="flex h-full items-center justify-center whitespace-nowrap text-[13px] leading-tight font-semibold text-muted-foreground">
+          <span className="min-w-0 whitespace-nowrap">
             <span className="mr-1.5 inline-block size-[7px] rounded-full align-[1px]" style={{ backgroundColor: row.color }} />
             {displayName}
           </span>

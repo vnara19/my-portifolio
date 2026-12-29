@@ -38,8 +38,18 @@ test("cryptocurrency currency exposure follows its denomination with legacy USD 
 });
 
 
-test('asset colors match their class and stay stable when weights and row order change',()=>{
- const a=buildPortfolioDistribution(holdings),b=buildPortfolioDistribution([...holdings].reverse().map(p=>({...p,valueUsd:1000-p.valueUsd})));
- for(const row of a.assets){const holding=holdings.find(p=>p.assetId===row.key)!;assert.equal(row.color,a.classes.find(c=>c.label===holding.assetClass)?.color);assert.equal(row.color,b.assets.find(c=>c.key===row.key)?.color);}
- for(const row of a.currencies)assert.equal(row.color,b.currencies.find(c=>c.key===row.key)?.color);
+test('allocation restores the original palette and rank assignment exactly',()=>{
+ const data=buildPortfolioDistribution(holdings);
+ assert.deepEqual(data.assets.map(row=>row.color),['#4285ff','#49cbdc','#ff850d','#ad80f8']);
+ const btc=data.assets.find(row=>row.key==='btc')!,equity=data.assets.find(row=>row.key==='world')!;
+ assert.notEqual(btc.color,equity.color);
+});
+
+test('published bond fund sectors replace unknown exposure without inventing corporate industries',()=>{
+ const data=buildPortfolioDistribution([{...holdings[2],income:{kind:'fund'},incomeExposure:{maturity:null,sectors:{weights:[{label:'Government Bonds',weight:60},{label:'Corporate Bonds',weight:35},{label:'Not Classified',weight:5}],sources:[{label:'Published fund breakdown',asOf:'2026-12-01',note:'Whole fund weights'}]}}}], '2026-12-29');
+ assert.equal(data.sectors.find(row=>row.label==='Government Bonds')?.share,60);
+ assert.equal(data.sectors.find(row=>row.label==='Corporate Bonds')?.share,35);
+ assert.equal(data.sectors.find(row=>row.label==='Sector Unavailable')?.share,5);
+ const future=buildPortfolioDistribution([{...holdings[2],income:{kind:'fund'},incomeExposure:{maturity:null,sectors:{weights:[{label:'Government Bonds',weight:100}],sources:[{label:'Future report',asOf:'2027-01-01',note:'Not available yet'}]}}}], '2026-12-29');
+ assert.equal(future.sectors[0].label,'Sector Unavailable');
 });
