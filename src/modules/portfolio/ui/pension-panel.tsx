@@ -14,10 +14,10 @@ export function PensionPanel({state,assetId}:{state:Awaited<ReturnType<typeof re
  const tr=useT(),locale=useIntlLocale(),plan=state.plans.find(p=>p.id===assetId),s=state.statistics;
  if(!plan)return null;
  const label=(key:string)=>titleCaseLabel(tr(key),locale),money=(v:string|number)=>new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'}).format(Number(v)),summary=pensionPlanSummary(plan.plan),year=state.profile?.year??new Date().getUTCFullYear();
- const estimate=s&&state.profile?estimatePensionTaxRelief(state.profile.earnings,s.eligible,state.profile.year):null;
+ const estimate=s&&state.profile?estimatePensionTaxRelief(state.profile.earnings,s.eligible,2027):null;
  type Card={name:string;value:string|number|null;help:string};
  const cards=(items:Card[],columns='lg:grid-cols-4')=><dl className={`grid grid-cols-2 gap-2 ${columns}`}>{items.map(({name,value,help})=><div key={name} className="min-w-0 rounded-xl border border-border px-3 py-2.5"><dt className="flex items-center justify-between gap-1 text-[11px] text-muted-foreground"><span>{label(name)}</span><MetricInfo label={label(name)} text={help}/></dt><dd className="mt-0.5 font-mono text-sm">{value===null?'—':money(value)}</dd></div>)}</dl>;
- const reference=estimate?`${tr('Reference Band · Single Person')}: 20% ${tr('up to')} ${money(estimate.standardBand)}; 40% ${tr('above')}. ${tr('Estimate before tax credits; excludes employer contributions, USC and PRSI.')}`:tr('No verified tax band is available for this year.');
+ const reference=estimate?`${tr('Reference Band · Single Person')} · ${estimate.year}: 20% ${tr('up to')} ${money(estimate.standardBand)}; 40% ${tr('above')}. ${tr('Estimate before tax credits; excludes employer contributions, USC and PRSI.')}`:tr('No verified tax band is available for this year.');
  const slices=s?[{label:'Contributed',value:s.eligible,color:'bg-primary'},{label:'Remaining',value:s.remaining,color:'bg-muted'}]:[];
  return <Tooltip.Provider delay={100}><section className="premium-panel my-4 rounded-2xl p-4 sm:p-5">
  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold">{label('Annual pension allowance')} · {year}</h2><span className="text-[11px] text-muted-foreground">{label('All your Irish pension plans')}</span></div>

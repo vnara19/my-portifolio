@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {pairedDailyReturns,dailyRollingVolatility,dailyVolatilityComparison,dailyVolatilityForPeriod,VOLATILITY_WINDOWS} from '../src/modules/portfolio/domain/volatility';
 import {DRAWDOWN_PERIODS,drawdownHistory,maximumDrawdown} from '../src/modules/portfolio/domain/drawdown';
 import {monthlyProfitability} from '../src/modules/portfolio/domain/overview-analytics';
-import {quantitativeMetrics,QUANTITATIVE_PERIODS} from '../src/modules/portfolio/domain/quantitative-metrics';
+import {riskReturnStatistics,QUANTITATIVE_PERIODS} from '../src/modules/portfolio/domain/quantitative-metrics';
 import type {TwrObservation} from '../src/modules/portfolio/domain/time-weighted-return';
 const file=process.env.AUDIT_INPUT;assert.ok(file);
 const reports=JSON.parse(fs.readFileSync(file,'utf8')) as {currency:string;performance:TwrObservation[];benchmark:{points:{day:string;value:number}[]}}[];
@@ -32,6 +32,6 @@ for(const report of reports){
  }
  for(const window of VOLATILITY_WINDOWS)for(const value of Object.values(dailyVolatilityComparison(daily,asOf,window)))assert.ok(value===null||Number.isFinite(value)&&value>=0);
  const monthly=monthlyProfitability(report.performance,report.benchmark.points,asOf);
- for(const period of QUANTITATIVE_PERIODS){const result=quantitativeMetrics(monthly,report.performance,report.benchmark.points,2,period);for(const row of result.metrics)for(const value of [row.portfolio,row.benchmark])assert.ok(value===null||Number.isFinite(value));}
+ for(const period of QUANTITATIVE_PERIODS){const result=riskReturnStatistics(monthly,period);for(const row of Object.values(result))for(const value of [row.risk,row.growth])assert.ok(value===null||Number.isFinite(value));}
  console.log(JSON.stringify({currency:report.currency,pairedSessions:daily.length,rollingPoints:points.length,periods:DRAWDOWN_PERIODS.length,validated:true}));
 }

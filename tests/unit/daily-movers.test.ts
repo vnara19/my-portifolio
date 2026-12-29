@@ -36,3 +36,9 @@ test('a flat account with withdrawals retains its pre-withdrawal daily denominat
  const [row]=dailyMovers([position('a','ETF',120,120),position('b','ETF',40,40)],{a,b},{},true);
  assert.equal(row.result,20);assert.equal(row.percentage,10);assert.equal(row.totalValue,160);
 });
+
+test('daily quote movers exclude pension, bank accrual, cash and cost-valued bonds',()=>{
+ for(const assetType of ['pension','fixed-income','savings','brl-cash','usd-balance','eur-balance'])assert.deepEqual(dailyMovers([{...position('a','x',100,100),assetType} as MonthPosition],{a:metric(1,1)},{}),[]);
+ assert.deepEqual(dailyMovers([{...position('a','x',100,100),assetType:'international-bond',bondAtCost:true} as MonthPosition],{a:metric(1,1)},{}),[]);
+ for(const assetType of ['treasury','international-bond','crypto','us-stock'])assert.equal(dailyMovers([{...position('a','x',100,100),assetType,bondAtCost:false} as MonthPosition],{a:metric(1,1)},{}).length,1);
+});

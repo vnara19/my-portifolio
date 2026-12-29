@@ -20,7 +20,7 @@ export type KpiTone = "up" | "down" | "spent" | "neutral";
 const kpiCard = tv({
   slots: {
     root: "metric-card rounded-2xl p-4 sm:p-5",
-    label: "text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase",
+    label: "text-[11px] font-semibold text-muted-foreground",
     chip: "grid size-8 shrink-0 place-items-center rounded-lg ring-1",
     value: "mt-5 font-mono font-medium",
     detail: "mt-1.5 text-xs text-muted-foreground",

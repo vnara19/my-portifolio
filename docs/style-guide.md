@@ -245,3 +245,26 @@ shared footer actions, keyboard focus and the primary-green drop-zone hover stat
 The upload drop target uses a short single-line hint and a non-shrinking,
 non-wrapping Browse label. Controls may move to their own row on narrow phones;
 individual words never wrap within the Browse action.
+
+Overview places Net Contributions between Portfolio Change and Portfolio Distribution.
+Its chart/table toggle scrolls to the card boundary, including the bottom padding.
+Analysis orders profitability, profit, cash, dividends, risk gauges, period returns,
+monthly returns, risk/return, drawdown, volatility, upcoming payments and holdings
+performance. The standalone quantitative-metrics table and its table-only calculator
+are retired; shared scatter/risk/volatility statistics remain.
+
+Drawdown initially shows Portfolio and benchmark only. Compare Assets opens a
+bounded searchable multi-selection; selected assets retain compact legend controls
+and current/max drawdown details. This trial does not change the other two legends.
+Performance rows share a compact hover/focus tooltip, tighter spacing and a visible
+neutral bar track. Display Sold uses an accessible switch and a single-line label.
+The Dividends view ranks confirmed received amounts at their recorded FX, not total
+price gains. Daily gainers/losers exclude cash, pensions, bank-contract accrual and
+bonds valued at cost. Holdings Performance retains all asset classes as total P&L.
+
+Asset pages retain the same navigation/year header height as other pages: no
+additional asset-context trail. Shared KPI labels use title case and asset metrics
+use compact header/value spacing. New manual pension plans require planned
+retirement age; legacy/imported contracts remain compatible. The pension estimate
+uses the explicitly labeled 2027 single-person reference band per the December 2026
+product decision, including for demo data; historical tax-band definitions remain.

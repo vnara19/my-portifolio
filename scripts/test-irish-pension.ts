@@ -36,7 +36,8 @@ async function main(){
    await saveAccountFinancialProfile({age:35,earnings:'50000',currency:'EUR',expectedRevision:null});
    const accountAfter=await readAccountFinancialProfile();assert.equal(accountAfter.profile?.currency,'EUR');assert.equal(accountAfter.profile?.earnings,'50000.00');
    await assert.rejects(()=>saveAccountFinancialProfile({age:36,earnings:'50000',currency:'EUR',expectedRevision:null}),/profile changed/);
-   const key=randomUUID(),input={portfolioId:portfolio.id,requestId:key,name:'Company pension',provider:'Example',planType:'workplace-unconfirmed',day:'2026-01-05',balance:'10000',age:35,earnings:'50000'};
+   const key=randomUUID(),input={portfolioId:portfolio.id,requestId:key,name:'Company pension',provider:'Example',planType:'workplace-unconfirmed',retirementAge:65,day:'2026-01-05',balance:'10000',age:35,earnings:'50000'};
+   await assert.rejects(()=>createPension({...input,requestId:randomUUID(),retirementAge:null}),/retirement age/);
    await assert.rejects(()=>createPension({...input,requestId:randomUUID(),planType:'prsa'}));
    const created=await createPension(input);await createPension(input);assert.equal(await db!.asset.count({where:{userId:user.id}}),1);
    const event={portfolioId:portfolio.id,requestId:randomUUID(),assetId:created.id,day:'2026-01-10',kind:'contribution',employee:'250',avc:'2000',employer:'300',bonusNotIncluded:'2000',note:'Bonus AVC'};

@@ -1,3 +1,6 @@
+import {getReportingCurrency} from '../application/reporting-preference';
+import {getMonthlyFunding} from '../application/get-monthly-funding';
+import {MonthlyFundingPanel} from './monthly-funding-panel';
 import { getServerT } from "@/lib/i18n/server";
 import type { OverviewMarketStrip } from "@/modules/quotes/application/overview-market-strip";
 import { Suspense } from "react";
@@ -16,7 +19,7 @@ import { PortfolioEvolutionChart } from "@/modules/portfolio/ui/portfolio-evolut
 import type { SelicMonthView } from "@/modules/quotes/application/selic-reference";
 
 export async function OverviewDashboard({ overview, selic, performance, benchmark, ledger, marketStrip }: { overview: OverviewData | null;marketStrip:OverviewMarketStrip; selic: SelicMonthView | null; performance: TwrObservation[]; benchmark: Sp500Benchmark; ledger:PortfolioLedger|null; }) {
- const tr = await getServerT();
+ const tr = await getServerT(),currency=await getReportingCurrency();
 
   if (!overview) {
     return <EmptyPortfolio />;
@@ -67,6 +70,7 @@ export async function OverviewDashboard({ overview, selic, performance, benchmar
       </section>
 
 
+      <MonthlyFundingPanel months={await getMonthlyFunding(asOf,currency)} currency={currency} asOf={asOf}/>
       <PortfolioDistributionPanel data={overview.distribution} asOf={asOf} />
       <Suspense fallback={<p role="status" className="mt-6 text-sm text-muted-foreground">{tr("Loading daily performance…")}</p>}><DailyMoversSection referenceDate={overview.referenceDate} ledger={ledger} labels={Object.fromEntries(overview.distribution.assets.map(asset=>[asset.key,asset.label]))}/></Suspense>
     </div>

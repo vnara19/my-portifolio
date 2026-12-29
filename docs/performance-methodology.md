@@ -421,3 +421,9 @@ Recorded plan costs are fund/provider administration or management charges, not
 Income Tax. No charge is assumed or generated. A cost already reflected in a
 provider valuation is informational and is never subtracted from that balance a
 second time. Employer-covered costs need not be recorded as member expenses.
+
+Product display convention (29 December 2026): the pension tax-saving estimate
+now uses the labeled **2027** single-person reference band (€46,500), even while
+reviewing the 2026 demo, as requested for the planned 2027 launch. Contribution
+totals and age/income limits still use their actual tax year. The domain’s historical
+2026 band remains €44,000; this UI scenario is not a restatement of 2026 tax law.

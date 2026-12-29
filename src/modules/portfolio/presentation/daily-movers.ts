@@ -7,7 +7,7 @@ export type DailyMover = { assetId:string; name:string; ticker:string|null; asse
 export function dailyMovers(positions:MonthPosition[],analytics:Record<string,HoldingAnalytics>,labels:Record<string,string>,reporting=false):DailyMover[] {
  const groups=new Map<string,{row:DailyMover;base:number;complete:boolean}>();
  for(const p of positions) {
-  if(p.liquidated||p.historicalSold||p.totalBrl<=0)continue;
+  if(p.liquidated||p.historicalSold||p.totalBrl<=0||p.cashAccount||p.assetType==='pension'||p.bondAtCost||p.fixedIncomeBasis||['cdb','lci','lca','fixed-income','bank-deposit','cdi','cash','balance','savings','brl-cash','usd-balance','eur-balance'].includes(p.assetType??''))continue;
   const metric=reporting?analytics[p.id]?.positionMoney?.USD:analytics[p.id];
   const currentValue=reporting?analytics[p.id]?.positionMoney?.USD.value??null:p.totalUsd;
   const factor=reporting?1:p.nativeValue!==null&&p.nativeValue>0&&p.totalUsd!==null?p.totalUsd/p.nativeValue:null;

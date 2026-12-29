@@ -332,7 +332,7 @@ function PositionDetailContent({
       ) : null}
 
       {storedHistory?.native?.error ? <p role="status" className="mt-5 text-sm text-warning-foreground">{storedHistory.native.error}</p> : null}
-      <div className="mt-7">
+      <div className="mt-4">
         <PositionKpis
           grossBalance={Boolean(history.cdi?.contract)}
           lifetime={scope === "account" ? history.cdi?.lifetime : null}
@@ -584,7 +584,7 @@ function PositionKpis({
   const liquidatedOn = current?.liquidated ? `Liquidated on ${formatDayKey(current.liquidatedOn)}` : null;
 
   return (
-    <section aria-label={tr("Position metrics")} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3 [&>.metric-card]:p-3 [&>.metric-card>p]:text-xl [&>.metric-card>div:first-child]:gap-2">
+    <section aria-label={tr("Position metrics")} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3 [&>.metric-card]:p-3 [&>.metric-card>p]:mt-2 [&>.metric-card>div:first-child>span]:size-6 [&>.metric-card>div:first-child>span>svg]:size-4 [&>.metric-card>div:last-child]:mt-1 [&>.metric-card>p]:text-xl [&>.metric-card>div:first-child]:gap-2">
       <KpiCard
         label={atCost ? tr("Carrying Value at Cost") : grossBalance ? tr("Gross Value") : tr("Value")}
         testId="position-value"

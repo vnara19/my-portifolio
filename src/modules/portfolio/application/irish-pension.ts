@@ -112,7 +112,7 @@ async function persistPlan(tx:Prisma.TransactionClient,userId:string,portfolioId
 export async function createPension(raw:unknown){return createPensionRecord(raw,false);}
 /** Historical CSV contracts remain importable; new manual plans are company pensions only. */
 async function createPensionRecord(raw:unknown,historical:boolean){
- const input=createSchema.parse(raw);if(!historical&&!['workplace-unconfirmed','occupational-dc'].includes(input.planType))throw Error('Only company pension plans can be created.');await ownership(input.portfolioId);date(input.day);const year=Number(input.day.slice(0,4)),fx=await rates(input.day);await ensureDatedMonth(input.day);
+ const input=createSchema.parse(raw);if(!historical&&input.retirementAge==null)throw Error('Enter the planned retirement age.');if(!historical&&!['workplace-unconfirmed','occupational-dc'].includes(input.planType))throw Error('Only company pension plans can be created.');await ownership(input.portfolioId);date(input.day);const year=Number(input.day.slice(0,4)),fx=await rates(input.day);await ensureDatedMonth(input.day);
  const monthlyFx=await snapshotRates(input.day),userId=await currentUserId();
  return pensionTransaction(async tx=>{
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}),hashtext(${'portfolio-edits'}))`;

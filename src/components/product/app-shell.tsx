@@ -21,7 +21,7 @@ import { Suspense, type ReactNode } from "react";
 import { getSessionUser } from "@/modules/auth/session";
 import { ProfileMenu } from "@/modules/auth/ui/profile-menu";
 import { AppFrame } from "@/components/product/app-frame";
-import { MainTabs, NavTrail, type NavContext, type TabKey } from "@/components/product/main-tabs";
+import { MainTabs, type NavContext, type TabKey } from "@/components/product/main-tabs";
 import { MonthTimeline } from "@/components/product/month-timeline";
 import { QuoteRefreshIndicator } from "@/components/product/quote-refresh-indicator";
 
@@ -79,7 +79,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
             </div>
           </div>
 
-          {context ? <NavTrail context={context} /> : null}
+
 
           {selectedMonth ? (
             <Suspense fallback={<MonthTimeline months={months} selectedMonth={selectedMonth} scoped={context?.kind === "position"} returnCacheKey={returnCacheKey} />}>

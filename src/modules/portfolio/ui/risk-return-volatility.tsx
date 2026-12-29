@@ -17,7 +17,7 @@ import {AnalysisChartControls} from './analysis-chart-controls';
 const panel='premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7';
 const pct=(value:number|null)=>value===null?'—':`${value.toFixed(2)}%`;
 const colors=['#12b5a5','#a1a1aa'];
-export function RiskReturnVolatility({rows,observations,benchmark,asOf,assets=[],dailyAssets=[]}:{dailyAssets?:AssetDrawdownSeries[];assets?:AssetRiskSummary[];rows:MonthlyProfitability[];observations:TwrObservation[];benchmark:Sp500Benchmark;asOf:string}){
+export function RiskReturnVolatility({rows,observations,benchmark,asOf,assets=[],dailyAssets=[],includeVolatility=true}:{includeVolatility?:boolean;dailyAssets?:AssetDrawdownSeries[];assets?:AssetRiskSummary[];rows:MonthlyProfitability[];observations:TwrObservation[];benchmark:Sp500Benchmark;asOf:string}){
  const tr = useT();
  const benchmarkLabel=useBenchmarkLabel();
 
@@ -40,6 +40,6 @@ export function RiskReturnVolatility({rows,observations,benchmark,asOf,assets=[]
   {selectedPoint ? <div role="status" className="mt-3 text-center text-xs leading-5"><p style={{color:selectedPoint.color}}>{selectedPoint.name}</p>{selectedPoint.risk===null||selectedPoint.growth===null?<p className="text-muted-foreground">{tr("Not enough data for this period.")}</p>:<p className="text-muted-foreground">{tr("Annualized Return:") + " "}{pct(selectedPoint.growth)} {" " + tr("· Annualized Risk:") + " "}{pct(selectedPoint.risk)}</p>}</div> : null}
 
  </section>
- <VolatilityChart observations={observations} benchmark={benchmark} asOf={asOf} assets={dailyAssets}/>
+ {includeVolatility?<VolatilityChart observations={observations} benchmark={benchmark} asOf={asOf} assets={dailyAssets}/>:null}
  </>;
 }
