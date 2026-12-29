@@ -1,4 +1,5 @@
 "use client";
+import {formatChartMonth} from '../presentation/chart-date';
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
@@ -72,7 +73,7 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
   {view==='Chart' ? <>
    <div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{hasData?<ResponsiveContainer width="100%" height="100%"><LineChart data={points} margin={{left:0,right:8,top:10,bottom:0}}>
     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/>
-    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={day=>new Intl.DateTimeFormat(intl,{month:'short',year:'2-digit',timeZone:'UTC'}).format(new Date(day))}/>
+    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={day=>formatChartMonth(new Date(day).toISOString(),intl)}/>
     <YAxis domain={[0,'auto']} tickCount={10} interval={0} minTickGap={20} width={48} tick={{fontSize:10}} tickFormatter={value=>`${value}%`}/>
     <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="max-w-[min(320px,80vw)] rounded-xl border border-border bg-popover p-3 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p>{payload.map(item=><p key={String(item.dataKey)} style={{color:item.color}}>{item.name}: {pct(typeof item.value==='number'?item.value:null)}</p>)}</div>}/>
     {active.map(entry=><Line key={entry.id} dataKey={entry.id} name={entry.id === "portfolio" || entry.id === "benchmark" ? tr(entry.name) : entry.name} stroke={entry.color} dot={false} strokeWidth={entry.id==='benchmark'?1.5:2} isAnimationActive={false} connectNulls={false}/>)}

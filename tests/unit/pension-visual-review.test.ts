@@ -38,7 +38,7 @@ test('chart dates use locale, UTC, capitalized months and four-digit years',()=>
  assert.equal(formatChartDay('2026-12-29','pt-BR'),'29 Dez 2026');
  assert.equal(formatChartDay('2026-12-29','en-GB'),'29 Dec 2026');
  assert.equal(formatChartMonth('2026-12','pt-BR'),'Dez/2026');
- assert.equal(formatChartAxis(Date.parse('2026-12-29'),'pt-BR',86400000),'29 Dez');
+ assert.equal(formatChartAxis(Date.parse('2026-12-29'),'pt-BR',86400000),'29/12/2026');
  assert.equal(formatChartAxis(Date.parse('2026-12-29'),'en-GB',365*86400000),'Dec/2026');
  assert.equal(titleCaseLabel('todas as suas previdências irlandesas','pt-BR'),'Todas as Suas Previdências Irlandesas');
  assert.equal(titleCaseLabel('extra contributions · AVC (EUR)'),'Extra Contributions · AVC (EUR)');

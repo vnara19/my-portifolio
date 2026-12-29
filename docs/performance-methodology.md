@@ -433,3 +433,8 @@ without any assumption of reinvestment or automatic share creation. A later purc
 is a separate contribution/cost record of the purchased holding. Unit coverage
 checks receiving cash, explicitly repurchasing the source asset and purchasing a
 different asset: each retains the dividend gain once without creating a second gain.
+
+Upcoming Payments uses one shared future window for All, Dividends, Coupons and
+Maturities: after the valuation date through day 30 inclusive (UTC calendar days).
+Accrued bank interest is not a forecast cash coupon. Historical dividend receipts
+remain available independently of this forecast window.

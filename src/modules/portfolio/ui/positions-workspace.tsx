@@ -58,7 +58,6 @@ import { categoryColor } from "@/modules/portfolio/presentation/category-colors"
 
 import {
   primaryClassOf,
-  typeOf,
   normalizeTypeFilter,
   filterOptions,
   filterPositions,
@@ -591,17 +590,17 @@ function PositionRow({
             title={position.assetName}
             className="min-w-0 flex-1 rounded-sm text-xs font-medium text-foreground/90 underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <HoldingIdentity color={categoryColor(primaryClassOf(position))} classLabel={tr(englishLabel(primaryClassOf(position)))} icon={<AssetIcon compact symbol={position.ticker??position.assetName} name={position.assetName} assetType={position.assetType} quoteSymbol={position.quoteSymbol} productType={position.productType}/>} ticker={position.ticker&&!position.ticker.startsWith("TD:")&&position.assetType!=="international-bond"?position.ticker.replace(/\.(SAO|SA)$/i, ""):null} name={positionTitle(position.assetName,position.ticker,position.bondIssuer)}/>
+            <HoldingIdentity maturity={position.maturityDate?formatDay(parseDay(position.maturityDate)):null} color={categoryColor(primaryClassOf(position))} classLabel={tr(englishLabel(primaryClassOf(position)))} icon={<AssetIcon compact symbol={position.ticker??position.assetName} name={position.assetName} assetType={position.assetType} quoteSymbol={position.quoteSymbol} productType={position.productType}/>} ticker={position.ticker&&!position.ticker.startsWith("TD:")&&position.assetType!=="international-bond"?position.ticker.replace(/\.(SAO|SA)$/i, ""):null} name={positionTitle(position.assetName,position.ticker,position.bondIssuer)}/>
           </Link>
           </div>
-          {position.fixedIncomeEstimate ? <span className="ml-2 text-[10px] text-muted-foreground">{tr("Published IPCA")}</span> : null}
+
           {position.liquidated ? (
             <span
               data-testid="position-liquidated"
               className="ml-2 inline-flex items-center rounded-full border border-border px-1.5 py-px align-middle text-[9px] font-semibold tracking-[0.08em] text-muted-foreground uppercase"
             >{tr("Liquidated")}</span>
           ) : null}
-          {position.maturityDate ? <p className={cn("mt-1.5 font-mono text-[10px] text-muted-foreground", position.assetType !== "international-bond" && !["CDB", "LCI", "LCA"].includes(typeOf(position) ?? "") && "xl:hidden")}>{formatDay(parseDay(position.maturityDate))}</p> : null}
+
         </Cell>
         {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['priceGain','fxGain','unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={tr(column.label)} aria-label={value===null&&column.format!=="text"?tr(position.assetType==="pension"||column.id==="marketCap"?"Data unavailable.":"Data unavailable; displayed as zero."):undefined} className={cn("px-4 py-3 text-right align-top font-mono text-xs whitespace-nowrap",(value===0||value===null&&column.format!=="text")?'text-muted-foreground':signed&&typeof value==='number'?(value<0?'text-destructive':value>0?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{column.id==="exchange"&&typeof value==="string"?<ExchangeBadge exchange={tr(value)}/>:currency ? column.format==="text"?tr(positionCellText(column,position,analytics,currency,intl)):positionCellText(column,position,analytics,currency,intl) : tr(holdingCellText(column,position,analytics,intl))}</td>;})}
       </tr>

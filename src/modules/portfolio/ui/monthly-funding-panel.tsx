@@ -1,4 +1,5 @@
 'use client';
+import {formatChartMonth} from '../presentation/chart-date';
 import {useRef,useState} from 'react';
 import {BarChart,Bar,Cell,XAxis,YAxis,Tooltip,ResponsiveContainer,ReferenceLine,CartesianGrid} from 'recharts';
 import {useT,useIntlLocale} from '@/lib/i18n/provider';
@@ -9,7 +10,7 @@ export function MonthlyFundingPanel({months,currency,asOf}:{months:FundingMonth[
  const tr=useT(),locale=useIntlLocale(),years=[...new Set(months.map(m=>Number(m.month.slice(0,4))))].sort((a,b)=>b-a),[display,setDisplay]=useState<'chart'|'table'>('chart'),[choice,setChoice]=useState(years[0]??Number(asOf.slice(0,4))),year=years.includes(choice)?choice:years[0]??Number(asOf.slice(0,4)),selected=fundingYear(months,year);
  const money=(n:number|null)=>n===null?'—':new Intl.NumberFormat(locale,{style:'currency',currency,currencyDisplay:'code',minimumFractionDigits:2,maximumFractionDigits:2}).format(n),last12=months.filter(m=>m.month<=asOf.slice(0,7)).slice(-12),average12=last12.length===12&&last12.every(m=>m.net!==null)?last12.reduce((n,m)=>n+m.net!,0)/12:null;
  const monthName=(month:string,full=false)=>new Intl.DateTimeFormat(locale,{month:full?'long':'short',timeZone:'UTC'}).format(new Date(month+'-01')).replace(/\.$/,'').replace(/^./,v=>v.toUpperCase());
- const chart=selected.rows.map(m=>({...m,label:monthName(m.month)}));
+ const chart=selected.rows.map(m=>({...m,label:formatChartMonth(m.month,locale)}));
  return <section className="premium-panel mt-6 min-w-0 rounded-[24px] p-5 sm:p-7" aria-labelledby="monthly-funding-title">
  <header className="flex items-center justify-between gap-3"><div><h2 id="monthly-funding-title" className="text-base font-semibold">{tr('Net Contributions')}</h2><p className="mt-1 font-mono text-xs text-muted-foreground">{currency}</p></div><div className="w-28 shrink-0"><Picker aria-label={tr('Contribution year')} value={String(year)} onValueChange={v=>setChoice(Number(v))} options={years.map(v=>({value:String(v),label:String(v)}))}/></div></header>
  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">{[[tr('Net added in the year'),selected.net],[tr('Monthly average'),selected.average],[tr('12-month average'),average12]].map(([label,value])=><div key={String(label)} className="rounded-xl border border-border px-4 py-3"><div className="text-[11px] text-muted-foreground">{label}</div><div className="mt-1 font-mono text-base">{money(value as number|null)}</div></div>)}</div>

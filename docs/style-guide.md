@@ -253,9 +253,9 @@ monthly returns, risk/return, drawdown, volatility, upcoming payments and holdin
 performance. The standalone quantitative-metrics table and its table-only calculator
 are retired; shared scatter/risk/volatility statistics remain.
 
-Drawdown initially shows Portfolio and benchmark only. Compare Assets opens a
-bounded searchable multi-selection; selected assets retain compact legend controls
-and current/max drawdown details. This trial does not change the other two legends.
+Drawdown and Volatility initially show Portfolio and benchmark only. Compare Assets
+opens a bounded searchable multi-selection; selected assets retain compact legend
+controls and temporary details.
 Performance rows share a compact hover/focus tooltip, tighter spacing and a visible
 neutral bar track. Display Sold uses an accessible switch and a single-line label.
 The Dividends view ranks confirmed received amounts at their recorded FX, not total
@@ -279,3 +279,10 @@ remain plotted regardless of legend selection; Portfolio and benchmark labels ar
 always present. Asset, currency and exchange identity images use one 20px size
 throughout tables and performance rows. Asset monthly-change cards place monetary
 change next to the percentage, above the compact best/worst-month control.
+
+Compare Assets has a bordered button, settings icon and caret. Hover opens the
+popover and leaving closes it; click, keyboard and touch remain supported.
+Chart month ticks use localized capitalized MMM/YYYY, daily ticks DD/MM/YYYY,
+and annual ticks YYYY. Pension allowance amounts remain under the bar instead
+of duplicate summary cards; employer contributions stay in the breakdown row.
+Holding maturities sit beside the name in smaller text, without a separate subtitle.

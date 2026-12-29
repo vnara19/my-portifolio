@@ -1,4 +1,5 @@
 "use client";
+import {formatChartMonth} from '../presentation/chart-date';
 import { useBenchmarkLabel } from "./benchmark-context";
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
@@ -104,7 +105,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
           <defs><linearGradient id="portfolio-performance-sign" x1="0" y1="0" x2="0" y2="1"><stop offset={zeroOffset} stopColor={TEAL}/><stop offset={zeroOffset} stopColor="var(--destructive)"/></linearGradient><linearGradient id="portfolio-value-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={isPerformance?TEAL:PURPLE} stopOpacity={0.25}/><stop offset="100%" stopColor={isPerformance?TEAL:PURPLE} stopOpacity={0.01}/></linearGradient></defs>
           <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4"/>
           {isPerformance ? <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.85} strokeWidth={1.5}/> : null}
-          <XAxis dataKey="day" tickFormatter={day=>new Intl.DateTimeFormat(intl,{day:"numeric",month:"short",year:"2-digit",timeZone:"UTC"}).format(new Date(day))} axisLine={false} tickLine={false} minTickGap={28} tick={{fill:"var(--muted-foreground)",fontSize:10}}/>
+          <XAxis dataKey="day" tickFormatter={day=>formatChartMonth(new Date(day).toISOString(),intl)} axisLine={false} tickLine={false} minTickGap={28} tick={{fill:"var(--muted-foreground)",fontSize:10}}/>
           <YAxis tickCount={10} minTickGap={16} orientation="right" width={70} axisLine={false} tickLine={false} tick={{fill:"var(--muted-foreground)",fontSize:10}} tickFormatter={v=>isPerformance?`${v}%`:new Intl.NumberFormat(intl,{style:"currency",currency,notation:"compact",maximumFractionDigits:0}).format(v)}/>
           <Tooltip cursor={{stroke:"var(--muted-foreground)",strokeDasharray:"3 3"}} content={({active,payload})=>{
             if(!active||!payload?.length)return null;

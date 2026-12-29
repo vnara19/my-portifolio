@@ -1,4 +1,5 @@
 "use client";
+import {formatChartMonth} from '../presentation/chart-date';
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
@@ -26,7 +27,7 @@ export function DividendHistoryChart({ payments, asOf, historyStart }: { payment
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">{tr("Dividends")}</h2><div className="flex flex-wrap" aria-label={tr("Dividends period")}>{CHART_PERIODS.map(item=><button key={item.key} type="button" aria-pressed={period===item.key} onClick={()=>setPeriod(item.key)} className={`rounded-full px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${period === item.key ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}>{tr(item.label)}</button>)}</div></div>
     <div className="h-[320px] min-w-0" {...touch.containerProps}><ResponsiveContainer width="100%" height="100%"><LineChart data={rows} margin={{left:0,right:12,top:10,bottom:0}}>
       <CartesianGrid vertical={false} strokeDasharray="3 5" stroke="var(--border)"/>
-      <XAxis dataKey="day" minTickGap={45} tick={{fontSize:11}} tickFormatter={day=>new Intl.DateTimeFormat(intl,{month:"short",year:"2-digit",timeZone:"UTC"}).format(new Date(day))}/>
+      <XAxis dataKey="day" minTickGap={45} tick={{fontSize:11}} tickFormatter={day=>formatChartMonth(new Date(day).toISOString(),intl)}/>
       <YAxis domain={[0,high]} tickCount={10} width={70} tick={{fontSize:11}} tickFormatter={value=>new Intl.NumberFormat(intl,{style:"currency",currency,notation:"compact",maximumFractionDigits:1}).format(value)}/>
       <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1.5}/>
       <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="rounded-xl border border-border bg-card px-3 py-2 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p><p className="flex items-center gap-4"><span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-1.5 rounded-full bg-primary"/>{tr("Total Dividends")}</span><span className="font-mono">{typeof payload[0].value==="number" ? formatCurrency(payload[0].value,currency) : "—"}</span></p></div>}/>
