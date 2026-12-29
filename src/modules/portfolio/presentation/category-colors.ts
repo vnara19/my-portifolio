@@ -53,7 +53,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   LCI: OKABE_ITO.green,
   LCA: OKABE_ITO.green,
   Bonds: OKABE_ITO.green,
-  "Pension Plan": OKABE_ITO.purple,
+  "Pension Plan": OKABE_ITO.blue,
   // Asset types (spec 068)
   "US ETF": OKABE_ITO.yellow,
   "US stock": OKABE_ITO.vermillion,
@@ -61,7 +61,8 @@ const CATEGORY_COLORS: Record<string, string> = {
   "Brazilian stock or REIT": OKABE_ITO.purple,
   "Tesouro Direto": OKABE_ITO.green,
   "Fixed income": OKABE_ITO.blue,
-  Previdência: OKABE_ITO.purple,
+  Previdência: OKABE_ITO.blue,
+  Pension: OKABE_ITO.blue,
   "BRL cash": OKABE_ITO.sky,
   "USD cash": OKABE_ITO.grey,
 };

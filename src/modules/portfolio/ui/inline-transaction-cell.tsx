@@ -28,7 +28,7 @@ export function InlineTransactionCell({value, children, label, type="number", di
   return <div data-inline-cell className={cn("relative flex min-h-7 sm:min-h-5 w-full min-w-0 items-center",align==="left"?"justify-start":"justify-end")} onKeyDown={event=>{if(event.key==="Escape"&&!busy){event.stopPropagation();close();}if(event.key==="Enter"&&type!=="date"){event.preventDefault();void save();}}}>
     <span aria-hidden={editing||undefined} className={cn("inline-flex max-w-full items-center gap-1",align==="left"?"justify-start":"justify-end",editing&&"invisible pointer-events-none")}>
       <span className="min-w-0 break-words">{children}</span>
-      {onSave?<button ref={trigger} tabIndex={editing?-1:0} type="button" className={cn(action,"text-foreground")} disabled={disabled} aria-label={tr("Edit {0}",{"0":tr(label)})} onClick={()=>{setDraft(value);setEditing(true);setError(null);}}>{type==="date"?<CalendarBlankIcon size={13} aria-hidden/>:<PencilSimpleIcon size={12} aria-hidden/>}</button>:null}
+      {onSave?<button ref={trigger} tabIndex={editing?-1:0} type="button" className={cn(action,"text-primary")} disabled={disabled} aria-label={tr("Edit {0}",{"0":tr(label)})} onClick={()=>{setDraft(value);setEditing(true);setError(null);}}>{type==="date"?<CalendarBlankIcon size={13} aria-hidden/>:<PencilSimpleIcon size={12} aria-hidden/>}</button>:null}
     </span>
     {editing?<>
       <div data-inline-editor className="absolute inset-0 z-20 min-w-0">

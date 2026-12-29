@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import {BankIcon,CurrencyBtcIcon,BuildingsIcon,CertificateIcon,PiggyBankIcon,ChartLineIcon} from "@phosphor-icons/react/dist/ssr";
+import {BankIcon,CurrencyBtcIcon,BuildingsIcon,CertificateIcon,ArmchairIcon,ChartLineIcon} from "@phosphor-icons/react/dist/ssr";
 import {assetFallback} from "../domain/asset-fallback";
 import { assetIcon } from "../domain/asset-icon";
 export function CurrencyIcon({ currency, compact = false, flag = false }: { currency: string; compact?: boolean; flag?: boolean }) {
@@ -14,7 +14,7 @@ export function CurrencyIcon({ currency, compact = false, flag = false }: { curr
 export function AssetIcon({symbol,name="",assetType=null,quoteSymbol=null,productType=null,compact=false}:{symbol:string;name?:string;assetType?:string|null;quoteSymbol?:string|null;productType?:string|null;compact?:boolean}){
  const source=assetIcon(symbol,name,assetType,quoteSymbol);
  const category=assetFallback(symbol,name,assetType,productType);
- const Fallback=({crypto:CurrencyBtcIcon,government:BankIcon,bank:BankIcon,property:BuildingsIcon,bond:CertificateIcon,pension:PiggyBankIcon,tesouro:BankIcon,security:ChartLineIcon})[category];
+ const Fallback=({crypto:CurrencyBtcIcon,government:BankIcon,bank:BankIcon,property:BuildingsIcon,bond:CertificateIcon,pension:ArmchairIcon,tesouro:BankIcon,security:ChartLineIcon})[category];
  const [failed,setFailed]=useState<string|null>(null);
  return <span className={`flex ${compact ? "size-5 text-[8px]" : "size-6 text-[9px]"} shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold ${source&&failed!==source?"bg-white":"bg-muted"}`} aria-hidden="true">
   {source&&failed!==source?/* eslint-disable-next-line @next/next/no-img-element -- Small local issuer icons and explicitly selected public image endpoints. */

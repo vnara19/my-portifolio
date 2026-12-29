@@ -10,7 +10,7 @@ export function pensionFileIssue(row:{symbol:string;side:string;currency:string;
  if(!/^\d+(?:\.\d{1,2})?$/.test(row.quantity))return 'Enter a pension amount with at most two decimals.';
  const kind=pensionFileKind(row.side),amount=new Prisma.Decimal(row.quantity),fee=new Prisma.Decimal(row.commission||'0');
  if(!['opening','valuation'].includes(kind)&&amount.lte(0))return 'Enter a positive pension amount.';
- if(['opening','valuation','fee'].includes(kind)&&!fee.isZero())return 'Record this pension fee as a separate Pension Fee row.';
+ if(['opening','fee'].includes(kind)&&!fee.isZero())return 'Record this pension fee as a separate Pension Fee row.';
  if(['contribution','prior-contribution'].includes(kind)&&fee.gt(amount))return 'The pension fee cannot exceed the contribution.';
  return null;
 }

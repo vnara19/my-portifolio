@@ -1,3 +1,5 @@
+import {pensionSourceRecords} from './pension-source-records';
+import {readIrishPension} from '../domain/irish-pension';
 import {splitTerms} from '../domain/stock-split';
 import { holdingRecordedTotals } from "../domain/holding-recorded-totals";
 import { readRequestFiatHistory } from "@/modules/quotes/application/request-fiat-history";
@@ -74,15 +76,17 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
   const interest = new Map<string, { remaining: Prisma.Decimal; usdPerNative: Prisma.Decimal; units: Prisma.Decimal }>();
   // A savings payout is available before same-day withdrawal instructions.
   transactions.sort((a,b) => +a.occurredOn - +b.occurredOn || Number(b.note === "Savings automatic return") - Number(a.note === "Savings automatic return") || +a.createdAt - +b.createdAt);
+  const pensionFees=new Map(bondAssets.flatMap(asset=>{const plan=readIrishPension(asset.fixedIncomeContract);return plan?pensionSourceRecords(asset.id,plan).map(source=>{const event=plan.events.find(e=>e.id===source.eventId)!;return [source.id,{source,event}] as const;}):[];}));
   const movements = transactions.map((row): GainMovement => {
     const key = holding(row.position);
-    const exact = recordedTradeAmounts(row);
+    const pension=pensionFees.get(row.id);
+    const exact = pension?null:recordedTradeAmounts(row);
     const bond = bonds.get(row.position.assetId);
     const acquisition = bond ? recordedBondAcquisition(row) : null;
     const fx = row.note?.includes("Missing Treasury coupon FX.") ? null : tradeReportingFx(row.occurredOn.toISOString().slice(0,10), row.note, target, dailyRates);
     const receipt = cashReceipts.get(row.id);
-    const usdRate = receipt ? cashReceiptDivisor(receipt, target) : fx?.divisor ?? null;
-    const movement: GainMovement = { balanceAdjustment: bondAssets.some(asset=>asset.id===row.position.assetId&&asset.assetType==='pension'), holding: key, kind: row.kind, quantity: row.quantity, amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note ?? "")?.[1] ?? exact?.amountBrl ?? acquisition?.amountBrl ?? recordedCashReceiptBrl(row) ?? row.amountBrl, usdRate, transferId: row.transferId, assetId: row.position.assetId, day: row.occurredOn.toISOString().slice(0, 10), feeBrl: exact?.feeBrl ?? recordedTradeFeeBrl(row.note), costRecoveryUsd: 0, commissionKnown: Boolean(exact), dividend: row.kind === "INCOME" && row.quantity.eq(0) && row.note?.startsWith("Dividend: ") === true };
+    const usdRate = pension?new Prisma.Decimal(target==='EUR'?pension.event.fx:target==='USD'?pension.event.usdFx:1):receipt ? cashReceiptDivisor(receipt, target) : fx?.divisor ?? null;
+    const movement: GainMovement = { balanceAdjustment: bondAssets.some(asset=>asset.id===row.position.assetId&&asset.assetType==='pension'), holding: key, kind: row.kind, quantity: row.quantity, amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note ?? "")?.[1] ?? exact?.amountBrl ?? acquisition?.amountBrl ?? recordedCashReceiptBrl(row) ?? row.amountBrl, usdRate, transferId: row.transferId, assetId: row.position.assetId, day: row.occurredOn.toISOString().slice(0, 10), recordedFee:Boolean(pension&&['valuation','fee'].includes(pension.event.kind)), feeBrl:pension?new Prisma.Decimal(pension.source.fee).mul(pension.event.fx):exact?.feeBrl ?? recordedTradeFeeBrl(row.note), costRecoveryUsd: 0, commissionKnown: Boolean(exact||pension), dividend: row.kind === "INCOME" && row.quantity.eq(0) && row.note?.startsWith("Dividend: ") === true };
     // Both the holdings list and scoped detail need the same acquisition basis.
     if (fx && row.kind === "CONTRIBUTION") {
       const bankDebt = bankDebtAssets.has(row.position.assetId) && row.quantity.gt(0);

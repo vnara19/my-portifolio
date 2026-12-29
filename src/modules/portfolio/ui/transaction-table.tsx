@@ -61,7 +61,7 @@ function TransactionTableRow({category,trade:t,cash:c,original,native,balance,ca
   const quantity=exact?.quantity??(t?.bondPurchase?String(Number(t.bondPurchase.faceAmount)/Number(t.bondPurchase.faceValuePerBond??1000)):t?.fixedIncomePurchase?.quantity??(t?.quoteSymbol?String(t.quantity):null));
   const nativeTotal=exact?.amount??t?.bondPurchase?.totalPaid??(native&&!native.moneyUnavailable?String(Math.abs(native.amountBrl)):null);
   const price=exact?.price??((t?.bondPurchase||t?.fixedIncomePurchase)&&quantity&&nativeTotal?cashDecimal(nativeTotal).div(quantity).toFixed():native&&!native.moneyUnavailable&&native.unitPriceBrl!==null?String(native.unitPriceBrl):null);
-  const note=exact?.note??(t?tradeUserNote(t.note):c?.note??"");
+  const note=pension?.note??exact?.note??(t?tradeUserNote(t.note):c?.note??"");
   const perform=async(action:()=>Promise<EditActionResult>)=>{setBusy(true);try{return await action();}finally{setBusy(false);}};
   const saveTrade=(field:TradeCell)=>(value:string)=>perform(async()=>{
    if(pension&&t?.assetId){const state=await readPensionsAction();return editPensionCellAction({portfolioId:state.portfolioId,assetId:t.assetId,eventId:pension.eventId,expectedRevision:pension.revision,role:pension.role,field,value});}
@@ -70,7 +70,7 @@ function TransactionTableRow({category,trade:t,cash:c,original,native,balance,ca
   const saveCash=(field:"date"|"amount"|"toAmount"|"fee"|"note")=>(value:string)=>perform(()=>c!.dividend?saveDividendAction({...c!.dividend,[field]:value}):editCashMovementAction({...c!.edit,[field]:value}));
   const saveMoney=c?.edit||c?.dividend?saveCash:undefined;
   const number=(value:string)=>new Intl.NumberFormat(intl,{maximumFractionDigits:12}).format(Number(value));
-  const boundedDate=t&&!t.bondPurchase&&!t.fixedIncomePurchase;
+  const boundedDate=t&&!t.bondPurchase&&!t.fixedIncomePurchase&&!pension;
   const monthEnd=t?new Date(Date.UTC(Number(t.month.slice(0,4)),Number(t.month.slice(5,7)),0)).toISOString().slice(0,10):undefined;
   const cell=(label:string,value:string|null,display:React.ReactNode,save?: (value:string)=>Promise<EditActionResult>,type:"date"|"text"|"number"="number")=><InlineTransactionCell align={type==="date"||type==="text"?"left":"right"} label={label} value={value??""} type={type} minDate={type==="date"&&boundedDate?`${t!.month}-01`:undefined} maxDate={type==="date"&&boundedDate&&monthEnd&&monthEnd<new Date().toISOString().slice(0,10)?monthEnd:undefined} disabled={busy||removing} onSave={save} onSaved={onSaved}>{display}</InlineTransactionCell>;
   const money=(value:string|null,code=currency)=>value===null?"—":formatCurrency(Number(value),code);
@@ -78,13 +78,13 @@ function TransactionTableRow({category,trade:t,cash:c,original,native,balance,ca
     switch(label){
       case "Date": return cell(label,rowDay,rowDay.split("-").reverse().join("/"),(editable||pension)?saveTrade("date"):saveMoney?.("date"),"date");
       case "Asset":case "Asset / Currency": return <span className="flex items-center gap-2">{t?<AssetIcon compact symbol={t.ticker??t.assetName??""} name={t.assetName} assetType={t.assetType} quoteSymbol={t.quoteSymbol}/>:c?.asset?<AssetIcon compact symbol={c.asset.symbol} name={c.asset.name} assetType={c.asset.assetType} quoteSymbol={c.asset.quoteSymbol}/>:<CurrencyIcon compact flag currency={currency}/>}<span title={t?.assetName??c?.asset?.name??currency} className={category==="all"?"min-w-24 max-w-44 whitespace-normal break-words leading-4":""}>{t?.assetName??c?.asset?.name??currency}</span></span>;
-      case "Exchange": {const code=t?.assetType==='crypto'?'CRYPTO':t?.listingExchange??(t?.quoteSymbol?listingVenue(t.quoteSymbol)?.exchange:null)??(c?.asset?.quoteSymbol?listingVenue(c.asset.quoteSymbol)?.exchange:null);return code?<ExchangeBadge exchange={code}/>:"—";}
+      case "Exchange": {const code=t?.assetType==='crypto'?null:t?.listingExchange??(t?.quoteSymbol?listingVenue(t.quoteSymbol)?.exchange:null)??(c?.asset?.quoteSymbol?listingVenue(c.asset.quoteSymbol)?.exchange:null);return code?<ExchangeBadge exchange={code}/>:"—";}
       case "Ratio": return split?`${split.numerator}:${split.denominator}`:"—";
       case "Movement": if(pension)return <MovementBadge direction={pension.pensionKind==='withdrawal'||pension.pensionKind==='fee'?'out':pension.pensionKind==='valuation'?'neutral':'in'}>{tr(pension.pensionKind==='opening'?'Pension Opening Balance':pension.pensionKind==='valuation'?'Pension Valuation':pension.pensionKind==='withdrawal'?'Pension Withdrawal':pension.pensionKind==='fee'?'Pension Fee':pension.role==='employee'?'Pension Employee':pension.role==='avc'?'Pension AVC':'Pension Employer')}</MovementBadge>;if(split)return <MovementBadge direction="neutral">{tr("Split")}</MovementBadge>;return <MovementBadge direction={c?.kind==="EXCHANGE"?"neutral":t?t.kind==="WITHDRAWAL"?"out":"in":Number(c!.amount)<0?"out":"in"}>{t?tr(t.kind==="CONTRIBUTION"?"Buy":t.kind==="WITHDRAWAL"?"Sell":t.kind==="OPENING"?"Opening Balance":"Income"):tr(c!.label)}</MovementBadge>;
       case "Quantity": if(t?.assetType==="pension")return "—";if(split)return `${split.numerator}:${split.denominator}`;return cell(label,quantity,quantity===null?"—":number(quantity),editable&&quantity!==null&&(exact||t?.bondPurchase||t?.fixedIncomePurchase)?saveTrade("quantity"):undefined);
       case "Fill Price": if(pension)return "—";if(split)return "—";return cell(label,price,price===null?"—":formatUnitPrice(Number(price),currency),editable&&(exact||t?.bondPurchase)?saveTrade("price"):undefined);
       case "Commission":case "Fee": {
-        if(pension)return cell(label,pension.fee,money(pension.fee,"EUR"),pension.role||pension.pensionKind==="withdrawal"?saveTrade("commission"):undefined);
+        if(pension)return cell(pension.pensionKind==="valuation"?"Fee already reflected in balance":label,pension.fee,money(pension.fee,"EUR"),pension.role||["withdrawal","valuation"].includes(pension.pensionKind)?saveTrade("commission"):undefined);
         if(split)return "—";
         const fee=exact?.commission??(c?.kind==="EXCHANGE"?c.edit?.fee??"0":null),code=c?.edit?.feeCurrency??currency;
         return cell(label,fee,money(fee,code),exact&&editable?saveTrade("commission"):c?.kind==="EXCHANGE"?saveMoney?.("fee"):undefined);

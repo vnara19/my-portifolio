@@ -1,4 +1,6 @@
 "use client";
+import {PensionTransactionHistory} from './pension-transaction-history';
+import {PensionRemoveDialog} from './pension-remove-dialog';
 import { useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
@@ -204,7 +206,7 @@ function PositionDetailContent({
             {history.bond ? `${history.bond.issuer}${history.maturityDate ? ` · ${formatDayKey(history.maturityDate)}` : ""}` : positionTitle(history.assetName, history.ticker)}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="position-chips">
-            {!history.quoteSymbol?.startsWith("TD:")?<span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-foreground/85">{history.ticker??tr("BALANCE")}</span>:null}
+            {!history.quoteSymbol?.startsWith("TD:")?<span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-foreground/85">{history.ticker??tr(pensionPanel?"Pension":"Balance")}</span>:null}
             {exit ? (exit.month === history.selectedMonth ? (
                 <span
                   data-testid="position-liquidated"
@@ -256,11 +258,11 @@ function PositionDetailContent({
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-            {editBlocked === null ? (
+            {editBlocked === null || pensionPanel ? (
               <button
                 type="button"
                 onClick={() => setRemoval(true)}
-                title={tr("Remove the record for {0}", {"0": String(selectedLabel)})}
+                title={pensionPanel?tr("Remove pension plan"):tr("Remove the record for {0}", {"0": String(selectedLabel)})}
                 className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card/70 px-3.5 text-xs font-semibold text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/50"
               >
                 <TrashIcon aria-hidden="true" size={14} />{tr("Remove")}</button>
@@ -427,7 +429,7 @@ function PositionDetailContent({
       />
 
 
-      <PositionTransactions
+      {pensionPanel?<PensionTransactionHistory transactions={transactions}/>:<PositionTransactions
         transactions={transactions}
         quoted={quoted}
         dollars={dollarBalance}
@@ -465,7 +467,8 @@ function PositionDetailContent({
             } else notify(result);
           })
         }
-      />
+      />}
+      {pensionPanel&&removal?<PensionRemoveDialog assetId={history.assetId} onClose={()=>setRemoval(false)} onRemoved={()=>{router.push(backHref);router.refresh();}}/>:null}
 
       {tradeCorrection?.bondPurchase ? <BondPurchaseCorrectionDialog entry={tradeCorrection} onClose={()=>setTradeCorrection(null)} onSaved={notify}/> : tradeCorrection ? <TradeCorrectionDialog entry={tradeCorrection} original={storedHistory?.transactions.find(t=>t.id===tradeCorrection.id) ?? tradeCorrection} onClose={()=>setTradeCorrection(null)} onSaved={notify}/> : null}
       {movement.target && movement.month ? (

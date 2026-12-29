@@ -62,7 +62,7 @@ export function pensionLedger(events:PensionEvent[]){
 export function pensionPlanSummary(plan:IrishPension){
  const ledger=pensionLedger(plan.events),opening=ledger.find(e=>e.event.kind==='opening')?.event.balance??'0';
  let contributions=new Prisma.Decimal(0),withdrawals=new Prisma.Decimal(0),fees=new Prisma.Decimal(0);
- for(const {event} of ledger){if(event.kind==='contribution')for(const p of pensionParts(event)){contributions=contributions.plus(p.amount);fees=fees.plus(p.fee);}if(event.kind==='withdrawal'){withdrawals=withdrawals.plus(event.amount??0);fees=fees.plus(event.fee??0);}if(event.kind==='fee')fees=fees.plus(event.amount??0);}
+ for(const {event} of ledger){if(event.kind==='contribution')for(const p of pensionParts(event)){contributions=contributions.plus(p.amount);fees=fees.plus(p.fee);}if(event.kind==='withdrawal'){withdrawals=withdrawals.plus(event.amount??0);fees=fees.plus(event.fee??0);}if(event.kind==='fee')fees=fees.plus(event.amount??0);if(event.kind==='valuation')fees=fees.plus(event.fee??0);}
  const balance=ledger.at(-1)?.balance??'0',netResult=new Prisma.Decimal(balance).minus(opening).minus(contributions).plus(withdrawals);
  return {balance,opening,contributions:contributions.toFixed(2),withdrawals:withdrawals.toFixed(2),fees:fees.toFixed(2),netResult:netResult.toFixed(2),fundResultBeforeRecordedFees:netResult.plus(fees).toFixed(2),asOf:ledger.at(-1)?.event.day??null};
 }

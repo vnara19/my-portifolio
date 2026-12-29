@@ -73,7 +73,7 @@ import { MultiSelectFilter } from "@/modules/portfolio/ui/multi-select-filter";
 import { PositionsFilterSheet, type FilterGroup } from "@/modules/portfolio/ui/positions-filter-sheet";
 import { PositionFormDialog, type PositionFormTarget } from "@/modules/portfolio/ui/position-form-dialog";
 
-const QUICK_CLASSES = ["Caixa", "Cripto", "Renda Fixa", "Renda Variável", "Reserva"];
+const QUICK_CLASSES = ["Caixa", "Cripto", "Renda Fixa", "Renda Variável", "Reserva", "Pension"];
 const list = parseAsArrayOf(parseAsString).withDefault([]);
 
 type ColumnMeta = { align: "left" | "right"; calculated: boolean; hide: string };

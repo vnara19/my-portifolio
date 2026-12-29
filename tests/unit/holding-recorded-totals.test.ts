@@ -12,3 +12,7 @@ test('unknown commissions stay unavailable instead of being inferred from gross 
  assert.equal(holdingRecordedTotals([{...base,commissionKnown:false},base]).get('a')?.commission,null);
  assert.equal(holdingRecordedTotals([{...base,usdRate:null}]).get('a')?.commission,null);
 });
+test('explicit pension valuation and fund fees count once without turning generic income into a fee',()=>{
+ const totals=holdingRecordedTotals([{...base,kind:'INCOME',quantity:'0',amountBrl:'0',feeBrl:'12.34',usdRate:'1',recordedFee:true},{...base,kind:'INCOME',quantity:'0',amountBrl:'100',feeBrl:'999',usdRate:'1'}]);
+ assert.equal(totals.get('a')?.commission,12.34);assert.equal(totals.get('a')?.totalDividends,0);
+});

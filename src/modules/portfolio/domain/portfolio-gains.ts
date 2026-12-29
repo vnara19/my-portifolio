@@ -40,6 +40,7 @@ export type GainMovement = {
   costRecoveryUsd?: DecimalInput;
   feeBrl?: DecimalInput;
   commissionKnown?: boolean;
+  recordedFee?: boolean;
   dividend?: boolean;
   balanceAdjustment?: boolean;
   nativePurchase?: NativePurchase;

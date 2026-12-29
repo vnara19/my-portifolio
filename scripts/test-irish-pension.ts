@@ -6,7 +6,7 @@ import {readFile,readdir} from 'node:fs/promises';
 import {Client} from 'pg';
 import {getPrismaClient} from '../src/lib/prisma';
 import {runAsUser,getUserDb} from '../src/lib/user-db';
-import {createPension,addPensionEvent,readPensions,updatePensionProfile,editPensionCell,removePensionEvent} from '../src/modules/portfolio/application/irish-pension';
+import {createPension,addPensionEvent,readPensions,updatePensionProfile,editPensionCell,removePensionEvent,removePensionPlan} from '../src/modules/portfolio/application/irish-pension';
 import {checkTransactionImport,applyTransactionImport} from '../src/modules/portfolio/application/transaction-import';
 import {csvRecords,transactionRows} from '../src/modules/portfolio/domain/transaction-file';
 import {createPortfolio} from '../src/modules/portfolio/application/portfolios';
@@ -93,6 +93,17 @@ async function main(){
    await addPensionEvent({portfolioId:portfolio.id,assetId:created.id,requestId:randomUUID(),day:'2026-02-05',kind:'valuation',balance:'0'});
    const zeroGain=await getPortfolioGains(new Date('2026-02-01'),6.12345678,'EUR');assert.notEqual(zeroGain.totalUsd,null);assert.ok(zeroGain.totalUsd!<0,'Zero balance must report the recorded loss.');
 
+   const currentPlan=(await readPensions()).plans.find(p=>p.id===created.id)!,valuation=currentPlan.plan.events.find(e=>e.kind==='valuation'&&e.balance==='0')!;
+   await editPensionCell({portfolioId:portfolio.id,assetId:created.id,eventId:valuation.id,expectedRevision:valuation.revision??'',role:null,field:'commission',value:'12.34'});
+   const valued=(await readPensions()).plans.find(p=>p.id===created.id)!.plan.events.find(e=>e.id===valuation.id)!;assert.equal(valued.fee,'12.34');assert.equal(Number(valued.balance),0,'Editing valuation fee must not subtract from the reported balance again');
+   const feeGains=await getPortfolioGains(new Date('2026-02-01'),6.12345678,'EUR');assert.ok(Math.abs([...feeGains.recordedTotals].find(([key])=>key.endsWith(created.id))![1].commission!-13.34)<.001,'Recorded fees must include the valuation fee at its captured FX.');
+   const planToRemove=(await readPensions()).plans.find(p=>p.name==='Second plan')!;
+   const beforeRemoveCash=(await readCashLedger((await getUserDb())!)).legs;
+   await assert.rejects(()=>removePensionPlan({portfolioId:portfolio.id,assetId:planToRemove.id,expectedRevision:'f'.repeat(64)}),/changed/);
+   await assert.rejects(()=>removePensionPlan({portfolioId:copy.id,assetId:planToRemove.id,expectedRevision:planToRemove.revision}),/portfolio changed/);
+   await removePensionPlan({portfolioId:portfolio.id,assetId:planToRemove.id,expectedRevision:planToRemove.revision});assert.equal(await db!.asset.count({where:{id:planToRemove.id}}),0);assert.equal(await db!.position.count({where:{assetId:planToRemove.id}}),0);assert.deepEqual((await readCashLedger((await getUserDb())!)).legs,beforeRemoveCash);
+   await runAsUser(user.id,async()=>assert.equal((await readPensions()).plans.length,1,'Removing a plan must preserve copies in the other portfolio'),copy.id);
+   console.log('PASS: editable valuation fees preserve net balance; owned plan removal is revision-checked, portfolio-scoped and cash-neutral.');
    console.log('PASS: correction, stale revision, deletion, copied fiscal totals, pension CSV append, dry-run rollback, replacement, invalid currency and missing metadata.');
    console.log('PASS: native balance, roles, explicit bonus, duplicate requests, valuation, included contributions, shared allowance, copied events, cash isolation and ownership.');
   },portfolio.id);

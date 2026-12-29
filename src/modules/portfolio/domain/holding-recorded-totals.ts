@@ -8,7 +8,7 @@ export function holdingRecordedTotals(movements: GainMovement[]) {
  for(const row of movements){
   const total=totals.get(row.holding)??{commission:new Prisma.Decimal(0),totalDividends:new Prisma.Decimal(0)};
   const rate=row.usdRate===null?null:new Prisma.Decimal(row.usdRate);
-  if(row.kind==='CONTRIBUTION'||row.kind==='WITHDRAWAL'){
+  if(row.kind==='CONTRIBUTION'||row.kind==='WITHDRAWAL'||row.recordedFee){
    if(row.commissionKnown===false||!rate?.gt(0))total.commission=null;
    else if(total.commission!==null)total.commission=total.commission.plus(new Prisma.Decimal(row.feeBrl??0).div(rate));
   }

@@ -584,7 +584,7 @@ export async function readTransactions(assetId?: string): Promise<PositionTransa
       assetName: readInternationalBond(row.position.asset.fixedIncomeContract)?.issuer ?? row.position.asset.name,
       ticker: row.position.asset.ticker,
       quoteSymbol: row.position.asset.quoteSymbol,
-      listingExchange:row.position.asset.assetType==='treasury'?'Tesouro Direto':row.position.asset.assetType==='crypto'?'CRYPTO':readInternationalBond(row.position.asset.fixedIncomeContract)?.family==='Sovereign'&&['US','United States'].includes(readInternationalBond(row.position.asset.fixedIncomeContract)?.issuerCountry??'')?'US Treasury':identities.get(row.position.asset.id)??null,
+      listingExchange:row.position.asset.assetType==='treasury'?'Tesouro Direto':row.position.asset.assetType==='crypto'?null:readInternationalBond(row.position.asset.fixedIncomeContract)?.family==='Sovereign'&&['US','United States'].includes(readInternationalBond(row.position.asset.fixedIncomeContract)?.issuerCountry??'')?'US Treasury':identities.get(row.position.asset.id)??null,
       assetType: row.position.asset.assetType,
       baseCurrency: row.position.asset.baseCurrency,
       accountId: row.position.accountId,

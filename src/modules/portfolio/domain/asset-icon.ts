@@ -1,5 +1,7 @@
 /** Issuer identity comes from the registered asset, never from an arbitrary URL. */
 export function assetIcon(symbol:string,name="",assetType:string|null=null,quoteSymbol:string|null=null):string|null {
+ if(assetType==='international-bond'&&/\b(U\.S\. Treasury|US Treasury|United States Treasury)\b/i.test(name))return '/asset-icons/us-treasury.svg';
+ if(assetType==='pension')return null;
  const ticker=symbol.toUpperCase().replace(/^(?:[A-Z]+:)/,"");
  const identity=`${name} ${symbol}`;
  if(assetType==='crypto'){

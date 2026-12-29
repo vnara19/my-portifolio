@@ -12,7 +12,7 @@ const metric=(id:string,label:string,field:keyof HoldingAnalytics,format:Holding
 export const POSITION_COLUMNS:HoldingColumn[]=[
  {id:'exchange',label:'Exchange',format:'text',get:(p,m)=>{
   if(p.assetType==='treasury')return 'Tesouro Direto';
-  if(p.assetType==='crypto')return 'Crypto';
+  if(p.assetType==='crypto')return null;
   if(['brl-cash','usd-balance','eur-balance'].includes(p.assetType))return 'Cash';
   if(p.assetType==='international-bond')return p.bondFamily==='Sovereign'&&['US','United States'].includes(p.issuerCountry??'')?'US Treasury':null;
   if(p.assetType==='fixed-income')return null;

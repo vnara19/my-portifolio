@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {Prisma} from '@/generated/prisma/client';
 import {getPrismaClient} from '@/lib/prisma';
@@ -14,6 +14,7 @@ const eventSchema=common.extend({assetId:z.string().uuid(),day:z.string(),kind:z
 function date(day:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day||day<'2026-01-01'||day>new Date().toISOString().slice(0,10))throw Error('Choose a date from 2026 on or before today.');return day;}
 function db(){const value=getPrismaClient();if(!value)throw Error('Database unavailable.');return value;}
 async function allPlans(tx:Prisma.TransactionClient,userId:string){const rows=await withUserPensionScope(()=>tx.asset.findMany({where:{userId,assetType:'pension'},select:{id:true,userId:true,portfolioId:true,name:true,fixedIncomeContract:true}}));return rows.flatMap(row=>{const plan=readIrishPension(row.fixedIncomeContract);return plan?[{...row,plan}]:[];});}
+function planRevision(plan:IrishPension){return createHash('sha256').update(JSON.stringify(plan)).digest('hex');}
 function latestProfile(plans:{plan:IrishPension}[],year:number){return plans.flatMap(p=>p.plan.profiles).filter(p=>p.year===year).sort((a,b)=>b.revision.localeCompare(a.revision))[0]??null;}
 let lastRevisionTime=0;
 function revision(after=''){lastRevisionTime=Math.max(Date.now(),lastRevisionTime+1,(Date.parse(after.slice(0,24))||0)+1);return new Date(lastRevisionTime).toISOString()+randomUUID();}
@@ -33,7 +34,7 @@ async function snapshotRates(first:string){
 /** This is deliberately user-wide for the tax allowance; financial writes remain portfolio-scoped. */
 export async function readPensions(){
  const userId=await currentUserId(),portfolioId=await currentPortfolioId(),rows=await allPlans(db(),userId),year=new Date().getUTCFullYear(),profile=latestProfile(rows,year);
- return {portfolioId,plans:rows.filter(r=>r.portfolioId===portfolioId).map(r=>({id:r.id,name:r.name,plan:r.plan})),profile,statistics:profile?pensionStatistics(rows.map(r=>r.plan),profile):null};
+ return {portfolioId,plans:rows.filter(r=>r.portfolioId===portfolioId).map(r=>({id:r.id,name:r.name,revision:planRevision(r.plan),plan:r.plan})),profile,statistics:profile?pensionStatistics(rows.map(r=>r.plan),profile):null};
 }
 export async function readPensionAsset(assetId:string){const owned=await (await getUserDb())?.asset.findFirst({where:{id:assetId,assetType:"pension"},select:{id:true}});if(!owned)return null;const state=await readPensions();return state.plans.some(p=>p.id===assetId)?state:null;}
 async function saveSnapshots(tx:Prisma.TransactionClient,userId:string,portfolioId:string,assetId:string,accountId:string,plan:IrishPension,monthlyFx:Awaited<ReturnType<typeof snapshotRates>>){
@@ -148,7 +149,7 @@ export async function editPensionCell(raw:unknown){
    const fees=Object.fromEntries(pensionParts(event).map(p=>[p.role,p.fee]));
    return input.field==='amount'?{...event,[input.role]:value,fee:'0',roleFees:fees}:{...event,fee:'0',roleFees:{...fees,[input.role]:value}};
   }
-  if(input.field==='commission'){if(!['withdrawal'].includes(event.kind))throw Error('Record a separate pension fee for this adjustment.');return {...event,fee:value};}
+  if(input.field==='commission'){if(!['withdrawal','valuation'].includes(event.kind))throw Error('Record a separate pension fee for this adjustment.');return {...event,fee:value};}
   return ['opening','valuation'].includes(event.kind)?{...event,balance:value}:{...event,amount:value};
  });
 }
@@ -189,4 +190,17 @@ export async function importPensionFileRows(rows:import('../domain/transaction-f
   });
  }
  return rows.length;
+}
+
+/** Removes only the selected owned plan; copied financial histories are independent. */
+export async function removePensionPlan(raw:unknown){
+ const input=z.object({portfolioId:z.string().uuid(),assetId:z.string().uuid(),expectedRevision:z.string().length(64)}).parse(raw);await ownership(input.portfolioId);const userId=await currentUserId();
+ await pensionTransaction(async tx=>{
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}),hashtext(${'portfolio-edits'}))`;
+  const asset=await tx.asset.findFirstOrThrow({where:{id:input.assetId,userId,portfolioId:input.portfolioId,assetType:'pension'}}),plan=readIrishPension(asset.fixedIncomeContract);if(!plan||planRevision(plan)!==input.expectedRevision)throw Error('This pension plan changed. Reopen the form.');
+  if(await tx.cashMovement.count({where:{userId,portfolioId:input.portfolioId,assetId:input.assetId}}))throw Error('Review linked cash records before changing this pension.');
+  await tx.positionTransaction.deleteMany({where:{userId,portfolioId:input.portfolioId,position:{assetId:input.assetId}}});
+  await tx.position.deleteMany({where:{userId,portfolioId:input.portfolioId,assetId:input.assetId}});
+  await tx.asset.delete({where:{id:input.assetId,userId,portfolioId:input.portfolioId}});
+ });
 }
