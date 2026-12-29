@@ -82,3 +82,15 @@ test('pension EUR balance is not a security quantity',()=>{
  assert.equal(valuationCurrency('pension','EUR'),'EUR');
  assert.equal(nativePositionValue({assetType:'pension',baseCurrency:'EUR',totalBrl:60000,quantity:10000,usdRate:5,eurRate:6}),10000);
 });
+
+
+test('all bank debt date suffixes use the separate maturity label',()=>{
+ for(const product of ['CDB','LCI','LCA']){
+  assert.equal(positionTitle(`${product} Bank 110% CDI 2031-12-18`,null),`${product} Bank 110% CDI`);
+  assert.equal(positionTitle(`${product} Bank IPCA+6.00% · 18/12/2031`,null),`${product} Bank IPCA+6%`);
+ }
+});
+test('Treasuries retain their verified security type rather than collapsing to issuer',()=>{
+ for(const type of ['Bill','Note','Bond','TIPS','FRN'])assert.equal(positionTitle('Stored name',null,'U.S. Treasury',type),`U.S. Treasury ${type}`);
+ assert.equal(positionTitle('Unknown type',null,'U.S. Treasury'),'U.S. Treasury');
+});

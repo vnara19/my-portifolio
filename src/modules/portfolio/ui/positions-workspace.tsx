@@ -265,8 +265,8 @@ export function PositionsWorkspace({
   }
   const sortedPositions = [...filtered].sort((a,b)=>{
     const column=[...(view==='position'?currencyColumns:POSITION_COLUMNS),...VIEW_COLUMNS.price,...VIEW_COLUMNS.performance,...VIEW_COLUMNS.risk].find(c=>c.id===sort?.id);
-    const left=sort?.id==='assetName'?positionTitle(a.assetName,a.ticker,a.bondIssuer):sort?.id==='totalBrl'&&view!=='position'?a.totalBrl:column?.get(a,analytics[a.id]);
-    const right=sort?.id==='assetName'?positionTitle(b.assetName,b.ticker,b.bondIssuer):sort?.id==='totalBrl'&&view!=='position'?b.totalBrl:column?.get(b,analytics[b.id]);
+    const left=sort?.id==='assetName'?positionTitle(a.assetName,a.ticker,a.bondIssuer,a.bondSecurityType):sort?.id==='totalBrl'&&view!=='position'?a.totalBrl:column?.get(a,analytics[a.id]);
+    const right=sort?.id==='assetName'?positionTitle(b.assetName,b.ticker,b.bondIssuer,b.bondSecurityType):sort?.id==='totalBrl'&&view!=='position'?b.totalBrl:column?.get(b,analytics[b.id]);
     if(left==null)return right==null?0:1;if(right==null)return -1;
     return (typeof left==='number'&&typeof right==='number'?left-right:String(left).localeCompare(String(right)))*(sort?.desc?-1:1);
   });
@@ -590,7 +590,7 @@ function PositionRow({
             title={position.assetName}
             className="min-w-0 flex-1 rounded-sm text-xs font-medium text-foreground/90 underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <HoldingIdentity maturity={position.maturityDate?formatDay(parseDay(position.maturityDate)):null} color={categoryColor(primaryClassOf(position))} classLabel={tr(englishLabel(primaryClassOf(position)))} icon={<AssetIcon compact symbol={position.ticker??position.assetName} name={position.assetName} assetType={position.assetType} quoteSymbol={position.quoteSymbol} productType={position.productType}/>} ticker={position.ticker&&!position.ticker.startsWith("TD:")&&position.assetType!=="international-bond"?position.ticker.replace(/\.(SAO|SA)$/i, ""):null} name={positionTitle(position.assetName,position.ticker,position.bondIssuer)}/>
+            <HoldingIdentity maturity={position.maturityDate?formatDay(parseDay(position.maturityDate)):null} color={categoryColor(primaryClassOf(position))} classLabel={tr(englishLabel(primaryClassOf(position)))} icon={<AssetIcon compact symbol={position.ticker??position.assetName} name={position.assetName} assetType={position.assetType} quoteSymbol={position.quoteSymbol} productType={position.productType}/>} ticker={position.ticker&&!position.ticker.startsWith("TD:")&&position.assetType!=="international-bond"?position.ticker.replace(/\.(SAO|SA)$/i, ""):null} name={positionTitle(position.assetName,position.ticker,position.bondIssuer,position.bondSecurityType)}/>
           </Link>
           </div>
 

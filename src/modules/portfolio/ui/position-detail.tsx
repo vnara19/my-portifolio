@@ -206,7 +206,7 @@ function PositionDetailContent({
         <div className="min-w-0">
           <BackLink href={backHref} />
           <h1 className="mt-1.5 text-2xl font-semibold tracking-[-0.04em] break-words sm:text-3xl">
-            {history.bond ? `${history.bond.issuer}${history.maturityDate ? ` · ${formatDayKey(history.maturityDate)}` : ""}` : positionTitle(history.assetName, history.ticker)}
+            {history.bond ? `${positionTitle(history.assetName,history.ticker,history.bond.issuer,history.bond.treasuryMarket?.securityType)}${history.maturityDate ? ` · ${formatDayKey(history.maturityDate)}` : ""}` : positionTitle(history.assetName, history.ticker)}
           </h1>
           {pensionHeader}
           <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="position-chips">

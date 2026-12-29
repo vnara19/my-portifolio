@@ -286,3 +286,11 @@ Chart month ticks use localized capitalized MMM/YYYY, daily ticks DD/MM/YYYY,
 and annual ticks YYYY. Pension allowance amounts remain under the bar instead
 of duplicate summary cards; employer contributions stay in the breakdown row.
 Holding maturities sit beside the name in smaller text, without a separate subtitle.
+
+Compare Assets explicitly controls mouse enter/leave for both trigger and portaled
+list, with a short crossing delay. Clicking does not pin the menu open. Leaving
+the document or browser focus also dismisses it; keyboard and touch dismissal
+remain available. Fixed-income identity rows reserve an inline maturity slot and
+ellipsize long names rather than wrapping the date below. Treasury types come
+from verified contract metadata (Bill, Note, Bond, TIPS or FRN), shared by position
+names, asset headings and chart labels. Missing types are never inferred.

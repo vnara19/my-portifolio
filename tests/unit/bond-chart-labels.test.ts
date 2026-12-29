@@ -10,3 +10,10 @@ test("bond labels use issuer/year and add months only for distinct same-year bon
  assert.equal(labels.get("c"),"Morgan Stanley 2031");
  assert.equal(bondChartLabels([{assetId:"etf",maturityDate:null}]).size,0);
 });
+
+
+test('Treasury chart labels distinguish all verified contract types',()=>{
+ const types=['Bill','Note','Bond','TIPS','FRN'];
+ const labels=bondChartLabels(types.map(type=>({assetId:type,bondIssuer:'U.S. Treasury',bondSecurityType:type,maturityDate:'2027-07-15'})));
+ for(const type of types)assert.equal(labels.get(type),`U.S. Treasury ${type} 2027`);
+});
