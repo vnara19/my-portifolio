@@ -1,3 +1,4 @@
+import {splitFactor,splitEligible,replaySplitQuantities} from '../domain/stock-split';
 import { databaseReads } from "@/lib/database-reads";
 import { executionFxNote } from "../domain/trade-reporting-fx";
 import { purchaseCost, purchaseNote, recordedTradeAmounts } from "../domain/purchase-cost";
@@ -36,6 +37,7 @@ const AMOUNT_TOLERANCE = new Prisma.Decimal("0.01");
 const MAX_NOTE_LENGTH = 200;
 
 export async function addTransaction(input: { monthId: string; transaction: TransactionInput }) {
+  if(input.transaction.note?.startsWith("Stock split: "))throw new MonthEditError("Use the Split form to record a split.");
   return withUndo(input.monthId, async (transaction, month) => {
     const position = await findPosition(transaction, month.id, input.transaction.positionId);
 
@@ -84,6 +86,7 @@ export async function updateTransaction(input: TransactionUpdate) {
   return withUndo(input.monthId, async (transaction, month) => {
     const entry = await findMonthTransaction(transaction, month.id, input.transactionId);
 
+    if (entry.note?.startsWith("Stock split: ")) throw new MonthEditError("Delete this split and add the corrected ratio.");
     if (entry.transferId) {
       throw new MonthEditError("A liquidation cannot be partially corrected: delete it and liquidate again.");
     }
@@ -367,6 +370,7 @@ async function findPosition(transaction: Transaction, monthId: string, positionI
     throw new MonthEditError("The position does not belong to this reporting month.");
   }
 
+  if(position.asset.assetType === "pension")throw new MonthEditError("Use the Pension form to preserve its contribution breakdown.");
   if (position.asset.assetType === "savings") throw new MonthEditError("Use the Savings panel to change money or rates.");
   if (position.asset.assetType === "international-bond") throw new MonthEditError("Use the bond valuation and coupon form to change this holding.");
   return position;
@@ -383,36 +387,37 @@ async function findMonthTransaction(transaction: Transaction, monthId: string, t
   }
 
   if (entry.note === MATURITY_EXIT_NOTE) throw new MonthEditError("This is an automatic maturity exit, not a manual withdrawal.");
+  if(entry.position.asset.assetType === "pension")throw new MonthEditError("Use the Pension form to preserve its contribution breakdown.");
   if (entry.position.asset.assetType === "savings") throw new MonthEditError("Use the Savings panel to manage its source instructions.");
   if (entry.position.asset.assetType === "international-bond") throw new MonthEditError("Use the bond valuation and cash receipt form for this holding.");
   return entry;
 }
 
 
-function quantityEffect(entry: { kind: PositionTransactionKind; quantity: Prisma.Decimal; amountBrl: Prisma.Decimal }) {
-  return entry.kind === PositionTransactionKind.WITHDRAWAL || entry.amountBrl.isNegative()
-    ? entry.quantity.neg()
-    : entry.quantity;
-}
-
-
 async function quantityOf(transaction: Transaction, positionId: string) {
-  const position = await transaction.position.findUniqueOrThrow({
-    where: { id: positionId },
-    select: {
-      openingQuantity: true,
-      calculatedIncomeBrl: true,
-      asset: { select: { quoteSymbol: true } },
-      transactions: { select: { kind: true, quantity: true, amountBrl: true } },
-    },
-  });
-
-  const plain = position.transactions.reduce((total, entry) => total.plus(quantityEffect(entry)), position.openingQuantity);
-
-
-  return position.asset.quoteSymbol ? plain : plain.plus(position.calculatedIncomeBrl).toDecimalPlaces(2);
+ const position=await transaction.position.findUniqueOrThrow({where:{id:positionId},include:{asset:true,transactions:{orderBy:[{occurredOn:'asc'},{createdAt:'asc'}]}}});
+ const replay=replaySplitQuantities(position.openingQuantity,position.transactions);
+ for(const change of replay.changes)await transaction.positionTransaction.update({where:{id:change.id},data:{quantity:change.quantity}});
+ return position.asset.quoteSymbol?replay.quantity:replay.quantity.plus(position.calculatedIncomeBrl).toDecimalPlaces(2);
 }
 
+/** No cash or acquisition cost is created by a split. User notes stay separate from the ratio. */
+export async function addStockSplit(input:{monthId:string;assetId:string;date:string;numerator:string;denominator:string;note?:string}){
+ splitFactor(input.numerator,input.denominator);
+ if((input.note?.length??0)>128)throw new MonthEditError('Use at most 128 characters for the note.');
+ return withUndo(input.monthId,async(tx,month)=>{
+  const day=parseOccurredOn(input.date,month.referenceDate);
+  const asset=await tx.asset.findUniqueOrThrow({where:{id:input.assetId}});
+  if(!asset.quoteSymbol||!splitEligible(asset.assetType))throw new MonthEditError('Splits are available for listed stocks and funds only.');
+  const holdings=await tx.position.findMany({where:{portfolioMonthId:month.id,assetId:asset.id}});
+  if(!holdings.length)throw new MonthEditError('Buy this asset before recording a split.');
+  for(const holding of holdings){
+   if(await tx.positionTransaction.findFirst({where:{positionId:holding.id,occurredOn:day,note:{startsWith:'Stock split: '}}}))throw new MonthEditError('A split is already recorded for this asset on this date.');
+   await tx.positionTransaction.create({data:{userId:SCOPED_USER,positionId:holding.id,kind:'INCOME',occurredOn:day,quantity:0,amountBrl:0,note:`Stock split: ${input.numerator}:${input.denominator}.${input.note?` User note (encoded): ${encodeURIComponent(input.note)}`:''}`}});
+   await recomputePosition(tx,holding.id,'The split would leave an invalid holding.');
+  }
+ },{carryForward:true});
+}
 
 export async function recomputePosition(transaction: Transaction, positionId: string, negativeMessage: string) {
   const [plain, position] = await databaseReads(transaction, [

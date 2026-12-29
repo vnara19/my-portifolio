@@ -1,3 +1,4 @@
+import {PENSION_FILE_SIDES,pensionFileIssue} from './pension-file';
 import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/browser';
 import { csvCell } from './positions-csv';
@@ -5,7 +6,7 @@ import {listingVenue} from '@/modules/quotes/domain/listing-venue';
 import {transactionSymbolKey} from './transaction-symbol';
 export const TRANSACTION_FILE_LIMIT=25*1024*1024;
 export const TRANSACTION_ROW_LIMIT=5000;
-export const FILE_SIDES=['Buy','Sell','Deposit','Withdrawal','Taxes and Fees','Conversion','Dividend','Coupon','Redemption','Opening Balance','Capitalized Income','Income','Automatic Maturity','Transfer In','Transfer Out','Accrued Interest'] as const;
+export const FILE_SIDES=[...PENSION_FILE_SIDES,'Split','Buy','Sell','Deposit','Withdrawal','Taxes and Fees','Conversion','Dividend','Coupon','Redemption','Opening Balance','Capitalized Income','Income','Automatic Maturity','Transfer In','Transfer Out','Accrued Interest'] as const;
 export const TRANSACTION_DOWNLOAD_HEADERS=['Symbol','Side','Qty','Fill Price','Commission','Closing Time','Notes'] as const;
 export const TRANSACTION_FILE_HEADERS=['Symbol','Side','Qty','Fill Price','Commission','Closing Time','Currency','Amount','Notes','To Currency','To Amount','Fee Currency','Scheduled Date','Transaction ID','Account'] as const;
 const number=z.string().max(72).refine(s=>s===''||/^\d+(?:\.\d+)?$/.test(s)&&new Prisma.Decimal(s).isFinite()&&new Prisma.Decimal(s).lt('1e22')&&new Prisma.Decimal(s).decimalPlaces()<=40,'Enter a non-negative number.');
@@ -44,6 +45,7 @@ const receiptSides=new Set(['Deposit','Withdrawal','Taxes and Fees','Dividend','
 const cashSides=new Set(['Deposit','Withdrawal','Taxes and Fees','Conversion']);
 function compactAmount(row:TransactionFileRow){
  if(!number.safeParse(row.quantity).success||!number.safeParse(row.price).success||!number.safeParse(row.commission).success||!row.quantity)return '';
+ if(row.side==='Split')return '0';
  if(row.side==='Conversion')return row.quantity;
  if(receiptSides.has(row.side))return new Prisma.Decimal(row.quantity).mul(row.price||'1').toFixed();
  if(!row.price)return '';
@@ -58,6 +60,7 @@ function readCompactRow(row:TransactionFileRow){
  if(cash){row.symbol=cash[1];row.currency=cash[1] as TransactionFileRow['currency'];row.toCurrency=(cash[2]??'') as TransactionFileRow['toCurrency'];}
  else if(crypto){row.currency=crypto[2] as TransactionFileRow['currency'];}
  else if(asset){row.symbol=asset[1];row.currency=asset[2] as TransactionFileRow['currency'];}
+ else if(row.symbol.startsWith('PENSION:'))row.currency='EUR';
  else if(/^(?:TESOURO|FIXED):/.test(row.symbol))row.currency='BRL';
  const fee=/^(\d+(?:\.\d+)?)\s+([A-Z]{3})$/.exec(row.commission);
  if(fee){row.commission=fee[1];row.feeCurrency=fee[2] as TransactionFileRow['feeCurrency'];}
@@ -88,8 +91,11 @@ export function transactionRows(records:string[][],limit=TRANSACTION_ROW_LIMIT):
 }
 const cashFieldOnly=(side:string)=>['Deposit','Withdrawal','Taxes and Fees','Conversion','Dividend','Coupon','Redemption'].includes(side);
 export function fileRowIssue(row:TransactionFileRow):string|null{
+
  const valid=transactionFileRow.safeParse(row);if(!valid.success){const key=valid.error.issues[0]?.path[0];return key==='side'?'Choose a valid movement.':key==='currency'||key==='toCurrency'||key==='feeCurrency'?'Choose a supported currency.':valid.error.issues[0]?.message??'Review this row.';}
+ if(row.symbol.startsWith('PENSION:'))return pensionFileIssue(row);
  const positive=(s:string)=>Boolean(s)&&new Prisma.Decimal(s).gt(0);
+ if(row.side==='Split')return row.symbol&&positive(row.quantity)&&positive(row.price)&&!new Prisma.Decimal(row.quantity).eq(row.price)&&!new Prisma.Decimal(row.commission||0).gt(0)?null:'Enter a positive split ratio and zero commission.';
  if((row.side==='Buy'||row.side==='Sell'&&!positive(row.amount))&&(!row.symbol||!positive(row.quantity)||!positive(row.price)))return 'Enter the asset, a positive quantity and execution price.';
  if(['Deposit','Withdrawal','Taxes and Fees','Conversion'].includes(row.side)&&row.symbol&&row.symbol!==row.currency)return 'Use the currency code or leave Symbol blank for cash movements.';
  if(cashFieldOnly(row.side)&&[row.quantity,row.price].some(s=>s!==''&&new Prisma.Decimal(s).gt(0)))return 'Leave Quantity and Fill Price blank for cash movements and receipts.';
@@ -107,7 +113,7 @@ export function transactionDownloadCsv(canonical:string,symbols:ReadonlyMap<stri
  const rows=records.slice(1).map(cells=>Object.fromEntries([['row',0],...keys.map((key,j)=>[key,cells[header.indexOf(TRANSACTION_FILE_HEADERS[j])]??''])]) as TransactionFileRow);
  const output=rows.map(row=>{
   const venue=listingVenue(row.symbol);
-  const symbol=cashSides.has(row.side)?`$CASH:${row.currency}${row.side==='Conversion'?`>${row.toCurrency}`:''}`:symbols.get(transactionSymbolKey(row.symbol,row.currency))??(/^(?:CRYPTO|TESOURO|FIXED|BOND):/.test(row.symbol)?row.symbol:venue?`${venue.exchange}:${venue.ticker}`:null);
+  const symbol=cashSides.has(row.side)?`$CASH:${row.currency}${row.side==='Conversion'?`>${row.toCurrency}`:''}`:symbols.get(transactionSymbolKey(row.symbol,row.currency))??(/^(?:PENSION|CRYPTO|TESOURO|FIXED|BOND):/.test(row.symbol)?row.symbol:venue?`${venue.exchange}:${venue.ticker}`:null);
   if(!symbol)throw new Error('Confirm the listing exchange before exporting.');
   const quantity=row.side==='Conversion'||receiptSides.has(row.side)?row.amount:row.quantity;
   const price=row.side==='Conversion'?row.toAmount:receiptSides.has(row.side)?'1':row.price;
@@ -133,20 +139,68 @@ export function matchDownloadReplacement(rows:TransactionFileRow[],originals:Tra
  }
  return rows.map(row=>{if(row.id)return row;const match=candidates.get(signature(row))?.shift();return match?{...match,row:row.row}:row;});
 }
-export function transactionExample(){
- const blank={row:2,symbol:'',quantity:'',price:'',commission:'0',date:'2026-01-05',currency:'USD',amount:'',notes:'',toCurrency:'',toAmount:'',feeCurrency:'',scheduledDate:'',id:'',account:''} as const;
- return transactionDownloadCsv(transactionFileCsv([
- {...blank,side:'Deposit',amount:'1500'},
- {...blank,symbol:'AAPL',side:'Buy',quantity:'2',price:'200',amount:'400'},
- {...blank,symbol:'AAPL',side:'Sell',quantity:'1',price:'210',amount:'210'},
- {...blank,symbol:'BTC',side:'Buy',quantity:'0.001',price:'100000',amount:'100'},
- {...blank,symbol:'VOO',side:'Buy',quantity:'1',price:'100',amount:'100'},
- {...blank,currency:'BRL',side:'Deposit',amount:'1000'},
- {...blank,symbol:'My CDB',currency:'BRL',side:'Buy',quantity:'3',price:'100',amount:'300'},
- {...blank,symbol:'Bond Example',side:'Buy',quantity:'1',price:'950',amount:'950'},
- {...blank,symbol:'AAPL',side:'Dividend',amount:'5'},
- {...blank,side:'Conversion',amount:'100',toCurrency:'EUR',toAmount:'90',feeCurrency:'USD',commission:'1'},
- {...blank,side:'Taxes and Fees',amount:'2'},
- {...blank,side:'Withdrawal',amount:'50'},
- ]),new Map([[transactionSymbolKey('AAPL','USD'),'NASDAQ:AAPL'],[transactionSymbolKey('BTC','USD'),'CRYPTO:BTCUSD'],[transactionSymbolKey('VOO','USD'),'NYSEARCA:VOO'],[transactionSymbolKey('My CDB','BRL'),'FIXED:My CDB'],[transactionSymbolKey('Bond Example','USD'),'BOND:Bond Example']]));
+export function transactionExample(locale:'en'|'pt-BR'='en'){
+ const pt=locale==='pt-BR',note=(en:string,br:string)=>pt?br:en;
+ const blank:TransactionFileRow={row:2,symbol:'',quantity:'',price:'',commission:'0',date:'2026-01-05',currency:'USD',amount:'',notes:'',toCurrency:'',toAmount:'',feeCurrency:'',scheduledDate:'',id:'',account:'',side:'Buy'};
+ const rows:TransactionFileRow[]=[],symbols=new Map<string,string>();
+ const add=(value:Partial<TransactionFileRow>)=>rows.push({...blank,...value,row:rows.length+2});
+ for(const currency of ['USD','BRL','EUR'] as const)add({currency,side:'Deposit',amount:'100000',notes:note('Example funding','Saldo para os exemplos')});
+ const securities:[string,'USD'|'EUR'|'BRL',string,string,string,string][]=[
+  ['NASDAQ:AAPL','USD','2','200','US stock','Ação dos Estados Unidos'],
+  ['B3:PETR4','BRL','10','35','Brazilian stock','Ação brasileira'],
+  ['XETRA:SAP','EUR','2','200','European stock','Ação europeia'],
+  ['NYSEARCA:VOO','USD','1','500','US equity ETF','ETF de ações dos EUA'],
+  ['B3:BOVA11','BRL','2','120','Brazilian ETF','ETF brasileiro'],
+  ['XETRA:EUNL','EUR','2','100','UCITS ETF','ETF UCITS europeu'],
+  ['NASDAQ:BND','USD','1','70','Bond ETF','ETF de renda fixa'],
+  ['XETRA:4GLD','EUR','1','50','Gold ETC','ETC de ouro'],
+  ['NYSE:O','USD','2','50','US REIT','REIT dos Estados Unidos'],
+  ['B3:HGLG11','BRL','1','150','Brazilian FII','Fundo imobiliário brasileiro'],
+  ['CRYPTO:BTCUSD','USD','0.001','100000','Bitcoin','Bitcoin'],
+  ['CRYPTO:ETHUSD','USD','0.1','3000','Altcoin','Altcoin'],
+  ['CRYPTO:USDCUSD','USD','100','1','Stablecoin','Stablecoin'],
+  ['FIXED:CDB Example Bank 110% CDI 2031-12-18','BRL','1','1000','CDB linked to CDI; example terms','CDB pós-fixado; condições de exemplo'],
+  ['FIXED:LCI Example Bank 10% 2026-06-05','BRL','1','1000','Fixed-rate LCI; example terms','LCI prefixada; condições de exemplo'],
+  ['FIXED:LCA Example Bank IPCA+6% 2031-12-18','BRL','1','1000','Inflation-linked LCA; example terms','LCA IPCA+; condições de exemplo'],
+  ['TESOURO:SELIC2031-03-01','BRL','1','1000','Tesouro Selic; confirm the official security','Tesouro Selic; confirme o título oficial'],
+  ['TESOURO:PREFIXADO2032-01-01','BRL','1','1000','Tesouro Prefixado','Tesouro Prefixado'],
+  ['TESOURO:IPCA2035-05-15','BRL','1','1000','Tesouro IPCA+','Tesouro IPCA+'],
+  ['TESOURO:RENDA2049-12-15','BRL','1','1000','Tesouro Renda+','Tesouro Renda+'],
+  ['TESOURO:EDUCA2033-12-15','BRL','1','1000','Tesouro Educa+','Tesouro Educa+'],
+  ['TESOURO:PREFIXADO-COM-JUROS-SEMESTRAIS2035-01-01','BRL','1','1000','Tesouro Prefixado with coupons','Tesouro Prefixado com juros semestrais'],
+  ['TESOURO:IPCA-COM-JUROS-SEMESTRAIS2040-08-15','BRL','1','1000','Tesouro IPCA+ with coupons','Tesouro IPCA+ com juros semestrais'],
+  ['BOND:US172967KU42','USD','1','950','Corporate bond; complete the contract','Bond corporativo; confirme o contrato'],
+  ['BOND:91282CJW2','USD','1','1000','U.S. Treasury; complete the purchase terms','Treasury dos EUA; confirme as condições'],
+  ['BOND:IE00BV8C9B83','EUR','1','1000','Euro government bond','Título público em euro'],
+ ];
+ for(const [symbol,currency,quantity,price,en,br] of securities){symbols.set(transactionSymbolKey(symbol,currency),symbol);add({symbol,currency,quantity,price,amount:new Prisma.Decimal(quantity).mul(price).toFixed(),notes:note(en,br)});}
+ add({symbol:'NASDAQ:AAPL',side:'Split',quantity:'2',price:'1',amount:'0',date:'2026-01-06',notes:note('2 new shares for each old share; total cost is unchanged','2 ações novas por ação anterior; custo total mantido')});
+ add({symbol:'NASDAQ:AAPL',side:'Sell',quantity:'1',price:'210',amount:'210',date:'2026-01-06',notes:note('Sale of one previously purchased share','Venda de uma ação comprada acima')});
+ add({symbol:'NASDAQ:AAPL',side:'Dividend',amount:'5',date:'2026-01-07',notes:note('Dividend received; example amount','Dividendo recebido; valor de exemplo')});
+ const pairs:[TransactionFileRow['currency'],TransactionFileRow['currency'],string,string][]=[['USD','EUR','100','90'],['EUR','USD','90','100'],['USD','BRL','100','550'],['BRL','USD','550','100'],['EUR','BRL','100','600'],['BRL','EUR','600','100']];
+ for(const [currency,toCurrency,amount,toAmount] of pairs)add({side:'Conversion',currency,toCurrency,amount,toAmount,commission:'1',feeCurrency:currency,date:'2026-01-08',notes:note('Example amounts, not current exchange rates','Valores ilustrativos, não cotações atuais')});
+ add({side:'Taxes and Fees',amount:'2',date:'2026-01-09',notes:note('Cash fee','Taxa paga em caixa')});
+ add({side:'Withdrawal',amount:'50',date:'2026-01-09',notes:note('Cash withdrawal','Saque do caixa')});
+ add({symbol:'FIXED:LCI Example Bank 10% 2026-06-05',currency:'BRL',side:'Redemption',amount:'1041.23',date:'2026-06-05',notes:note('Illustrative maturity receipt','Recebimento no vencimento; valor ilustrativo')});
+ add({symbol:'BOND:US172967KU42',side:'Coupon',amount:'20.63',date:'2026-07-25',notes:note('Coupon on its scheduled payment date','Cupom na data prevista de pagamento')});
+ for(const side of ['Pension Employee Already Included','Pension AVC Already Included','Pension Employer Already Included'] as const)add({symbol:'PENSION:Workplace Plan',side,currency:'EUR',quantity:'100',price:'1',amount:'100',notes:note('Already included in the opening balance; do not add twice','Já incluído no saldo inicial; não somar duas vezes')});
+ add({symbol:'PENSION:Workplace Plan',side:'Pension Opening Balance',currency:'EUR',quantity:'10000',price:'1',amount:'10000',notes:note('Opening recorded balance, not an annual contribution','Saldo inicial registrado, não é uma contribuição do ano')});
+ for(const [side,amount,en,br] of [['Pension Employee','200','Normal employee contribution','Contribuição pessoal normal'],['Pension AVC','50','Additional voluntary contribution','Contribuição voluntária adicional'],['Pension Employer','250','Employer contribution','Contribuição da empresa'],['Pension Valuation','10600','Provider balance: includes contributions and fund result','Saldo do provedor: inclui contribuições e resultado do fundo'],['Pension Fee','5','Fund charge','Taxa do fundo'],['Pension Withdrawal','100','Recorded withdrawal; does not determine retirement eligibility','Saque registrado; não determina o direito à aposentadoria']] as const)add({symbol:'PENSION:Workplace Plan',side,currency:'EUR',quantity:amount,price:'1',amount,date:'2026-01-06',notes:note(en,br)});
+ return transactionDownloadCsv(transactionFileCsv(rows),symbols);
+}
+
+/** Safe attachment name: portfolio name and date, with no transaction suffix. */
+export function transactionDownloadName(name:string,day:string){
+ const clean=name.normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^A-Za-z0-9 _.-]/g,'_').replace(/^\.+/,'').trim().slice(0,80)||'Portfolio';
+ return `${clean}-${day}.csv`;
+}
+
+/** Keep computed trade totals consistent when correcting a missing execution field. */
+export function updateTransactionFileRow(row:TransactionFileRow,key:keyof TransactionFileRow,value:string):TransactionFileRow{
+ if(key==='row')return row;
+ const next={...row,[key]:value};
+ if(['quantity','price','commission','side'].includes(key)&&['Buy','Sell'].includes(next.side)){
+  try{next.amount=compactAmount(next);}catch{next.amount='';}
+ }
+ return next;
 }

@@ -28,11 +28,12 @@ export function cashValue(legs: CashLeg[], on: string, target: CashCurrency, fx:
 /** Cash is part of portfolio NAV. Trades are internal; only actual deposits and
  * withdrawals are external. Individual-security observations are unchanged.
  */
-export function portfolioWithCash(observations: TwrObservation[], legs: CashLeg[], target: CashCurrency, fx: CashFx): TwrObservation[] {
+export function portfolioWithCash(observations: TwrObservation[], legs: CashLeg[], target: CashCurrency, fx: CashFx, nonCashFunding: CashLeg[] = []): TwrObservation[] {
   let previous: number | null = 0;
   const rows = replayCash(legs).rows;
   const balances = new Map<CashCurrency, string>();
-  let cursor = 0;
+  let cursor = 0, fundingCursor=0;
+  const funding=orderedCashLegs(nonCashFunding);
   return observations.map(point => {
     let inflow: number | null = 0, outflow: number | null = 0;
     while (cursor < rows.length && rows[cursor].day <= point.day) {
@@ -43,6 +44,12 @@ export function portfolioWithCash(observations: TwrObservation[], legs: CashLeg[
       if (rate === null || !Number.isFinite(rate) || rate <= 0) { inflow = null; outflow = null; continue; }
       const amount = new Prisma.Decimal(leg.amount).mul(rate).toNumber();
       if (inflow !== null && outflow !== null) { if (amount > 0) inflow += amount; else outflow -= amount; }
+    }
+    while(fundingCursor<funding.length&&funding[fundingCursor].day<=point.day){
+      const leg=funding[fundingCursor++],rate=leg.day===point.day?fx(leg.currency,target,leg.day,leg):null;
+      if(rate===null||!Number.isFinite(rate)||rate<=0){inflow=null;outflow=null;continue;}
+      const amount=new Prisma.Decimal(leg.amount).mul(rate).toNumber();
+      if(inflow!==null&&outflow!==null){if(amount>0)inflow+=amount;else outflow-=amount;}
     }
     let cash: number | null = 0;
     for (const [currency, balance] of balances) {

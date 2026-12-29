@@ -44,7 +44,7 @@ export function MultiSelectFilter({
     <Combobox<string, boolean>
       multiple={multiple}
       items={options}
-      itemToStringLabel={(option) => formatOption?.(option) ?? englishLabel(option)}
+      itemToStringLabel={(option) => formatOption?.(option) ?? tr(englishLabel(option))}
       value={multiple ? selected : (selected[0] ?? null)}
       open={open}
       onOpenChange={setOpen}
@@ -61,7 +61,7 @@ export function MultiSelectFilter({
           selected.length > 0 ? `${englishLabel(label)} ${selected.length} ${selected.length === 1 ? "selected" : "selected"}` : tr(label)
         }
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/50",
+          "inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-[10px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/50",
           selected.length > 0
             ? "border-primary/40 bg-primary/10 text-primary"
             : "border-border bg-card/60 text-muted-foreground hover:text-foreground data-popup-open:text-foreground",
@@ -87,7 +87,7 @@ export function MultiSelectFilter({
         <ComboboxList>
           {(option: string) => (
             <ComboboxItem key={option} value={option} indicator={multiple ? "checkbox" : "check"}>
-              <span className="min-w-0 flex-1 truncate">{formatOption?.(option) ?? englishLabel(option)}</span>
+              <span className="min-w-0 flex-1 truncate">{formatOption?.(option) ?? tr(englishLabel(option))}</span>
             </ComboboxItem>
           )}
         </ComboboxList>

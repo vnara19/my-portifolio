@@ -1,5 +1,5 @@
 import { readCurrencySettings } from "@/modules/portfolio/application/currency-settings";
-import { currentUserId } from "@/lib/user-db";
+import { currentUserId,currentPortfolioId } from "@/lib/user-db";
 
 /** Versioned per-user backup. Validate every table, field and reference before a transactional replacement; shared quotes are inserted only when missing. */
 import { randomUUID } from "node:crypto";
@@ -55,7 +55,7 @@ type TableSpec = {
 };
 
 
-const OWNED = ["userId"];
+const OWNED = ["userId","portfolioId"];
 
 const TABLE_SPECS: Record<BackupTableKey, TableSpec> = {
   cashBooks: { model: "cashBook", table: "cash_books", fields: Prisma.CashBookScalarFieldEnum, omit: OWNED },
@@ -209,7 +209,7 @@ const UPGRADES: Record<number, (tables: RawTables) => RawTables> = {
     void _results;
 
     return {
-      ...Object.fromEntries(Object.entries(rest).map(([key, rows]) => [key, dropFields(rows, ["userId"])])),
+      ...Object.fromEntries(Object.entries(rest).map(([key, rows]) => [key, dropFields(rows, ["userId","portfolioId"])])),
       dailyQuotes: dropFields(rest.dailyQuotes, ["userId", "runId"]),
       manualQuotes: [],
     };
@@ -566,7 +566,7 @@ export async function restoreBackup(input: unknown, options: { trustedSharedQuot
       else if (hasCashSchema && await transaction.cashMovement.findFirst({ select: { id: true } })) throw new BackupValidationError("Cash transactions require an enabled cash ledger.");
       if (hasCashSchema) {
         const settings = await readCurrencySettings(transaction, ownerId);
-        await transaction.user.update({ where: { id: ownerId }, data: { enabledCurrencies: settings.enabled } });
+        await transaction.portfolio.update({ where: { id:await currentPortfolioId(), userId:ownerId }, data: { enabledCurrencies: settings.enabled } });
       }
       const counts = await currentCounts(transaction);
       const expected = countsOf(rows);

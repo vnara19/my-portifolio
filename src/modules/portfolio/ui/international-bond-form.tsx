@@ -31,7 +31,7 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
 
   const isTreasury=governmentCountry==='United States';
   const entryLabels=isTreasury?{...bondEntryLabels,totalPaid:'Total Paid, Including Interest and Fees'}:bondEntryLabels;
-  const initialFields = () => ({...governmentBondFields(governmentCountry), ...(importInitial?{identifier:importInitial.symbol,quantity:importInitial.quantity,settlementDate:importInitial.date.slice(0,10),totalPaid:importInitial.amount,currency:importInitial.currency}:{}), ...(!governmentCountry && bondIssuerCountryDefault(defaultIssuerCountry)?{issuerCountry:bondIssuerCountryDefault(defaultIssuerCountry)}:{})});
+  const initialFields = () => ({...governmentBondFields(governmentCountry), ...(importInitial?{identifier:importInitial.symbol.replace(/^BOND:/i,""),quantity:importInitial.quantity,settlementDate:importInitial.date.slice(0,10),totalPaid:importInitial.amount,currency:importInitial.currency}:{}), ...(!governmentCountry && bondIssuerCountryDefault(defaultIssuerCountry)?{issuerCountry:bondIssuerCountryDefault(defaultIssuerCountry)}:{})});
   const [model, setModel] = useState(() => ({ fields: initialFields(), touched: new Set<string>() }));
   const fields = model.fields;
   const [latestPurchaseDay] = useState(() => new Date().toISOString().slice(0, 10));
@@ -125,7 +125,7 @@ export function InternationalBondForm({ defaultIssuerCountry, governmentCountry,
       });
     } catch (e) { setError(e instanceof Error ? e.message : "Review the bond details."); }
   }
-  const fieldError = (key: keyof typeof fields) => !(isTreasury && key === "identifier") && fields[key].trim() && validation.errors[key] ? <p role="alert" className="mt-1 text-xs text-destructive">{validation.errors[key]}</p> : null;
+  const fieldError = (key: keyof typeof fields) => !(isTreasury && key === "identifier") && fields[key].trim() && validation.errors[key] ? <p role="alert" className="mt-1 text-xs text-destructive">{tr.error(validation.errors[key])}</p> : null;
   const text = (key: keyof typeof fields, label: string, placeholder: string, numeric = false) => <div className={["purchaseAccruedPerBond", "totalPaid"].includes(key) ? "sm:col-span-2" : undefined}><Field label={tr(label)}><input aria-label={tr(label)} readOnly={locked(key)} className={inputClass} value={fields[key]} inputMode={numeric ? "decimal" : "text"} placeholder={placeholder} onChange={(e) => { if (key === "identifier") {  setAutomatic([]); setLookupResult(null); setLookupState("idle"); setModel({ fields: { ...initialFields(), identifier: e.target.value }, touched: new Set() }); } else updateField(key, e.target.value); }} maxLength={key === "identifier" ? 12 : 80} /></Field>{fieldError(key)}</div>;
   return <FieldFeedbackProvider fields={feedback}><form noValidate id={formId} className="space-y-5" onSubmit={(event) => { event.preventDefault(); submit(); }}>
     <h2 className="text-base font-semibold">{governmentCountry==='United States' ? tr("U.S. Treasury Details") : governmentCountry ? tr("Government Bond Details") : tr("Bond Details")}</h2>

@@ -1,3 +1,4 @@
+import {splitTerms,replaySplitQuantities} from '../domain/stock-split';
 import { isBulkPortfolioEdit } from "@/lib/user-db";
 import { CurrencyRequiredError } from "../domain/currency-settings";
 import { databaseReads } from "@/lib/database-reads";
@@ -407,6 +408,7 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
     const account = await resolveAdditionAccount(transaction, addition, batch);
     const asset = await resolveAdditionAsset(transaction, addition, account, batch);
     const selectedAssetType = (await transaction.asset.findUnique({where:{id:asset.id},select:{assetType:true}}))?.assetType;
+    if (selectedAssetType === "pension") throw new MonthEditError("Use the Pension form to preserve its contribution breakdown.");
     if (selectedAssetType === "savings") throw new MonthEditError("Savings accounts are no longer supported. Record cash instead.");
 
     if (!bond && selectedAssetType === "international-bond") throw new MonthEditError("Use International Bonds to record a separate purchase lot.");
@@ -437,14 +439,14 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
         where: { id: held.id },
         select: { openingQuantity: true, unitPriceBrl: true, transactions: {
           orderBy: [{ occurredOn: "asc" }, { createdAt: "asc" }, { id: "asc" }],
-          select: { kind: true, quantity: true, occurredOn: true, amountBrl: true },
+          select: { id:true,note:true,kind: true, quantity: true, occurredOn: true, amountBrl: true },
         } },
       });
       if (!ledger.unitPriceBrl) throw new MonthEditError("This position has no market quote.");
       // Validate the dated ledger, not only the final balance: no sale may precede ownership.
       let balance: Prisma.Decimal;
       try {
-        balance = tradeBalance(ledger.openingQuantity, [
+        balance = ledger.transactions.some(t=>splitTerms(t.note))?replaySplitQuantities(ledger.openingQuantity,[...ledger.transactions,{id:'pending',note:null,kind:sale?'WITHDRAWAL':'CONTRIBUTION',quantity:purchase.cost.quantity,amountBrl:purchase.cost.amountBrl,occurredOn:purchase.date}]).quantity:tradeBalance(ledger.openingQuantity, [
           ...ledger.transactions.map((entry) => ({ date: entry.occurredOn, quantity: entry.quantity, sale: entry.kind === "WITHDRAWAL" || entry.amountBrl.lt(0) })),
           { date: purchase.date, quantity: purchase.cost.quantity, sale },
         ]);
@@ -453,6 +455,7 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
       }
       if (purchase.date < month.referenceDate || purchase.date > lastDayOf(month.referenceDate)) throw new MonthEditError("The transaction date must fall within its reporting month.");
       await transaction.positionTransaction.create({ data: { userId: SCOPED_USER, positionId: held.id, kind: sale ? PositionTransactionKind.WITHDRAWAL : PositionTransactionKind.CONTRIBUTION, occurredOn: purchase.date, quantity: purchase.cost.quantity, unitPriceBrl: purchase.cost.unitPriceBrl, amountBrl: purchase.cost.amountBrl, note: purchase.note } });
+      if(ledger.transactions.some(t=>splitTerms(t.note))){const replay=replaySplitQuantities(ledger.openingQuantity,[...ledger.transactions,{id:'pending',note:null,kind:sale?'WITHDRAWAL':'CONTRIBUTION',quantity:purchase.cost.quantity,amountBrl:purchase.cost.amountBrl,occurredOn:purchase.date}]);for(const change of replay.changes)await transaction.positionTransaction.update({where:{id:change.id},data:{quantity:change.quantity}});}
       await transaction.position.update({ where: { id: held.id }, data: { quantity: balance, totalBrl: balance.mul(ledger.unitPriceBrl).toDecimalPlaces(2) } });
       return { created: batch.created };
     }
@@ -564,6 +567,7 @@ export async function addPosition(input: { monthId: string; addition: PositionAd
 
 
 export async function editPosition(input: { monthId: string; edit: PositionEdit }) {
+  if((await (await requirePrisma()).position.findFirst({where:{id:input.edit.positionId},select:{asset:{select:{assetType:true}}}}))?.asset.assetType === "pension")throw new MonthEditError("Use the Pension form to preserve its contribution breakdown.");
   const allocations = parseAllocations(input.edit.allocations);
 
   return withUndo(input.monthId, async (transaction, month) => {
@@ -754,6 +758,7 @@ async function assertIncomeRates(
 export async function removePosition(input: { monthId: string; positionId: string }) {
   const db=await requirePrisma();
   const owned=await db.position.findFirst({where:{id:input.positionId,portfolioMonthId:input.monthId},select:{assetId:true,asset:{select:{assetType:true}}}});
+  if(owned?.asset.assetType === "pension")throw new MonthEditError("Use the Pension form to preserve its contribution breakdown.");
   if(owned?.asset.assetType === "savings")throw new MonthEditError("Historical Savings records are read-only.");
   return withUndo(input.monthId, async (transaction, month) => {
     const linkedMovement = await transaction.positionTransaction.findFirst({

@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       const bytes = await limitedBytes(req.body,32768,req.headers.get("content-length"));
       const headers = new Headers(req.headers); headers.delete("content-length");
       const cleanRequest = new Request(req.url,{method:"POST",headers,body:bytes.buffer as ArrayBuffer});
-      const response = await runAsUser(identity.userId,()=>createMcpHandler(()=>portfolioMcpServer(identity.userId, identity.canWrite, () => { revalidatePath("/"); revalidatePath("/posicoes"); revalidatePath("/analysis"); revalidatePath("/posicoes/[accountId]/[assetId]", "page"); }),{legacy:"stateless"}).fetch(cleanRequest));
+      const response = await runAsUser(identity.userId,()=>createMcpHandler(()=>portfolioMcpServer(identity.userId, identity.canWrite, () => { revalidatePath("/"); revalidatePath("/posicoes"); revalidatePath("/analysis"); revalidatePath("/posicoes/[accountId]/[assetId]", "page"); }),{legacy:"stateless"}).fetch(cleanRequest),identity.portfolioId);
       await getPrismaClient()!.oauthConsent.updateMany({where:{id:identity.grantId,userId:identity.userId,OR:[{lastUsedAt:null},{lastUsedAt:{lt:new Date(Date.now()-300000)}}]},data:{lastUsedAt:new Date()}});
       response.headers.set("Cache-Control","private, no-store"); return response;
     } catch (error) {

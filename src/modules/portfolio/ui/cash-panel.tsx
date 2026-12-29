@@ -3,6 +3,8 @@ import { useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
 
+import {useCurrencySettings} from "./currency-settings-context";
+import {CASH_CURRENCIES} from "../domain/cash-ledger";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
@@ -22,13 +24,14 @@ import { backdropClass, centeredPopupClass, primaryButtonClass, secondaryButtonC
 const dateLabel = (day: string) => day.split("-").reverse().join("/");
 const actionClass = "grid size-8 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-40";
 export function CashBalances({ data }: { data: CashPanelData }) {
+ const {enabled}=useCurrencySettings();
  const { formatCurrency } = useFormatters();
 
  const tr = useT();
 
   if (!data.available) return null;
   return <section aria-label={tr("Cash balances")} className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-border px-4 py-3"><h2 className="text-sm font-semibold">{tr("Cash")}</h2>
-    {data.balances.length ? data.balances.map(balance => <div key={balance.currency} className="flex items-baseline gap-2"><span className="font-mono text-sm">{formatCurrency(Number(balance.amount), balance.currency)}</span></div>) : <span className="text-xs text-muted-foreground">{tr("No cash balance")}</span>}
+    {CASH_CURRENCIES.filter(code=>enabled.includes(code)).map(currency=>data.balances.find(balance=>balance.currency===currency)??{currency,amount:"0"}).map(balance => <div key={balance.currency} className="flex items-baseline gap-2"><span className="font-mono text-sm">{formatCurrency(Number(balance.amount), balance.currency)}</span></div>)}
   </section>;
 }
 export type CashRowActions = { onEdit: (record: EditableCashMovement) => void; onRemove: (record: EditableCashMovement) => void };

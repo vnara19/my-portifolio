@@ -14,6 +14,7 @@ export type InvestmentCashSource = {
  */
 export function investmentCashLeg(source: InvestmentCashSource, order: number): CashLeg | null {
   const asset = source.position.asset;
+  if(asset.assetType === "pension") return null; // Payroll and employer payments are external to portfolio cash.
   if (asset.cashAccount || ["brl-cash", "usd-balance", "eur-balance"].includes(asset.assetType ?? "")) throw new Error("Existing cash holdings require reconciliation before enabling the cash ledger.");
   if (source.transferId || source.kind === "INCOME") return null;
   if (source.kind === "OPENING" && asset.assetType !== "savings") throw new Error("An opening holding requires its actual funding or delivery classification.");
@@ -40,4 +41,13 @@ export function investmentCashLeg(source: InvestmentCashSource, order: number): 
   // The precision of an entered trade can exceed cents. Keep it until display.
   const signed = source.kind === "CONTRIBUTION" || source.kind === "OPENING" ? amount.neg() : amount;
   return { id: source.id, day: source.occurredOn.toISOString().slice(0, 10), currency, amount: cashDecimal(signed.toFixed()).toFixed(), order, external: false };
+}
+
+/** Payroll funding enters pension NAV without becoming spendable portfolio cash. */
+export function pensionFundingLegs(sources:InvestmentCashSource[]):CashLeg[]{
+ return sources.filter(source=>source.position.asset.assetType==='pension'&&['OPENING','CONTRIBUTION','WITHDRAWAL'].includes(source.kind)).map((source,order)=>{
+  if(!source.unitPriceBrl?.gt(0))throw Error('The original pension funding exchange rate is unavailable.');
+  const native=source.amountBrl.div(source.unitPriceBrl).toDecimalPlaces(2);
+  return {id:source.id,day:source.occurredOn.toISOString().slice(0,10),currency:'EUR',amount:(source.kind==='WITHDRAWAL'?native.neg():native).toFixed(),external:true,order};
+ });
 }

@@ -1,0 +1,69 @@
+{
+  "NASDAQ": {
+    "domain": "www.nasdaq.com",
+    "url": "https://www.google.com/s2/favicons?domain_url=https://www.nasdaq.com&sz=64",
+    "bytes": 1064
+  },
+  "NYSE": {
+    "domain": "www.nyse.com",
+    "url": "https://www.google.com/s2/favicons?domain_url=https://www.nyse.com&sz=64",
+    "bytes": 281
+  },
+  "B3": {
+    "domain": "www.b3.com.br",
+    "url": "https://www.google.com/s2/favicons?domain_url=https://www.b3.com.br&sz=64",
+    "bytes": 936
+  },
+  "TRADEGATE": {
+    "domain": "www.tradegate.de",
+    "url": "https://www.google.com/s2/favicons?domain_url=https://www.tradegate.de&sz=64",
+    "bytes": 490
+  },
+  "XETRA": {
+    "domain": "www.xetra.com",
+    "url": "https://www.google.com/s2/favicons?domain_url=https://www.xetra.com&sz=64",
+    "bytes": 340
+  },
+  "SIX": {
+    "domain": "www.six-group.com",
+    "url": "https://www.google.com/s2/favicons?domain_url=https://www.six-group.com&sz=64",
+    "bytes": 470
+  },
+  "FWB": {
+    "domain": "www.boerse-frankfurt.de",
+    "url": "https://www.google.com/s2/favicons?domain_url=https://www.boerse-frankfurt.de&sz=64",
+    "bytes": 511
+  },
+  "LSE": {
+    "domain": "www.londonstockexchange.com",
+    "url": "https://www.google.com/s2/favicons?domain_url=https://www.londonstockexchange.com&sz=64",
+    "bytes": 1362
+  },
+  "STUTTGART": {
+    "domain": "www.boerse-stuttgart.de",
+    "url": "https://www.google.com/s2/favicons?domain_url=https://www.boerse-stuttgart.de&sz=64",
+    "bytes": 323
+  },
+  "MUNICH": {
+    "domain": "www.boerse-muenchen.de",
+    "url": "https://www.google.com/s2/favicons?domain_url=https://www.boerse-muenchen.de&sz=64",
+    "bytes": 4616
+  },
+  "BERLIN": {
+    "domain": "www.boerse-berlin.com",
+    "url": "https://www.google.com/s2/favicons?domain_url=https://www.boerse-berlin.com&sz=64",
+    "bytes": 420
+  },
+  "EURONEXT": {
+    "url": "https://www.euronext.com/favicon.ico",
+    "bytes": 1150
+  },
+  "GETTEX": {
+    "url": "https://www.gettex.de/_assets/0a6401088147087f930aeb47a1b29096/Icons/favicon.ico",
+    "bytes": 1150
+  },
+  "MILAN": {
+    "url": "https://www.borsaitaliana.it/media-rwd/assets/images/favicon.ico",
+    "bytes": 1150
+  }
+}

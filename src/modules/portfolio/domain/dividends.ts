@@ -4,7 +4,7 @@ export const dividendInput = z.object({ assetId: z.string().uuid(), date: z.stri
 export type DividendInput = z.infer<typeof dividendInput>;
 export type EditableDividend = DividendInput & { id: string; revision: string };
 export type DividendAsset = { id: string; name: string; symbol: string; currency: CashCurrency; assetType: string | null; quoteSymbol: string | null };
-export const nonDividendTypes = ["crypto", "treasury", "international-bond", "fixed-income", "savings", "brl-cash", "usd-balance", "eur-balance"];
+export const nonDividendTypes = ["pension", "crypto", "treasury", "international-bond", "fixed-income", "savings", "brl-cash", "usd-balance", "eur-balance"];
 export function dividendNote(currency: CashCurrency, amount: string, day: string, fx: string, note: string) {
   return `Dividend: ${currency} ${amount}; Confirmed receipt for ${day}; FX ${fx} BRL/${currency}.${note ? ` User note: ${JSON.stringify(note)}` : ""}`;
 }

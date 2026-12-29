@@ -1,3 +1,4 @@
+import {pensionFundingLegs} from '../domain/investment-cash';
 import { readRequestFiatHistory, readRequestFiatMonthSeries } from "@/modules/quotes/application/request-fiat-history";
 import {incomeMetadata} from "../domain/fixed-income-exposure";
 import { getCashState } from "./cash";
@@ -286,7 +287,7 @@ const requestOverviewData=cache(async function requestOverviewData(referenceKey:
       // Percentages require the combined portfolio's actual funding denominator.
       const openCost = [...dollarGains.remainingCosts.values()].reduce((sum, value) => sum + value, 0) + (cashGain?.remainingCost ?? 0);
       let deposits: number | null = 0;
-      for (const leg of cash.legs.filter(row => row.external && Number(row.amount) > 0 && row.day <= cashOn)) {
+      for (const leg of [...cash.legs,...pensionFundingLegs(cash.sources)].filter(row => row.external && Number(row.amount) > 0 && row.day <= cashOn)) {
         const fx = cashFx?.(leg.currency, currency, leg.day, leg);
         if (fx == null) { deposits = null; break; }
         deposits += Number(leg.amount) * fx;

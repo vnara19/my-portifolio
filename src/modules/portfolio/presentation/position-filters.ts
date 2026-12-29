@@ -35,13 +35,20 @@ export const FILTER_DIMENSIONS: FilterDimension[] = [
 
 export function normalizeTypeFilter(label: string) {
   if (["Bitcoin", "Altcoin", "Stablecoin", "Crypto"].includes(label)) return "Cryptocurrency";
-  if (["REIT", "FII", "REIT / FII"].includes(label)) return "REIT/FII";
+  if (label === "REIT" || label === "FII") return label;
   if (["Government Bond", "Corporate Bond", "Agency Bond", "Municipal Bond", "Supranational Bond", "Negotiable CD", "Covered Bond", "Securitized Bond", "Bond"].includes(label)) return "Bonds";
   return (PRODUCT_TYPES as readonly string[]).includes(label) ? label : "";
 }
 
 export function typeOf(position: Pick<MonthPosition, "assetType" | "productType">) {
-  return normalizeTypeFilter(position.productType ?? productType(position.assetType));
+  const label=position.productType ?? productType(position.assetType);
+  return ["REIT/FII","REIT / FII"].includes(label)?position.assetType.startsWith("br-")?"FII":"REIT":normalizeTypeFilter(label);
+}
+
+/** A single country/region facet; issuer country when recorded, otherwise listing region. */
+export function countryOf(position:Pick<MonthPosition,"assetType"|"market"|"baseCurrency"> & {issuerCountry?:string|null}){
+ const raw=position.issuerCountry;
+ return raw?({US:'United States',USA:'United States',BR:'Brazil',Brasil:'Brazil',DE:'Germany',IE:'Ireland'} as Record<string,string>)[raw]??raw:marketOf(position);
 }
 
 export function marketOf(position: Pick<MonthPosition, "assetType" | "market" | "baseCurrency">) {
@@ -91,7 +98,7 @@ export function filterPositions<T extends MonthPosition>(positions: T[], filters
       return false;
     }
 
-    if (filters.markets?.length && !filters.markets.includes(marketOf(position))) return false;
+    if (filters.markets?.length && !filters.markets.includes(countryOf(position))) return false;
 
     if (filters.currencies.length > 0 && !filters.currencies.includes(position.valueCurrency)) {
       return false;
@@ -198,7 +205,7 @@ function facetValues(position: MonthPosition, dimension: FilterDimension, scoped
             .filter((allocation) => scoped.subclasses.length === 0 || scoped.subclasses.includes(allocation.subclass))
             .map((allocation) => allocation.assetClass);
     case "markets":
-      return [marketOf(position)];
+      return [countryOf(position)];
     case "types":
       return [typeOf(position)];
     case "currencies":

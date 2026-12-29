@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { requireMutationUser } from "@/modules/auth/session";
 import { parseRiskFreeRate } from "@/modules/portfolio/domain/risk-free-rate";
-import { getPrismaClient } from "@/lib/prisma";
+import { getUserDb,currentPortfolioId } from "@/lib/user-db";
 
 export async function saveRiskFreeRateAction(input: unknown) {
   const user = await requireMutationUser();
@@ -11,9 +11,9 @@ export async function saveRiskFreeRateAction(input: unknown) {
   if (parsed === null)
     return { ok: false, message: "Use an annual rate from 0% to 100%, with at most two decimal places." };
   try {
-    const db = getPrismaClient();
+    const db = await getUserDb();
     if (!db) throw new Error("Database unavailable");
-    await db.user.update({ where: { id: user.id }, data: { riskFreeRate: parsed } });
+    await db.portfolio.update({ where: { id:await currentPortfolioId(), userId:user.id }, data: { riskFreeRate: parsed } });
     revalidatePath("/");
     revalidatePath("/configuracao");
     revalidatePath("/analysis");

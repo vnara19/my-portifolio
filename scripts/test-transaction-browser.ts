@@ -2,7 +2,7 @@
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {mkdir,readdir,readFile,writeFile} from 'node:fs/promises';
+import {mkdir,readdir,readFile,writeFile,rm} from 'node:fs/promises';
 import {spawn,type ChildProcess} from 'node:child_process';
 import {Client} from 'pg';
 import {chromium,expect,type Page} from '@playwright/test';
@@ -39,11 +39,32 @@ async function main(){
   const log=await import('node:fs').then(fs=>fs.openSync(`${output}/server.log`,'w'));
   server=spawn(`${process.cwd()}/../bin/node`,['node_modules/next/dist/bin/next','dev','--webpack','--hostname','127.0.0.1','--port','3011'],{env:{...process.env,PORTFOLIO_TEST_DIST_DIR:'.next-upload-review'},stdio:['ignore',log,log]});
   for(let i=0;i<120;i++){try{const ready=await fetch(`${origin}/api/health`);if(ready.ok)break;}catch{}await wait(1000);if(i===119)throw Error('Isolated server did not start.');}
+  if(process.argv.includes('--serve')){
+   await writeFile(`${output}/fixture-session.json`,JSON.stringify({origin,email,password,schema,userId:user.id,day,stockId:stock.id}),{mode:0o600});
+   console.log(`Isolated upload fixture ready at ${origin}. Waiting for review; no real portfolio is used.`);
+   await new Promise<void>(resolve=>{process.once('SIGINT',()=>resolve());process.once('SIGTERM',()=>resolve());});
+   return;
+  }
   browser=await chromium.launch({executablePath:'/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',headless:false,slowMo:250});const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();page.setDefaultTimeout(45000);page.setDefaultNavigationTimeout(120000);
   page.on('pageerror',error=>results.push({name:`Browser exception: ${error.message}`,status:'failed'}));
   await page.route('**/api/quotes/open-check',route=>route.fulfill({json:{rollover:{state:'up-to-date',latestMonth:null},targetPlan:'existing',summary:null}}));
   await page.goto(`${origin}/entrar`);await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:/^(Sign in|Entrar)$/i}).click();await page.waitForURL(/\/$/);
   await page.goto(`${origin}/posicoes`);await page.getByRole('tab',{name:/Transações|Transactions/}).click();
+  const summary=page.getByTestId('transaction-summary');
+  for(const enabled of [['USD','EUR','BRL'],['EUR','BRL'],['BRL']] as const){
+   await db.user.update({where:{id:user.id},data:{enabledCurrencies:[...enabled]}});
+   await page.reload();await page.getByRole('tab',{name:/Transações|Transactions/}).click();
+   const sections=summary.locator('section');
+   const cashSection=sections.filter({has:page.getByRole('heading',{name:'Caixa',exact:true})});
+   await expect(cashSection.locator('dl')).toHaveCount(enabled.length);
+   for(const code of enabled)await expect(cashSection.getByText(code,{exact:true})).toBeVisible();
+   const conversionSection=sections.filter({has:page.getByRole('heading',{name:'Conversões',exact:true})});
+   if(enabled.length===1){await expect(conversionSection).toHaveCount(0);await expect(page.getByRole('button',{name:/^Conversões/})).toHaveCount(0);}
+   else await expect(conversionSection.locator('dl')).toHaveCount(enabled.length);
+   report(`Cash and conversion summaries follow ${enabled.length} enabled currencies, including zero balances`);
+  }
+  await db.user.update({where:{id:user.id},data:{enabledCurrencies:['USD','EUR','BRL']}});
+  await page.reload();await page.getByRole('tab',{name:/Transações|Transactions/}).click();
   const upload=async()=>{await page.getByRole('button',{name:'Upload',exact:true}).click();const dialog=page.getByRole('dialog',{name:/Importar Transações|Upload Transactions/});await expect(dialog).toBeVisible();return dialog;};
   const close=async()=>{const dialog=page.getByRole('dialog',{name:/Importar Transações|Upload Transactions/});await dialog.getByRole('button',{name:/Fechar|Close/,exact:true}).first().click();};
   const csv=(symbol:string,side:string,quantity:string,price:string,commission='0',date=day,notes='')=>`Symbol,Side,Qty,Fill Price,Commission,Closing Time,Notes\n${symbol},${side},${quantity},${price},${commission},${date},${notes}\n`;
@@ -78,8 +99,9 @@ async function main(){
   sheet.getCell('C2').value={formula:'1+1',result:2};dialog=await upload();await dialog.locator('input[type=file]').setInputFiles({name:'formula.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await book.xlsx.writeBuffer())});await expect(dialog.getByRole('alert')).toBeVisible();await close();report('XLSX formulas are rejected without evaluation');
   await page.screenshot({path:`${output}/07-completed-positions.png`});
   assert.ok(results.every(row=>row.status==='passed'));await writeFile(`${output}/results.json`,JSON.stringify({results},null,2));
- }catch(error){const page=browser?.contexts()[0]?.pages().at(-1);if(page){await page.screenshot({path:`${output}/failure.png`}).catch(()=>undefined);await writeFile(`${output}/failure-text.txt`,await page.locator('body').innerText().catch(()=>''));}results.push({name:error instanceof Error?error.message:String(error),status:'failed'});await mkdir(output,{recursive:true});await writeFile(`${output}/results.json`,JSON.stringify({results},null,2));throw error;
+ }catch(error){const page=browser?.contexts()[0]?.pages().at(-1);if(page){await page.screenshot({path:`${output}/failure.png`}).catch(()=>undefined);await writeFile(`${output}/failure-text.txt`,await page.locator('body').innerText().catch(()=>''));}results.push({name:error instanceof Error?error.stack??error.message:String(error),status:'failed'});await mkdir(output,{recursive:true});await writeFile(`${output}/results.json`,JSON.stringify({results},null,2));throw error;
  }finally{
+  await rm(`${output}/fixture-session.json`,{force:true});
   await browser?.close();server?.kill('SIGTERM');if(server)await new Promise<void>(resolve=>{server!.once('exit',()=>resolve());setTimeout(resolve,5000);});
   await getPrismaClient()?.$disconnect();await control.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);await control.end();
  }

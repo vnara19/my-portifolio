@@ -1,3 +1,4 @@
+import {replaySplitQuantities,splitTerms} from '../domain/stock-split';
 import { Prisma } from "@/generated/prisma/client";
 import { SCOPED_USER } from "@/lib/user-db";
 import { bondCostState, bondValue, readInternationalBond } from "../domain/international-bond";
@@ -24,7 +25,8 @@ export async function carryDatedPositions(tx: Prisma.TransactionClient, month: {
       let quantity = (held?.quantity ?? new Prisma.Decimal(0)).add(delta);
       const openingQuantity = (held?.openingQuantity ?? new Prisma.Decimal(0)).add(delta);
       if (quantity.lt(0) || openingQuantity.lt(0)) throw new Error(`This dated change would leave a negative holding for ${asset.name} in ${toDateKey(target.referenceDate).slice(0, 7)}.`);
-      if (held && asset.quoteSymbol) tradeBalance(openingQuantity, held.transactions.filter((t) => t.kind === "CONTRIBUTION" || t.kind === "WITHDRAWAL").map((t) => ({ date: t.occurredOn, quantity: t.quantity, sale: t.kind === "WITHDRAWAL" || t.amountBrl.lt(0) })));
+      if(held&&held.transactions.some(t=>splitTerms(t.note))){const replay=replaySplitQuantities(openingQuantity,held.transactions);quantity=replay.quantity;for(const change of replay.changes)await tx.positionTransaction.update({where:{id:change.id},data:{quantity:change.quantity}});}
+      if (held && asset.quoteSymbol && !held.transactions.some(t=>splitTerms(t.note))) tradeBalance(openingQuantity, held.transactions.filter((t) => t.kind === "CONTRIBUTION" || t.kind === "WITHDRAWAL").map((t) => ({ date: t.occurredOn, quantity: t.quantity, sale: t.kind === "WITHDRAWAL" || t.amountBrl.lt(0) })));
       const quotes = await readMonthQuoteValues(tx, target.referenceDate);
       for (const currency of ["USD", "EUR"]) {
         const point = sourceQuotes.get(currency);

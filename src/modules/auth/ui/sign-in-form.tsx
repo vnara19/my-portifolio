@@ -42,7 +42,7 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
     setError(null);
     try {
       const result = registering
-        ? await authClient.signUp.email({ email, password, name, ...(preferences.success ? preferences.data : {}) })
+        ? await authClient.signUp.email({ email, password, name, portfolioName:String(form.get("portfolioName")??"").trim(), ...(preferences.success ? preferences.data : {}) })
         : await authClient.signIn.email({ email, password, rememberMe: true });
       if (result.error) {
         setError(result.error.status === 429
@@ -73,6 +73,7 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
   return <form onSubmit={submit} className="space-y-4" aria-label={registering ? tr("Create an Account") : tr("Sign In")}>
     {created ? <p role="status" className="text-sm text-primary">{tr("Account created. Sign in to start your empty portfolio.")}</p> : null}
     {registering ? <Field label={tr("Name")}><input aria-label={tr("Name")} name="name" autoComplete="name" maxLength={100} required disabled={pending} className={inputClass} /></Field> : null}
+    {registering?<Field label={tr("Portfolio Name")}><input name="portfolioName" aria-label={tr("Portfolio Name")} maxLength={80} required disabled={pending} className={inputClass}/></Field>:null}
     <Field label={tr("Email")}><input aria-label={tr("Email")} name="email" type="email" autoComplete="email" inputMode="email" maxLength={254} required disabled={pending} className={inputClass} /></Field>
     <Field label={tr("Password")}><input aria-label={tr("Password")} name="password" type="password" autoComplete={registering ? "new-password" : "current-password"} maxLength={MAX_PASSWORD_LENGTH} required disabled={pending} aria-describedby={registering ? "password-requirements" : undefined} className={inputClass} /></Field>
     {registering ? <p id="password-requirements" className="text-xs text-muted-foreground">{tr(PASSWORD_REQUIREMENTS)}</p> : null}

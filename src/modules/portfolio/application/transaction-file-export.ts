@@ -1,3 +1,5 @@
+import {readIrishPension} from '../domain/irish-pension';
+import {pensionCsvRows} from '../domain/pension-csv';
 import type {ListingIdentityReader} from '@/modules/quotes/application/listing-identity';
 import {getUserDb} from '@/lib/user-db';
 import {readInternationalBond} from '../domain/international-bond';
@@ -21,6 +23,7 @@ export async function exportTransactionFile(options:{download?:boolean;listingRe
   db.cashMovement.findMany({orderBy:[{occurredOn:'asc'},{createdAt:'asc'},{id:'asc'}]}),
   db.asset.findMany({select:{id:true,name:true,ticker:true,quoteSymbol:true,baseCurrency:true,assetType:true,maturityDate:true,fixedIncomeContract:true}}),
  ]);
+ const ordinaryRows=rows.filter(row=>assets.find(a=>a.id===row.position.assetId)?.assetType!=="pension");
  const byAsset=new Map(assets.map(asset=>[asset.id,{...asset,bond:readInternationalBond(asset.fixedIncomeContract),fixed:readFixedIncomeContract(asset.fixedIncomeContract)}]));
  const receipts=new Map(cash.filter(row=>row.sourceTransactionId).map(row=>[row.sourceTransactionId!,row]));
  const names=new Map(accounts.map(a=>[a.id,a.name]));
@@ -32,9 +35,9 @@ export async function exportTransactionFile(options:{download?:boolean;listingRe
   if(fixed){const first=acquisitions.get(`${row.position.assetId}:${row.position.accountId}`);return first?.gt(0)&&fixed.purchaseQuantity?row.quantity.mul(new Prisma.Decimal(fixed.purchaseQuantity)).div(first).toFixed():null;}
   return undefined;
  };
- const canonical=transactionsCsv(rows.map(row=>({...row,securityQuantity:securities(row),scheduledDate:receipts.get(row.id)?.scheduledOn?.toISOString().slice(0,10),userNote:receipts.get(row.id)?.note,quantity:row.quantity.toFixed(),unitPriceBrl:row.unitPriceBrl?.toFixed()??null,amountBrl:row.amountBrl.toFixed(),asset:byAsset.get(row.position.assetId)!,account:names.get(row.position.accountId)??''})),rates.map(rate=>({day:rate.quoteDate.toISOString().slice(0,10),currency:rate.symbol,rate:rate.valueBrl.toFixed()})),cash.filter(row=>['DEPOSIT','WITHDRAWAL','EXCHANGE','TAX_FEE'].includes(row.kind)).map(row=>({id:row.id,date:(/\|time:(.+)$/.exec(row.sourceKey??'')?.[1]?.slice(0,10)===row.occurredOn.toISOString().slice(0,10)?/\|time:(.+)$/.exec(row.sourceKey??'')![1]:row.occurredOn.toISOString().slice(0,10)),currency:row.currency,amount:row.amount.toFixed(),side:row.kind==='EXCHANGE'?'Conversion':row.kind==='DEPOSIT'?'Deposit':row.kind==='TAX_FEE'?'Taxes and Fees':'Withdrawal',note:row.note,fee:row.kind==='EXCHANGE'?row.fee.toFixed():undefined,toCurrency:row.toCurrency,toAmount:row.toAmount?.toFixed(),feeCurrency:row.feeCurrency})));
+ const canonical=transactionsCsv(ordinaryRows.map(row=>({...row,securityQuantity:securities(row),scheduledDate:receipts.get(row.id)?.scheduledOn?.toISOString().slice(0,10),userNote:receipts.get(row.id)?.note,quantity:row.quantity.toFixed(),unitPriceBrl:row.unitPriceBrl?.toFixed()??null,amountBrl:row.amountBrl.toFixed(),asset:byAsset.get(row.position.assetId)!,account:names.get(row.position.accountId)??''})),rates.map(rate=>({day:rate.quoteDate.toISOString().slice(0,10),currency:rate.symbol,rate:rate.valueBrl.toFixed()})),cash.filter(row=>['DEPOSIT','WITHDRAWAL','EXCHANGE','TAX_FEE'].includes(row.kind)).map(row=>({id:row.id,date:(/\|time:(.+)$/.exec(row.sourceKey??'')?.[1]?.slice(0,10)===row.occurredOn.toISOString().slice(0,10)?/\|time:(.+)$/.exec(row.sourceKey??'')![1]:row.occurredOn.toISOString().slice(0,10)),currency:row.currency,amount:row.amount.toFixed(),side:row.kind==='EXCHANGE'?'Conversion':row.kind==='DEPOSIT'?'Deposit':row.kind==='TAX_FEE'?'Taxes and Fees':'Withdrawal',note:row.note,fee:row.kind==='EXCHANGE'?row.fee.toFixed():undefined,toCurrency:row.toCurrency,toAmount:row.toAmount?.toFixed(),feeCurrency:row.feeCurrency})));
  if(!options.download)return canonical;
- const used=new Set(rows.map(row=>row.position.assetId));
+ const used=new Set(ordinaryRows.map(row=>row.position.assetId));
  const enriched=await transactionFileAssets(assets.filter(asset=>used.has(asset.id)),options.listingReader);
  const symbols=new Map<string,string>();
  for(const asset of enriched){
@@ -42,6 +45,8 @@ export async function exportTransactionFile(options:{download?:boolean;listingRe
   if(!asset.fileSymbol)throw new TransactionExportIdentityError(asset.ticker??asset.name);
   for(const currency of ['USD','EUR','BRL'])symbols.set(transactionSymbolKey(raw,currency),asset.fileSymbol);
  }
- return transactionDownloadCsv(canonical,symbols);
+ const csv=transactionDownloadCsv(canonical,symbols);
+ const pensions=assets.flatMap(asset=>{const plan=readIrishPension(asset.fixedIncomeContract);return plan?[pensionCsvRows(asset.name,plan)]:[];}).filter(Boolean).join("\r\n");
+ return csv+(pensions?pensions+"\r\n":"");
 
 }

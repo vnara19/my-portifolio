@@ -76,3 +76,9 @@ test("debt chart labels show the maturity year and only the maturity date is for
  assert.equal(displayMaturityDate("2030-04-08"),"08/04/2030");
  assert.equal(displayMaturityDate(null),null);
 });
+
+test('pension EUR balance is not a security quantity',()=>{
+ assert.equal(hasSecurityQuantity('pension','EUR'),false);
+ assert.equal(valuationCurrency('pension','EUR'),'EUR');
+ assert.equal(nativePositionValue({assetType:'pension',baseCurrency:'EUR',totalBrl:60000,quantity:10000,usdRate:5,eurRate:6}),10000);
+});

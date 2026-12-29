@@ -22,6 +22,7 @@ import {
 } from "@/modules/portfolio/application/month-editing";
 import { ensureMonthsUpToDate, ensureDatedMonth } from "@/modules/portfolio/application/month-rollover";
 import {
+  addStockSplit,
   addTransaction,
   liquidatePosition,
   recordExecutedUsdFx,
@@ -323,4 +324,10 @@ async function run(operation: () => Promise<EditActionResult>): Promise<EditActi
       message: error instanceof MonthEditError ? error.message : "Could not complete the operation.",
     };
   }
+}
+
+export async function addStockSplitAction(input:unknown):Promise<EditActionResult>{
+ const parsed=z.object({assetId:z.string().uuid(),date:day,numerator:z.string().max(20),denominator:z.string().max(20),note:z.string().max(128).optional()}).safeParse(input);
+ if(!parsed.success)return {ok:false,message:'Review the split fields.'};
+ return run(async()=>{const month=await ensureDatedMonth(parsed.data.date);const result=await addStockSplit({...parsed.data,monthId:month.id});return {ok:true,message:'Split recorded.',undoToken:result.undoToken};});
 }

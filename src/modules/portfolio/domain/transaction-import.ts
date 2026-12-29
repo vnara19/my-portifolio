@@ -1,3 +1,4 @@
+import {pensionDetailsSchema} from './irish-pension';
 import {z} from 'zod';
 import {transactionFileRow} from './transaction-file';
 import {AVAILABLE_ASSET_KINDS} from './asset-kinds';
@@ -13,7 +14,8 @@ export const importAddition=z.object({
 }).refine(value=>Boolean(value.assetId)!==Boolean(value.newAsset),'Choose an existing asset or complete its details.').refine(value=>!['brl-cash','usd-balance','eur-balance','savings'].includes(value.newAsset?.kind??''),'Record cash as a cash movement.');
 export const transactionImportRequest=z.object({
  rows:z.array(transactionFileRow).min(1).max(5000),replace:z.boolean(),
+ pensions:z.record(z.string().max(120),pensionDetailsSchema).default({}),
  bindings:z.record(z.string().max(120),z.string().uuid()).default({}),
  prepared:z.record(z.string().regex(/^\d+$/),z.object({monthId:z.string().uuid(),addition:importAddition})).default({}),
 });
-export type TransactionImportRequest=z.infer<typeof transactionImportRequest>;
+export type TransactionImportRequest=Omit<z.infer<typeof transactionImportRequest>, "pensions"> & {pensions?:z.infer<typeof transactionImportRequest>["pensions"]};

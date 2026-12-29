@@ -5,7 +5,7 @@ import {readInternationalBond} from '../domain/international-bond';
 export async function transactionFileAssets<T extends FileAsset&{fixedIncomeContract?:unknown}>(assets:T[],reader:ListingIdentityReader=getListingIdentity){
  return Promise.all(assets.map(async asset=>{
   const bond=readInternationalBond(asset.fixedIncomeContract);
-  const listed=!['crypto','treasury','fixed-income','international-bond','brl-cash','usd-balance','eur-balance'].includes(asset.assetType??'');
+  const listed=!['pension','crypto','treasury','fixed-income','international-bond','brl-cash','usd-balance','eur-balance'].includes(asset.assetType??'');
   const venue=listed&&asset.quoteSymbol?await reader(asset.quoteSymbol):null;
   const listingExchange=venue?.exchange??null;
   return {...asset,listingExchange,fileSymbol:transactionAssetSymbol({...asset,listingExchange,bondIdentifier:bond?.identifier})};

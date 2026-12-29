@@ -281,7 +281,7 @@ async function loadMonthPositions(
               ...(bond?.valuationMode === "Cost" ? { bondCost: bondCostState(bond, asOf).cost.toNumber() } : {}),
             }),
             liquidated: !position.quantity.greaterThan(0),
-            unitPriceNative: (()=>{const price=nativeUnitPrice(position.unitPriceBrl?.toNumber() ?? null, valuationCurrency(assetType, position.asset.baseCurrency), usdRate, quoteBySymbol.get("EUR")?.toNumber() ?? null);return price!==null&&bond?.treasuryMarket&&bond.faceValuePerBond?price*Number(bond.faceValuePerBond):price;})(),
+            unitPriceNative: assetType === "pension" ? null : (()=>{const price=nativeUnitPrice(position.unitPriceBrl?.toNumber() ?? null, valuationCurrency(assetType, position.asset.baseCurrency), usdRate, quoteBySymbol.get("EUR")?.toNumber() ?? null);return price!==null&&bond?.treasuryMarket&&bond.faceValuePerBond?price*Number(bond.faceValuePerBond):price;})(),
             unitPriceBrl: position.unitPriceBrl ? position.unitPriceBrl.toNumber() : null,
             totalBrl: positionTotal,
             totalUsd: usdRate === null || usdRate === 0 ? null : positionTotal / usdRate,

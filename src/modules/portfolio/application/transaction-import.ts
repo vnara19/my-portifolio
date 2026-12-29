@@ -1,3 +1,6 @@
+import {importPensionFileRows,readPensions} from './irish-pension';
+import {addStockSplit} from './position-transactions';
+import {currentPortfolioId} from "@/lib/user-db";
 import {createHash,createHmac,randomUUID,timingSafeEqual} from 'node:crypto';
 import {Prisma} from '@/generated/prisma/client';
 import {getUserDb,currentUserId,inUserTransaction,SCOPED_USER} from '@/lib/user-db';
@@ -38,7 +41,8 @@ async function snapshot(){
   db.positionTransaction.findMany({orderBy:{id:'asc'},include:{position:{select:{assetId:true,accountId:true}}}}),
   db.cashMovement.findMany({orderBy:{id:'asc'}}),
  ]);
- return {assets,accounts,positions,transactions,cash};
+ const pension=await readPensions();
+ return {assets,accounts,positions,transactions,cash,pensionProfile:pension.profile,pensionStatistics:pension.statistics};
 }
 export async function transactionImportContext(){
  const db=(await getUserDb())!;
@@ -57,6 +61,7 @@ async function execute(input:TransactionImportRequest,check:boolean,revision?:st
   await db.$executeRaw`SELECT pg_advisory_xact_lock(${MONTH_ROLLOVER_LOCK_KEY})`;
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user}),hashtext(${'portfolio-edits'}))`;
   const before=await snapshot(),fingerprint=hash(before);
+
   if(revision&&revision!==fingerprint)throw new Error('The portfolio changed. Review the import again.');
   const exportedRecords=input.replace||input.rows.some(row=>row.id)?csvRecords(await exportTransactionFile(),1_000_001):[];
   const exported=exportedRecords.length>1?transactionRows(exportedRecords,1_000_000):[];
@@ -91,15 +96,15 @@ async function execute(input:TransactionImportRequest,check:boolean,revision?:st
    const retainedCash=before.cash.filter(row=>row.sourceTransactionId?retainedIds.has(row.sourceTransactionId):selected.has(`cash:${row.id}`));
    if(retainedCash.length)await db.cashMovement.createMany({data:retainedCash});
   }
-  if(!await cashEnabled(db)){
-   if(before.transactions.length&&!input.replace)throw new Error('Reconcile the existing investment history with cash before importing.');
+  if(input.rows.some(row=>!row.symbol.startsWith('PENSION:'))&&!await cashEnabled(db)){
+   if(before.transactions.some(t=>before.assets.find(a=>a.id===t.position.assetId)?.assetType!=='pension')&&!input.replace)throw new Error('Reconcile the existing investment history with cash before importing.');
    await createCashBook(db);
   }
   let imported=0;const skipped=selected.size;
   const bound=new Map<string,string>(Object.entries(input.bindings));
   const allocations=new Map<string,typeof before.positions[number]['allocations']>();
   for(const position of before.positions){const key=`${position.assetId}:${position.accountId}`;if(position.allocations.length&&!allocations.has(key))allocations.set(key,position.allocations);if(position.allocations.length&&!allocations.has(position.assetId))allocations.set(position.assetId,position.allocations);}
-  const rows=[...input.rows].sort((a,b)=>a.date.slice(0,10).localeCompare(b.date.slice(0,10))||Number(b.side==='Deposit')-Number(a.side==='Deposit')||transactionTime(a.date)-transactionTime(b.date)||a.row-b.row);
+  const rows=input.rows.filter(row=>!row.symbol.startsWith('PENSION:')).sort((a,b)=>a.date.slice(0,10).localeCompare(b.date.slice(0,10))||Number(b.side==='Deposit')-Number(a.side==='Deposit')||Number(b.side==='Split')-Number(a.side==='Split')||transactionTime(a.date)-transactionTime(b.date)||a.row-b.row);
   const preparedRates=new Set<string>();
   for(const row of rows){
    if(selected.has(row.id))continue;
@@ -182,6 +187,7 @@ async function execute(input:TransactionImportRequest,check:boolean,revision?:st
      if(row.notes){const tx=await db.positionTransaction.findFirstOrThrow({where:{position:{assetId},occurredOn:new Date(on)},orderBy:[{createdAt:'desc'},{id:'desc'}]});await db.positionTransaction.update({where:{id:tx.id},data:{note:(tx.note??'')+` User note (encoded): ${encodeURIComponent(row.notes)}`}});}
      imported++;continue;
     }
+    if(row.side==='Split'){await addStockSplit({monthId:month.id,assetId:asset.id,date:on,numerator:row.quantity,denominator:row.price,note:row.notes});imported++;continue;}
     if(row.side==='Buy'||row.side==='Sell'){
      if(!asset.quoteSymbol||['fixed-income','international-bond'].includes(asset.assetType??'')){
       if(row.side!=='Sell')throw new Error('Complete the fixed-income purchase details in the preview.');
@@ -221,6 +227,7 @@ async function execute(input:TransactionImportRequest,check:boolean,revision?:st
     imported++;
    }catch(error){throw new Error(`Row ${row.row}: ${error instanceof Error&&!/Prisma/.test(error.name)?error.message:'Import failed. No changes were saved.'}`);}
   }
+  imported += await importPensionFileRows(input.rows.filter(row=>row.symbol.startsWith('PENSION:')),input.pensions??{},input.bindings,input.replace);
   const finalLedger=await readCashLedger(db);
   await requireEnabledCurrencies(db,finalLedger.legs.map(leg=>leg.currency));
   replayCash(finalLedger.legs);
@@ -232,7 +239,7 @@ async function execute(input:TransactionImportRequest,check:boolean,revision?:st
 function signature(value:string){const secret=process.env.BETTER_AUTH_SECRET;if(!secret)throw new Error('Import signing is unavailable.');return createHmac('sha256',secret).update(`portfolio:transaction-import:v1\n${value}`).digest('base64url');}
 export async function checkTransactionImport(input:unknown,listingReader?:ListingIdentityReader){
  const parsed=transactionImportRequest.parse(input),planHash=hash(parsed),result=await execute(structuredClone(parsed),true,undefined,listingReader),user=await currentUserId();
- const claims=Buffer.from(JSON.stringify({user,plan:planHash,revision:result.revision,expires:Date.now()+15*60*1000})).toString('base64url');
+ const claims=Buffer.from(JSON.stringify({user,portfolio:await currentPortfolioId(),plan:planHash,revision:result.revision,expires:Date.now()+15*60*1000})).toString('base64url');
  return {...result,token:`${claims}.${signature(claims)}`};
 }
 export async function applyTransactionImport(input:unknown,token:string,listingReader?:ListingIdentityReader){
@@ -240,7 +247,7 @@ export async function applyTransactionImport(input:unknown,token:string,listingR
  if(!claims||!mac||token.length>2048)throw new Error('Review the import before confirming.');
  const expected=Buffer.from(signature(claims)),actual=Buffer.from(mac);
  if(actual.length!==expected.length||!timingSafeEqual(actual,expected))throw new Error('Review the import before confirming.');
- const payload=JSON.parse(Buffer.from(claims,'base64url').toString()) as {user:string;plan:string;revision:string;expires:number};
- if(payload.user!==await currentUserId()||payload.expires<Date.now()||payload.plan!==hash(parsed))throw new Error('The import changed or expired. Review it again.');
+ const payload=JSON.parse(Buffer.from(claims,'base64url').toString()) as {user:string;portfolio:string;plan:string;revision:string;expires:number};
+ if(payload.portfolio!==await currentPortfolioId()||payload.user!==await currentUserId()||payload.expires<Date.now()||payload.plan!==hash(parsed))throw new Error('The import changed or expired. Review it again.');
  return execute(parsed,false,payload.revision,listingReader);
 }

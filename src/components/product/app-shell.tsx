@@ -1,8 +1,11 @@
+import {PortfolioSwitcher} from "@/modules/portfolio/ui/portfolio-switcher";
+import {listPortfolios} from "@/modules/portfolio/application/portfolios";
+import {getCurrentPortfolio} from "@/lib/user-db";
 import { getBenchmarkPreference } from "@/modules/portfolio/application/benchmark-preference";
 import { QuoteStatusLink } from "./quote-status-link";
 import { BenchmarkProvider } from "@/modules/portfolio/ui/benchmark-context";
 import { getServerT } from "@/lib/i18n/server";
-import { getCurrencySettings, getEnabledCurrencySettings } from "@/modules/portfolio/application/currency-settings";
+import { getEnabledCurrencySettings } from "@/modules/portfolio/application/currency-settings";
 import { CurrencySettingsProvider } from "@/modules/portfolio/ui/currency-settings-context";
 import {getReportingCurrency} from "@/modules/portfolio/application/reporting-preference";
 import { CurrencyActivationDialog } from "@/modules/portfolio/ui/currency-activation-dialog";
@@ -21,7 +24,7 @@ import { AppFrame } from "@/components/product/app-frame";
 import { MainTabs, NavTrail, type NavContext, type TabKey } from "@/components/product/main-tabs";
 import { MonthTimeline } from "@/components/product/month-timeline";
 import { QuoteRefreshIndicator } from "@/components/product/quote-refresh-indicator";
-import { cn } from "@/lib/utils";
+
 import { getPortfolioMonths } from "@/modules/portfolio/application/get-portfolio-months";
 import { getPortfolioLedger } from "@/modules/portfolio/application/get-portfolio-ledger";
 import { getOverviewData } from "@/modules/portfolio/application/get-overview-data";
@@ -45,33 +48,19 @@ export async function AppShell({ active, months, selectedMonth, context, perform
  const tr = await getServerT();
 
   const user = await getSessionUser();
-  const [reportingCurrency, currencySettings, benchmark] = await Promise.all([getReportingCurrency(), active === "settings" ? getCurrencySettings() : getEnabledCurrencySettings(), getBenchmarkPreference()]);
-  const returnCacheKey = user ? `${user.id}:${reportingCurrency}` : undefined;
+  const [reportingCurrency, currencySettings, benchmark] = await Promise.all([getReportingCurrency(), getEnabledCurrencySettings(), getBenchmarkPreference()]);
+  const [portfolio,portfolios]=await Promise.all([getCurrentPortfolio(),listPortfolios()]);
+  const returnCacheKey = user ? `${user.id}:${portfolio.id}:${reportingCurrency}` : undefined;
   return (
     <BenchmarkProvider value={benchmark}><ReportingCurrencyProvider currency={reportingCurrency}><CurrencySettingsProvider settings={currencySettings}><AppFrame
-      area="investments"
+      key={portfolio.id} area="investments"
       header={(menu) => (
         <header className="sticky top-0 z-30 border-b border-border/70 bg-background/88 backdrop-blur-xl">
 
 
           <div className="app-header-row grid h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-2 sm:h-16 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3 sm:px-6">
             {menu ?? (
-              <Link prefetch={false}
-                href="/"
-                aria-label={tr("My Portfolio")}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50 justify-self-start",
-                )}
-              >
-                <span className="brand-mark grid size-7 sm:size-9 place-items-center rounded-xl text-primary-foreground">
-                  <ChartDonutIcon aria-hidden="true" size={18} weight="bold" />
-                </span>
-                <span className="hidden leading-none sm:block">
-                  <span className="block text-[13px] font-semibold tracking-[-0.015em] text-foreground">{tr("My Portfolio")}</span>
-                  <span className="mt-1 block text-[9px] font-semibold tracking-[0.18em] text-primary/80 uppercase">
-                    {tr("Private workspace")}</span>
-                </span>
-              </Link>
+              <div className="flex min-w-0 items-center gap-1 justify-self-start"><Link prefetch={false} href="/" aria-label={tr("My Portfolio")} className="brand-mark grid size-7 shrink-0 place-items-center rounded-xl text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9"><ChartDonutIcon aria-hidden size={18} weight="bold"/></Link><PortfolioSwitcher current={{id:portfolio.id,name:portfolio.name}} portfolios={portfolios} settings={{reportingCurrency,enabledCurrencies:currencySettings.enabled,locked:currencySettings.locked,benchmark:portfolio.benchmark,riskFreeRate:Number(portfolio.riskFreeRate)}}/></div>
             )}
 
             <div className="min-w-0 overflow-x-auto [scrollbar-width:none] col-start-2 row-start-1 justify-self-center [&::-webkit-scrollbar]:hidden">
@@ -86,7 +75,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
                 </Suspense>
               </span>
 
-              {user ? <Suspense fallback={<ProfileMenu name={user.name} email={user.email} notificationLoading />}><AccountMenu name={user.name} email={user.email}/></Suspense> : null}
+              {user ? <Suspense fallback={<ProfileMenu name={user.name} email={user.email} notificationLoading />}><AccountMenu key={portfolio.id} name={user.name} email={user.email}/></Suspense> : null}
             </div>
           </div>
 

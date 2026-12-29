@@ -1,3 +1,4 @@
+import {pensionFundingLegs} from '../domain/investment-cash';
 import { readRequestFiatHistory } from "@/modules/quotes/application/request-fiat-history";
 import { cache } from "react";
 import { getCashState, cashReceiptDivisor } from "./cash";
@@ -277,5 +278,5 @@ async function getPerformanceHistories(overview:OverviewData|null,ledger:Portfol
     }
     observations.push({day,value,flow,inflow,outflow,dailyGainUsd:invalidMonths.has(day.slice(0,7))?null:daily.amount,dailyGainPercent:invalidMonths.has(day.slice(0,7))?null:daily.percent});
   }
-  return {portfolio:cash ? portfolioWithCash(observations, cash.legs, currency, await getCashFx()) : observations,assets:assetObservations};
+  return {portfolio:cash ? portfolioWithCash(observations, cash.legs, currency, await getCashFx(), pensionFundingLegs(cash.sources)) : observations,assets:assetObservations};
 }

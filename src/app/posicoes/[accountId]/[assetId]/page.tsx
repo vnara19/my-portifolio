@@ -1,3 +1,5 @@
+import {PensionPanel} from '@/modules/portfolio/ui/pension-panel';
+import {readPensionAsset} from '@/modules/portfolio/application/irish-pension';
 import { getServerT } from "@/lib/i18n/server";
 import { getReportingCurrency } from "@/modules/portfolio/application/reporting-preference";
 import type { Metadata } from "next";
@@ -102,6 +104,7 @@ export default async function PositionPage({ params, searchParams }: PositionPag
     adjustmentUsd: composition.adjustmentUsd,
   } : composition;
 
+  const pension=await readPensionAsset(assetId);
   return (
     <AppShell
       active="positions"
@@ -109,7 +112,7 @@ export default async function PositionPage({ params, searchParams }: PositionPag
       selectedMonth={selected?.month ?? null}
       context={history ? { kind: "position", label: positionTitle(history.assetName, history.ticker) } : undefined}
     >
-      <PositionDetail history={history} editing={editing} composition={breakdown} />
+      <PositionDetail history={history} editing={pension?null:editing} composition={breakdown} pensionPanel={pension?<PensionPanel key={assetId} state={pension} assetId={assetId}/>:undefined} />
     </AppShell>
   );
 }

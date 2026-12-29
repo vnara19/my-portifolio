@@ -114,7 +114,7 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
   treasuryHistory.set(quote.symbol, points);
  }
  for (const points of treasuryHistory.values()) points.sort((a, b) => a.day.localeCompare(b.day));
- const symbols=[...new Set(positions.flatMap(p=>p.quoteSymbol&&!isCashKind(p.assetType)&&!p.quoteSymbol.startsWith("TD:")?[symbolFor(p)!]:[]))];
+ const symbols=[...new Set(positions.flatMap(p=>p.quoteSymbol&&p.assetType!=="pension"&&!isCashKind(p.assetType)&&!p.quoteSymbol.startsWith("TD:")?[symbolFor(p)!]:[]))];
  const results=new Map<string,Listing|null>();
  const publicSymbols = [...new Set([...symbols])];
  for (let index = 0; index < publicSymbols.length; index += 4) {
@@ -139,10 +139,12 @@ export async function getHoldingsAnalytics(month:MonthPositions,ledger:Portfolio
    : treasury && p.valueCurrency === "BRL"
    ? treasuryHistory.get(p.quoteSymbol!) ?? []
    : source?.currency===p.valueCurrency?source.points.filter(point=>point.day<=asOf):[];
+  // Public market comparisons must not mix a manual portfolio valuation into provider history.
+  const marketHistory=history.map(point=>({...point}));
   // Reuse the app's current native quote, so price changes and held value share one terminal price.
   if(!usBond&&!cash&&!treasury&&!p.liquidated&&p.unitPriceNative!=null&&history.length){const index=history.length-1;history[index]={...history[index],value:p.unitPriceNative};}
   const nativeBenchmark=benchmarkByCurrency.get(p.valueCurrency as ReportingCurrency)??[];
-  const market=holdingMarketMetrics(history,asOf,nativeBenchmark,treasury || usBond ? "close" : "range");
+  const market=holdingMarketMetrics(marketHistory,asOf,nativeBenchmark,treasury || usBond ? "close" : "range");
   if(usBond){
     let index=1;
     const totalReturn=history.map((point,i)=>{

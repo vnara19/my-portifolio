@@ -41,6 +41,7 @@ export type GainMovement = {
   feeBrl?: DecimalInput;
   commissionKnown?: boolean;
   dividend?: boolean;
+  balanceAdjustment?: boolean;
   nativePurchase?: NativePurchase;
 };
 export type GainSnapshot = {
@@ -105,7 +106,7 @@ export function portfolioGains(movements: GainMovement[], snapshots: GainSnapsho
     const fee = new Prisma.Decimal(movement.feeBrl ?? 0).div(movement.usdRate ?? 1);
     if (!units.isFinite() || !amount.isFinite() || !fee.isFinite() || fee.lt(0)) return missing("purchase-history");
     if (movement.kind === "OPENING" || movement.kind === "CONTRIBUTION") {
-      if (units.lte(0) || amount.lt(0)) return missing("purchase-history");
+      if (units.lt(0) || units.eq(0)&&!movement.balanceAdjustment || amount.lt(0)) return missing("purchase-history");
       state.units = state.units.plus(units);
       if (fee.gt(amount)) return missing("purchase-history");
       state.cost = state.cost.plus(amount);
@@ -128,8 +129,12 @@ export function portfolioGains(movements: GainMovement[], snapshots: GainSnapsho
       state.cost = state.cost.minus(recovery);
       if (included) realized = realized.plus(amount.minus(recovery));
     } else {
-      // Quantity-changing events need a native basis before they can be attributed.
-      if (onComposition) state.lots = [];
+      // Zero-cash quantity changes preserve total basis and proportionally adjust lot units/prices.
+      if(amount.isZero()&&state.units.gt(0)){
+        const factor=state.units.plus(units).div(state.units);
+        if(factor.lt(0)||factor.eq(0)&&!movement.balanceAdjustment)return missing('purchase-history');
+        if(onComposition)state.lots=factor.eq(0)?[]:state.lots.map(lot=>({...lot,quantity:lot.quantity.mul(factor),price:new Prisma.Decimal(lot.price).div(factor)}));
+      }else if (onComposition) state.lots = [];
       state.units = amount.lt(0) ? state.units.minus(units) : state.units.plus(units);
       if (state.units.lt(0)) return missing("purchase-history");
       if (state.units.eq(0) && amount.lt(0)) {

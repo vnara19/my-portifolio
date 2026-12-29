@@ -13,6 +13,6 @@ export function WorkspaceRecordsTabs({value,onChange}:{value:'holdings'|'transac
   }}>
    {([['holdings','Holdings'],['transactions','Transactions']] as const).map(([key,label])=><button key={key} id={`workspace-${key}-tab`} role="tab" type="button" aria-selected={value===key} aria-controls={`workspace-${key}-panel`} tabIndex={value===key?0:-1} onClick={()=>onChange(key)} className={cn('-mb-px border-b-2 px-1 py-2.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring',value===key?'border-primary text-foreground':'border-transparent text-muted-foreground hover:text-foreground')}>{tr(label)}</button>)}
   </div>
-  {value==='transactions'?<TransactionFileControls/>:null}
+  <TransactionFileControls/>
  </div>;
 }

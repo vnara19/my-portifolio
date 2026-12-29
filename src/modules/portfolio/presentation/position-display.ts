@@ -17,7 +17,7 @@ export function nativePositionValue(input: { assetType: AssetType; baseCurrency:
 
 /** Cash and balance-only holdings have no security count; never repeat cash as Quantity. */
 export function hasSecurityQuantity(assetType: AssetType, quoteSymbol: string | null) {
-  return !["brl-cash", "usd-balance", "eur-balance"].includes(assetType) && Boolean(quoteSymbol);
+  return !["pension", "brl-cash", "usd-balance", "eur-balance"].includes(assetType) && Boolean(quoteSymbol);
 }
 
 /** Convert the stored valuation unit price using the same reporting-month FX as the row. */

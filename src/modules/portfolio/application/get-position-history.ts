@@ -1,3 +1,6 @@
+import {transactionFileAssets} from './transaction-file-symbols';
+import {pensionSourceRecords,type PensionSourceRecord} from './pension-source-records';
+import {readIrishPension} from '../domain/irish-pension';
 import { getPublicListingHistory } from "@/modules/quotes/application/public-listing-history";
 import { cashEnabled, cashReceiptDivisor, getCashState } from "./cash";
 import { recordedCashReceiptBrl } from "../domain/cash-receipt-cost";
@@ -103,6 +106,8 @@ export type CdiView = {
 };
 
 export type PositionTransactionView = {
+  pensionRecord?: PensionSourceRecord;
+  listingExchange?: string | null;
   receiptFx?: Partial<Record<MoneyCurrency, number>>;
   id: string;
   accountId: string;
@@ -300,7 +305,7 @@ export async function getPositionHistory({
     const usdQuote = (await readMonthQuoteValues(prisma, selected.referenceDate, ["USD"])).get("USD");
 
     const displayCurrency: MoneyCurrency = asset.assetType === "crypto" ? "USD" : asset.baseCurrency === "EUR" ? "EUR" : asset.baseCurrency === "USD" ? "USD" : "BRL";
-    let prices = asset.quoteSymbol ? await getPriceHistory(asset.quoteSymbol, toDateKey(today)) : null;
+    let prices = asset.quoteSymbol && asset.assetType !== "pension" ? await getPriceHistory(asset.quoteSymbol, toDateKey(today)) : null;
     const usBond=readInternationalBond(asset.fixedIncomeContract);
     if(usBond?.treasuryMarket){
       const fx=await prisma.dailyQuote.findMany({where:{symbol:'USD',quoteDate:{lte:new Date(referenceDay)}},orderBy:{quoteDate:'asc'},select:{quoteDate:true,valueBrl:true}});
@@ -337,7 +342,7 @@ export async function getPositionHistory({
       assetId,
       assetName: asset.name,
       ticker: asset.ticker,
-      quoteSymbol: asset.quoteSymbol,
+      quoteSymbol: asset.assetType === "pension" ? null : asset.quoteSymbol,
       baseCurrency: asset.baseCurrency,
       maturityDate: asset.maturityDate ? toDateKey(asset.maturityDate) : null,
       selectedMonth,
@@ -351,7 +356,7 @@ export async function getPositionHistory({
       account: scope(accountId),
       all: others.size > 0 ? scope(null) : null,
       prices,
-      history: asset.quoteSymbol ? await readHistoryState(asset.quoteSymbol) : null,
+      history: asset.quoteSymbol && asset.assetType !== "pension" ? await readHistoryState(asset.quoteSymbol) : null,
       transactions: transactions.filter((entry) => entry.accountId === accountId),
       bond: readInternationalBond(asset.fixedIncomeContract),
       cdi: asset.autoIncome && !asset.quoteSymbol ? await readCdi(accountId, assetId, selected.id, asset.maturityDate, referenceDay, transactions) : null,
@@ -561,18 +566,25 @@ export async function readTransactions(assetId?: string): Promise<PositionTransa
     },
   });
 
+  const identities=new Map((await transactionFileAssets([...new Map(rows.map(row=>[row.position.asset.id,row.position.asset])).values()])).map(asset=>[asset.id,asset.listingExchange]));
   const receipts = new Map(((await getCashState())?.movements ?? []).flatMap(row => row.sourceTransactionId ? [[row.sourceTransactionId, row] as const] : []));
+  const pensionSources=new Map<string,Map<string,PensionSourceRecord>>();
   const result:PositionTransactionView[] = rows.map((row) => {
+    const pension=readIrishPension(row.position.asset.fixedIncomeContract);
+    if(pension&&!pensionSources.has(row.position.asset.id))pensionSources.set(row.position.asset.id,new Map(pensionSourceRecords(row.position.asset.id,pension).map(source=>[source.id,source])));
+    const pensionRecord=pensionSources.get(row.position.asset.id)?.get(row.id);
     const terms = readFixedIncomeContract(row.position.asset.fixedIncomeContract);
     const receipt = receipts.get(row.id);
     return {
       id: row.id,
+      ...(pensionRecord?{pensionRecord}:{}),
       ...(receipt ? { receiptFx: Object.fromEntries((["USD", "EUR", "BRL"] as const).flatMap(currency => { const rate = cashReceiptDivisor(receipt, currency); return rate?.gt(0) ? [[currency, rate.toNumber()]] : []; })) } : {}),
       positionId: row.positionId,
       assetId: row.position.asset.id,
       assetName: readInternationalBond(row.position.asset.fixedIncomeContract)?.issuer ?? row.position.asset.name,
       ticker: row.position.asset.ticker,
       quoteSymbol: row.position.asset.quoteSymbol,
+      listingExchange:row.position.asset.assetType==='treasury'?'Tesouro Direto':row.position.asset.assetType==='crypto'?'CRYPTO':readInternationalBond(row.position.asset.fixedIncomeContract)?.family==='Sovereign'&&['US','United States'].includes(readInternationalBond(row.position.asset.fixedIncomeContract)?.issuerCountry??'')?'US Treasury':identities.get(row.position.asset.id)??null,
       assetType: row.position.asset.assetType,
       baseCurrency: row.position.asset.baseCurrency,
       accountId: row.position.accountId,
@@ -583,7 +595,7 @@ export async function readTransactions(assetId?: string): Promise<PositionTransa
       unitPriceBrl: row.unitPriceBrl?.toNumber() ?? null,
       amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.test(row.note ?? "") ? Number(/^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note!)![1]) : (recordedCashReceiptBrl(row) ?? row.amountBrl).toNumber(),
       bondPurchase: row.kind === "CONTRIBUTION" ? readInternationalBond(row.position.asset.fixedIncomeContract) : null,
-      locked: row.note?.startsWith("Dividend: ") || row.position.asset.assetType === "savings" || row.position.asset.assetType === "international-bond",
+      locked: row.position.asset.assetType === "pension" || row.note?.startsWith("Dividend: ") || row.position.asset.assetType === "savings" || row.position.asset.assetType === "international-bond",
       fixedIncomePurchase: terms && row.position.asset.maturityDate && row.kind === "CONTRIBUTION" && row.occurredOn.getTime() === row.position.asset.appliedOn?.getTime() ? { quantity: terms.purchaseQuantity ?? null, contract: terms, maturityDate: toDateKey(row.position.asset.maturityDate) } : undefined,
       automatic: row.note === MATURITY_EXIT_NOTE || row.position.asset.assetType === "savings" && row.note === "Savings automatic return",
       note: row.note,

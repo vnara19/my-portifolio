@@ -1,10 +1,3 @@
-import {requireSessionUser} from '@/modules/auth/session';
-import {getPrismaClient} from '@/lib/prisma';
+import {getCurrentPortfolio} from '@/lib/user-db';
 import {DEFAULT_POSITION_COLUMNS,readPositionColumns} from '../domain/position-column-preferences';
-export async function getPositionColumns(){
- const user=await requireSessionUser();
- const db=getPrismaClient();
- if(!db)return DEFAULT_POSITION_COLUMNS;
- const saved=await db.user.findUnique({where:{id:user.id},select:{positionColumns:true}});
- return readPositionColumns(saved?.positionColumns)??DEFAULT_POSITION_COLUMNS;
-}
+export async function getPositionColumns(){return readPositionColumns((await getCurrentPortfolio()).positionColumns)??DEFAULT_POSITION_COLUMNS;}

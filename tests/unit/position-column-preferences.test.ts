@@ -17,3 +17,9 @@ test('legacy preferences reveal Exchange once while new explicit choices persist
  assert.deepEqual(readPositionColumns({version:2,columns:[]}),[]);
  assert.equal(readPositionColumns({version:3,columns:['share']}),null);
 });
+
+test('legacy Market and Country selections merge without duplicate columns',()=>{
+ assert.deepEqual(readPositionColumns({version:2,columns:['market','country','currency']}),['country','currency']);
+ assert.equal(POSITION_COLUMN_IDS.includes('market' as never),false);
+ assert.deepEqual(readPositionColumns({version:2,columns:[...POSITION_COLUMN_IDS,'market']}),[...POSITION_COLUMN_IDS]);
+});

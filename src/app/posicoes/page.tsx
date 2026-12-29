@@ -43,6 +43,10 @@ export default async function PositionsPage({
     month ? getHoldingsAnalytics(month, ledger, currency) : null,
     month ? getOverviewData(month.referenceDate, currency) : null,
   ]);
+  if(ledger&&month&&holdings){
+    const exchanges=new Map(month.positions.map(p=>[p.assetId,holdings.data[p.id]?.exchange??null]));
+    for(const entries of [ledger.transactions,ledger.originals,ledger.editEntries])for(const entry of entries)entry.listingExchange=entry.assetId?exchanges.get(entry.assetId)??null:null;
+  }
   const performance = overview ? await getOverviewPerformance(overview, ledger, currency) : [];
   const monthKey = month?.referenceDate.toISOString().slice(0, 7);
   const asOf = overview?.history.find(point => point.month === monthKey)?.day ?? `${monthKey}-31`;

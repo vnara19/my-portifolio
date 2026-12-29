@@ -3,7 +3,7 @@ import { useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
 
-import {useReportingCurrency} from "./reporting-currency-context";
+
 import type { GainComposition } from "../domain/portfolio-gains";
 import { positionTitle } from "../presentation/position-display";
 import { GainCompositionCard } from "./gain-composition-card";
@@ -75,14 +75,16 @@ export type PositionEditing = {
   catalog: EditingCatalog;
 };
 
-export function PositionDetail(props: {history: PositionHistoryView | null; editing: PositionEditing | null; composition?: Omit<GainComposition, "historicalReferences"> | null}) {
+export function PositionDetail(props: {pensionPanel?:React.ReactNode;history: PositionHistoryView | null; editing: PositionEditing | null; composition?: Omit<GainComposition, "historicalReferences"> | null}) {
   return <PositionMoneyProvider currency={props.history?.displayCurrency ?? "BRL"}><PositionDetailContent {...props} /></PositionMoneyProvider>;
 }
 function PositionDetailContent({
+  pensionPanel,
   history: storedHistory,
   editing,
   composition,
 }: {
+  pensionPanel?:React.ReactNode;
   history: PositionHistoryView | null;
   editing: PositionEditing | null;
   composition?: Omit<GainComposition, "historicalReferences"> | null;
@@ -91,8 +93,8 @@ function PositionDetailContent({
  const tr = useT();
 
 
-  const reportingCurrency=useReportingCurrency();
-  const {currency:nativeCurrency}=usePositionMoney();
+
+
   const history = storedHistory && storedHistory.native ? {...storedHistory,account:storedHistory.native.account,all:storedHistory.all?storedHistory.native.all:null,prices:storedHistory.native.prices} : storedHistory;
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -195,20 +197,14 @@ function PositionDetailContent({
     <div className="relative mx-auto w-full max-w-[1472px] px-5 py-8 pb-24 sm:px-7 sm:py-10 xl:px-12 xl:py-12">
       <div className="ambient-glow pointer-events-none absolute top-0 right-0 -z-10 h-[460px] w-[460px]" />
 
-      <p className="mb-3 text-xs text-muted-foreground">{tr("Asset values and prices in") + " "}{nativeCurrency} {" " + tr("· Gain Breakdown in") + " "}{reportingCurrency}</p>
-      <header className="flex flex-col gap-6 border-b border-border/70 pb-8 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <BackLink href={backHref} />
-          <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] break-words sm:text-[2.65rem]">
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-[-0.04em] break-words sm:text-3xl">
             {history.bond ? `${history.bond.issuer}${history.maturityDate ? ` · ${formatDayKey(history.maturityDate)}` : ""}` : positionTitle(history.assetName, history.ticker)}
           </h1>
-          {!history.quoteSymbol?.startsWith("TD:") ? <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
-            <span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-foreground/85">
-              {history.ticker ?? tr("BALANCE")}
-            </span>
-
-          </p> : null}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid="position-chips">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="position-chips">
+            {!history.quoteSymbol?.startsWith("TD:")?<span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-foreground/85">{history.ticker??tr("BALANCE")}</span>:null}
             {exit ? (exit.month === history.selectedMonth ? (
                 <span
                   data-testid="position-liquidated"
@@ -230,7 +226,7 @@ function PositionDetailContent({
                 className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-2.5 py-1 text-[11px] text-muted-foreground"
               >
                 <span className="size-1.5 rounded-full" style={{ backgroundColor: categoryColor(singleAllocation.assetClass) }} />
-                {allocationLabel(singleAllocation)}
+                {allocationLabel(singleAllocation).split(" · ").map(part=>tr(part)).join(" · ")}
               </span>
             ) : null}
             {classes.map((assetClass) => (
@@ -348,7 +344,8 @@ function PositionDetailContent({
         />
       </div>
 
-      {composition !== undefined ? <GainCompositionCard composition={composition} /> : null}
+      {!pensionPanel&&composition !== undefined ? <GainCompositionCard composition={composition} /> : null}
+      {pensionPanel}
 
 
 
@@ -434,7 +431,7 @@ function PositionDetailContent({
         transactions={transactions}
         quoted={quoted}
         dollars={dollarBalance}
-        editableMonthId="all"
+        editableMonthId={pensionPanel?null:"all"}
         editableAccountId={scope === "all" ? null : history.accountId}
         showAccountLabels={scope === "all"}
         removing={isRemoving}
@@ -577,7 +574,7 @@ function PositionKpis({
   const liquidatedOn = current?.liquidated ? `Liquidated on ${formatDayKey(current.liquidatedOn)}` : null;
 
   return (
-    <section aria-label={tr("Position metrics")} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+    <section aria-label={tr("Position metrics")} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3 [&>.metric-card]:p-3 [&>.metric-card>p]:text-xl [&>.metric-card>div:first-child]:gap-2">
       <KpiCard
         label={atCost ? tr("Carrying Value at Cost") : grossBalance ? tr("Gross Value") : tr("Value")}
         testId="position-value"
@@ -597,7 +594,7 @@ function PositionKpis({
         detail={
           absent ??
           liquidatedOn ??
-          (grossBalance ? `Estimated Net Value ${lifetime?.netBrl != null ? formatBrl(lifetime.netBrl) : "—"}` : treasuryMaturity ? formatDayKey(treasuryMaturity) : quoted ? formatQuantity(current!.quantity, quoteSymbol, ticker) : `${currency} balance`)
+          (grossBalance ? `Estimated Net Value ${lifetime?.netBrl != null ? formatBrl(lifetime.netBrl) : "—"}` : treasuryMaturity ? formatDayKey(treasuryMaturity) : quoted ? formatQuantity(current!.quantity, quoteSymbol, ticker) : tr("{0} balance",{0:currency}))
         }
       />
 
@@ -621,7 +618,7 @@ function PositionKpis({
               {dollarBalance ? tr("Average Exchange Rate") : tr("Average Price")} {formatEstimatedPrice(average)}
             </span>
           ) : firstEver ? (
-            `Since ${monthLabel(firstEver)}`
+            tr("Since {0}",{0:monthLabel(firstEver)})
           ) : (
             "—"
           ))
@@ -649,7 +646,7 @@ function PositionKpis({
         detail={
           absent ??
           (gainPercent !== null
-            ? `${signedPercent.format(gainPercent / 100)} on invested capital`
+            ? tr("{0} on invested capital",{0:signedPercent.format(gainPercent / 100)})
             : current?.liquidated
               ? "Realized on withdrawal"
               : "—")
@@ -684,7 +681,7 @@ function PositionKpis({
         }
         detail={
           summary.shareChange !== null && summary.previousMonth
-            ? `${summary.shareChange > 0 ? "Up from" : summary.shareChange < 0 ? "Down from" : "Unchanged from"} ${sharePercent.format((current!.share - summary.shareChange) / 100)} in ${monthLabel(summary.previousMonth)}`
+            ? tr("{0} {1} in {2}",{0:tr(summary.shareChange > 0 ? "Up from" : summary.shareChange < 0 ? "Down from" : "Unchanged from"),1:sharePercent.format((current!.share - summary.shareChange) / 100),2:monthLabel(summary.previousMonth)})
             : current
               ? `From ${formatBrl(current.portfolioTotalBrl)} in the portfolio`
               : `No position in ${selectedLabel}`

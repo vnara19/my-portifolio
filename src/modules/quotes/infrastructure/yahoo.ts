@@ -1,3 +1,5 @@
+import {fetchNasdaqCapitalization} from './nasdaq-capitalization';
+import {canonicalExchange} from '../domain/listing-venue';
 import { z } from "zod";
 
 import { fetchJson, ProviderRefusalError, QuoteHttpError } from "@/modules/quotes/infrastructure/http";
@@ -166,8 +168,11 @@ export async function fetchYahooHoldingHistory(symbol:string){
   try{origin=dailyHistory(await fetchChart(symbol,"10y",6000,{from:firstTrade,to:firstTrade+14*86400}),symbol).points[0]??null;}catch{}
  }
  const allTimeAvailable=firstTrade!=null&&(origin!==null||Math.abs((result.timestamp?.[0]??0)-firstTrade)<7*86400);
+ let marketCap=listingCapitalization(result.meta);
+ const venue=canonicalExchange(result.meta.fullExchangeName??result.meta.exchangeName);
+ if(marketCap===null&&result.meta.currency==='USD'&&result.meta.instrumentType==='EQUITY'&&venue&&['NASDAQ','NYSE','NYSEARCA','AMEX','BATS'].includes(venue))marketCap=await fetchNasdaqCapitalization(symbol);
  return {currency:result.meta.currency??null,exchange:result.meta.fullExchangeName??null,
-  marketCap: listingCapitalization(result.meta), allTimeAvailable,
+  marketCap, allTimeAvailable,
   points:[...(origin?[{...origin,high:null,low:null,volume:null}]:[]),...(result.timestamp??[]).flatMap((time,i)=>{
    const value=quote.close?.[i],day=yahooQuoteDay(time,result.meta.exchangeTimezoneName);
    return value&&value>0&&usableHistoricalClose(symbol,day,value)?[{day,value,high:quote.high?.[i]??null,low:quote.low?.[i]??null,volume:quote.volume?.[i]??null}]:[];

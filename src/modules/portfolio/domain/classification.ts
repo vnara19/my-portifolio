@@ -4,12 +4,13 @@
 
 import { NO_REDEMPTION } from "@/modules/portfolio/domain/redemption";
 
-export const ASSET_CLASSES = ["Caixa", "Cripto", "Renda Fixa", "Renda Variável", "Reserva"] as const;
+export const ASSET_CLASSES = ["Caixa", "Cripto", "Renda Fixa", "Renda Variável", "Reserva", "Pension"] as const;
 
 export type AssetClass = (typeof ASSET_CLASSES)[number];
 
 
 export const SUBCLASSES_BY_CLASS: Record<AssetClass, readonly string[]> = {
+  Pension: ["Ireland"],
   Caixa: ["Cash", "Pós-fixado", "Prefixado", "Stablecoin"],
   Cripto: ["BTC", "Altcoin", "Stablecoin"],
   "Renda Fixa": ["Pós-fixado", "Prefixado", "IPCA", "Bond ETF", "International Bonds", "Inflation Linked", "Savings"],
@@ -19,6 +20,7 @@ export const SUBCLASSES_BY_CLASS: Record<AssetClass, readonly string[]> = {
 
 
 export const REDEMPTIONS_BY_CLASS: Record<AssetClass, readonly string[]> = {
+  Pension: [NO_REDEMPTION],
   Caixa: ["Curto"],
   Cripto: [NO_REDEMPTION],
   "Renda Fixa": ["Curto", "Médio", "Longo", NO_REDEMPTION],

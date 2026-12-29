@@ -1,7 +1,7 @@
 import { registerMcpTradeTools } from "./trade-tools";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/server";
-import { getUserDb } from "@/lib/user-db";
+import { getUserDb,currentPortfolioId } from "@/lib/user-db";
 import { getMonthPositions } from "@/modules/portfolio/application/get-month-positions";
 import { getOverviewData } from "@/modules/portfolio/application/get-overview-data";
 import { getCashPanel } from "@/modules/portfolio/application/get-cash-panel";
@@ -20,7 +20,7 @@ async function safeRead(operation: () => Promise<ReturnType<typeof result>>) {
 }
 async function latestContext(userId: string, currency?: typeof CASH_CURRENCIES[number]) {
   const db = (await getUserDb())!;
-  const [user, month] = await Promise.all([db.user.findUniqueOrThrow({ where: { id: userId }, select: { reportingCurrency: true } }), db.portfolioMonth.findFirst({ orderBy: { referenceDate: "desc" }, select: { referenceDate: true } })]);
+  const [user, month] = await Promise.all([db.portfolio.findFirstOrThrow({ where: { id:await currentPortfolioId(),userId }, select: { reportingCurrency: true } }), db.portfolioMonth.findFirst({ orderBy: { referenceDate: "desc" }, select: { referenceDate: true } })]);
   return { db, month, currency: currency ?? CASH_CURRENCIES.find(code => code === user.reportingCurrency) ?? "USD" };
 }
 /** Financial tools reuse the site's existing calculations. They never roll over

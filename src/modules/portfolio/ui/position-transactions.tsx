@@ -1,4 +1,5 @@
 "use client";
+import {splitTerms} from '../domain/stock-split';
 import { useFormatters } from "@/lib/i18n/formatters";
 import { useT } from "@/lib/i18n/provider";
 
@@ -147,7 +148,7 @@ export function PositionTransactions({
                 const negative = entry.kind === "WITHDRAWAL" || entry.amountBrl < 0;
 
                 const editable =
-                  !isAutomaticIncome(entry) && (!entry.locked || Boolean(entry.bondPurchase)) && Boolean(entry.positionId) && editableMonthId !== null && (editableAccountId === null || entry.accountId === editableAccountId);
+                  !splitTerms(entry.note) && !isAutomaticIncome(entry) && (!entry.locked || Boolean(entry.bondPurchase)) && Boolean(entry.positionId) && editableMonthId !== null && (editableAccountId === null || entry.accountId === editableAccountId);
 
                 return (
                   <tr key={entry.id} className="border-t border-border/60" data-transaction-kind={entry.kind} data-transaction-filter={filterKey(entry)}>
@@ -158,7 +159,7 @@ export function PositionTransactions({
                     {showAssets ? <td data-record-heading className="py-2.5 pr-3 text-foreground"><span className="flex items-center gap-2"><AssetIcon compact symbol={entry.ticker ?? entry.assetName ?? ""} name={entry.assetName} assetType={entry.assetType} quoteSymbol={entry.quoteSymbol}/>{entry.assetName}</span></td> : null}
                     <td data-label={tr("Type")} className="py-2.5 pr-3">
                       <MovementBadge direction={entry.kind === "CONTRIBUTION" || (entry.kind === "INCOME" && entry.amountBrl >= 0) ? "in" : entry.kind === "WITHDRAWAL" ? "out" : "neutral"}>
-                        {entry.note?.startsWith("Dividend: ") ? tr("Dividend") : entry.kind === "CONTRIBUTION" ? tr("Buy") : entry.kind === "WITHDRAWAL" ? tr("Sell") : TRANSACTION_LABELS[entry.kind]}
+                        {splitTerms(entry.note)?tr("Split"):entry.note?.startsWith("Dividend: ") ? tr("Dividend") : entry.kind === "CONTRIBUTION" ? tr("Buy") : entry.kind === "WITHDRAWAL" ? tr("Sell") : TRANSACTION_LABELS[entry.kind]}
                       </MovementBadge>
                       {entry.transferId ? (
                         <span className="ml-1.5 text-[10px] text-muted-foreground">{tr("internal transfer")}</span>

@@ -2,7 +2,7 @@ export { DEFAULT_POSITION_COLUMNS } from '../domain/position-column-preferences'
 import type { PositionCurrency, PositionMoneyMetrics } from '../domain/holding-currency-metrics';
 import {listingVenue} from '@/modules/quotes/domain/listing-venue';
 import { englishLabel } from '@/lib/english-labels';
-import { typeOf, marketOf, primaryClassOf } from '../presentation/position-filters';
+import { typeOf, countryOf, primaryClassOf } from '../presentation/position-filters';
 import type { MonthPosition } from '../application/get-month-positions';
 import type { HoldingAnalytics } from '../application/get-holdings-analytics';
 import { formatCurrency } from '../presentation/portfolio-format';
@@ -14,13 +14,12 @@ export const POSITION_COLUMNS:HoldingColumn[]=[
   if(p.assetType==='treasury')return 'Tesouro Direto';
   if(p.assetType==='crypto')return 'Crypto';
   if(['brl-cash','usd-balance','eur-balance'].includes(p.assetType))return 'Cash';
-  if(p.assetType==='international-bond')return p.bondFamily==='Sovereign'&&p.issuerCountry==='US'?'US Treasury':null;
+  if(p.assetType==='international-bond')return p.bondFamily==='Sovereign'&&['US','United States'].includes(p.issuerCountry??'')?'US Treasury':null;
   if(p.assetType==='fixed-income')return null;
   return p.quoteSymbol?listingVenue(p.quoteSymbol,m?.exchange)?.exchange??null:null;
  }},
  {id:'productType',label:'Product Type',format:'text',get:p=>typeOf(p)},
- {id:'market',label:'Market',format:'text',get:p=>marketOf(p)},
- {id:'country',label:'Country',format:'text',get:p=>p.issuerCountry??null},
+ {id:'country',label:'Country',format:'text',get:p=>countryOf(p)},
  {id:'currency',label:'Currency',format:'text',get:p=>p.valueCurrency},
  {id:'assetClass',label:'Asset Class',format:'text',get:p=>englishLabel(primaryClassOf(p))},
  {id:'share',label:'Weight',format:'percent',get:p=>p.share},
@@ -40,7 +39,7 @@ export const POSITION_COLUMNS:HoldingColumn[]=[
 ];
 export const VIEW_COLUMNS:Record<HoldingView,HoldingColumn[]>={
  position:POSITION_COLUMNS,
- price:[{id:'last',label:'Last Price',format:'money',get:(p,m)=>p.bondAtCost?null:p.liquidated?m?.last??null:p.unitPriceNative??null},metric('changePercent','Price Change %','changePercent','percent'),metric('change','Price Change','change'),metric('volume','Volume','volume','number'),metric('averageVolume','Average Volume (10 Days)','averageVolume','number'),metric('marketCap','Market Capitalization','marketCap','money')],
+ price:[{id:'last',label:'Last Price',format:'money',get:(p,m)=>p.bondAtCost?null:m?.last??p.unitPriceNative??null},metric('changePercent','Price Change %','changePercent','percent'),metric('change','Price Change','change'),metric('volume','Volume','volume','number'),metric('averageVolume','Average Volume (10 Days)','averageVolume','number'),metric('marketCap','Market Capitalization','marketCap','money')],
  performance:[['1w','1 Week'],['1m','1 Month'],['3m','3 Months'],['ytd','Year to Date'],['1y','1 Year'],['5y','5 Years'],['all','All Time']].map(([key,label])=>({id:`perf-${key}`,label,format:'percent',get:(_p,m)=>m?.performance[key]??null})),
  risk:[...[1,3,5].map(y=>({id:`beta-${y}`,label:`Beta (${y} ${y===1?"Year":"Years"})`,format:'number' as const,get:(_p:MonthPosition,m:HoldingAnalytics|undefined)=>m?.beta[String(y)]??null,description:`${y} years of completed monthly returns against S&P 500 in the same currency.`})),...[['1d','1 Day'],['1w','1 Week'],['1m','1 Month']].map(([key,label])=>({id:`vol-${key}`,label:`Volatility ${label}`,format:'percent' as const,get:(_p:MonthPosition,m:HoldingAnalytics|undefined)=>m?.volatility[key]??null,description:key==='1d'?'Daily true range divided by the low.':'Average daily high–low range divided by the low, over this period.'}))],
 };
@@ -91,12 +90,13 @@ export function holdingMetricDescription(column: HoldingColumn, position: MonthP
   return value.toLocaleString("en-GB", { maximumFractionDigits: 2 });
  }
 }
-export function holdingCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined,locale="en-GB"){const value=holdingDisplayValue(column,p,m);if(value===null)return column.format==='text'?'—':holdingZeroText(column,p.valueCurrency,locale);if(typeof value==='string'){if(column.id==='maturityDate')return new Intl.DateTimeFormat(locale,{timeZone:'UTC'}).format(new Date(value));return value;}if(column.id==='marketCap'&&Math.abs(value)>=1000)return `${p.valueCurrency} ${compactHoldingNumber(value,locale)}`;if(column.format==='money')return formatCurrency(value,column.id==='unrealized'||column.id==='totalGain'?'USD':p.valueCurrency,['unrealized','daily','totalGain','change'].includes(column.id),2,locale);if(['volume','averageVolume'].includes(column.id)&&Math.abs(value)>=10000)return compactHoldingNumber(value,locale);if(column.format==='percent')return `${value>0&&column.id!=='share'&&!column.id.startsWith('vol-')?'+':''}${value.toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:2})}%`;return (Math.abs(value)<0.005&&column.id.startsWith('beta-')?0:value).toLocaleString(locale,{minimumFractionDigits:column.id.startsWith('beta-')?2:0,maximumFractionDigits:column.id==='quantity'?8:2});}
+export function holdingCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined,locale="en-GB"){const value=holdingDisplayValue(column,p,m);if(value===null)return p.assetType==='pension'||column.format==='text'||column.id==='marketCap'?'—':holdingZeroText(column,p.valueCurrency,locale);if(typeof value==='string'){if(column.id==='maturityDate')return new Intl.DateTimeFormat(locale,{timeZone:'UTC'}).format(new Date(value));return value;}if(column.id==='marketCap'&&Math.abs(value)>=1000)return `${p.valueCurrency} ${compactHoldingNumber(value,locale)}`;if(column.format==='money')return formatCurrency(value,column.id==='unrealized'||column.id==='totalGain'?'USD':p.valueCurrency,['unrealized','daily','totalGain','change'].includes(column.id),2,locale);if(['volume','averageVolume'].includes(column.id)&&Math.abs(value)>=10000)return compactHoldingNumber(value,locale);if(column.format==='percent')return `${value>0&&column.id!=='share'&&!column.id.startsWith('vol-')?'+':''}${value.toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:2})}%`;return (Math.abs(value)<0.005&&column.id.startsWith('beta-')?0:value).toLocaleString(locale,{minimumFractionDigits:column.id.startsWith('beta-')?2:0,maximumFractionDigits:column.id==='quantity'?8:2});}
 
 /** Compact only display text; numeric values remain unchanged for sorting and calculations. */
 export function compactHoldingNumber(value:number,locale="en-US"){return new Intl.NumberFormat(locale,{notation:'compact',compactDisplay:'short',maximumFractionDigits:2}).format(value);}
 
 export function holdingDisplayValue(column: HoldingColumn, position: MonthPosition, analytics?: HoldingAnalytics) {
+ if(position.assetType==='pension'&&['quantity','average','last'].includes(column.id))return null;
  const value = column.get(position, analytics);
  return typeof value === "number" && (column.format === "money" || column.format === "percent" || column.id.startsWith("beta-"))
   && Math.abs(value) < 0.005 ? 0 : value;
@@ -119,7 +119,7 @@ export function positionColumns(currency:PositionCurrency,reportingCurrency:"USD
 export function positionColumnCurrency(mode:PositionCurrency,p:MonthPosition,reportingCurrency:"USD"|"EUR"|"BRL"="USD"){return mode==='USD'?reportingCurrency:p.valueCurrency;}
 export function positionCellText(column:HoldingColumn,p:MonthPosition,m:HoldingAnalytics|undefined,mode:PositionCurrency,locale="en-GB"){
  const value=holdingDisplayValue(column,p,m);
- if(value===null)return column.format==='text'?'—':holdingZeroText(column,positionColumnCurrency(mode,p,m?.positionMoney?.USD.currency),locale);
+ if(value===null)return p.assetType==='pension'||column.format==='text'?'—':holdingZeroText(column,positionColumnCurrency(mode,p,m?.positionMoney?.USD.currency),locale);
  if(column.format==='money'&&typeof value==='number')return formatCurrency(value,positionColumnCurrency(mode,p,m?.positionMoney?.USD.currency),['priceGain','fxGain','unrealized','daily','totalGain'].includes(column.id),2,locale);
  return holdingCellText(column,p,m,locale);
 }

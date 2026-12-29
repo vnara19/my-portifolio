@@ -34,3 +34,21 @@ test('qualified exchange symbols keep US, Brazilian and German listings separate
  assert.deepEqual(fillFileTradeCurrencies(rows,assets).map(row=>row.currency),['USD','BRL','EUR']);
  assert.equal(matchingFileAssets('MARKET:FUND',assets).length,0);
 });
+
+test('Brazilian exchange names preserve accented São Paulo identities',()=>{
+ assert.equal(transactionAssetSymbol({...stock,quoteSymbol:'PETR4',listingExchange:'São Paulo'}),'B3:PETR4');
+});
+
+import {transactionDownloadName,updateTransactionFileRow} from '@/modules/portfolio/domain/transaction-file';
+test('download attachment names use the portfolio name and date safely',()=>{
+ assert.equal(transactionDownloadName('My Portfolio','2026-12-27'),'My Portfolio-2026-12-27.csv');
+ assert.equal(transactionDownloadName('Carteira João','2026-12-27'),'Carteira Joao-2026-12-27.csv');
+ assert.doesNotMatch(transactionDownloadName('../"\r\nname','2026-12-27'),/["\r\n/]/);
+});
+
+import type {TransactionFileRow} from '@/modules/portfolio/domain/transaction-file';
+test('correcting execution fees recalculates the total without rounding asset quantity',()=>{
+ const row={side:'Buy',quantity:'0.00123456',price:'100000',commission:'',amount:'123.46'} as TransactionFileRow;
+ const changed=updateTransactionFileRow(row,'commission','1');assert.equal(changed.amount,'124.46');assert.equal(changed.quantity,'0.00123456');
+ const sale=updateTransactionFileRow({...row,side:'Sell'},'commission','1');assert.equal(sale.amount,'122.46');
+});

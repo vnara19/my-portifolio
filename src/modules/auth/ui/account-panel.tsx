@@ -32,9 +32,9 @@ export function AccountPanel({name,email}:{name:string;email:string}) {
    <label className="grid gap-1.5 text-xs">{tr("Current Password")}<input className={inputClass} name="currentPassword" type="password" autoComplete="current-password" maxLength={MAX_PASSWORD_LENGTH} required/></label>
    <label className="grid gap-1.5 text-xs">{tr("New Password")}<input className={inputClass} name="newPassword" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} required/></label>
    <label className="grid gap-1.5 text-xs">{tr("Confirm New Password")}<input className={inputClass} name="confirmPassword" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} required/></label>
-   <p className="text-xs text-muted-foreground">{PASSWORD_REQUIREMENTS}</p>
+   <p className="text-xs text-muted-foreground">{tr(PASSWORD_REQUIREMENTS)}</p>
    <button className={primaryButtonClass} disabled={busy}>{busy ? tr("Saving…") : tr("Change Password")}</button>
   </form>
-  {message ? <p role={message.ok?'status':'alert'} className={`mt-4 text-xs ${message.ok ? 'text-primary' : 'text-destructive'}`}>{message.text}</p> : null}
+  {message ? <p role={message.ok?'status':'alert'} className={`mt-4 text-xs ${message.ok ? 'text-primary' : 'text-destructive'}`}>{message.ok?tr(message.text):tr.error(message.text)}</p> : null}
  </section>;
 }

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { requireMutationUser } from "@/modules/auth/session";
-import { getPrismaClient } from "@/lib/prisma";
+import { getUserDb,currentPortfolioId } from "@/lib/user-db";
 import { requireEnabledCurrencies } from "@/modules/portfolio/application/currency-settings";
 import { parseReportingCurrency } from "@/modules/portfolio/domain/reporting-preference";
 
@@ -12,12 +12,12 @@ export async function saveReportingCurrencyAction(input: unknown) {
   const currency = parseReportingCurrency(input);
   if (!currency) return { ok: false, message: "Choose USD, EUR or BRL." };
   try {
-    const db = getPrismaClient();
+    const db = await getUserDb();
     if (!db) throw Error("Database unavailable");
     await db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}), hashtext(${"portfolio-edits"}))`;
       await requireEnabledCurrencies(tx, [currency]);
-      await tx.user.update({ where: { id: user.id }, data: { reportingCurrency: currency } });
+      await tx.portfolio.update({ where: { id:await currentPortfolioId(), userId:user.id }, data: { reportingCurrency: currency } });
     });
     revalidatePath("/", "layout");
     return { ok: true, message: "Portfolio currency saved." };

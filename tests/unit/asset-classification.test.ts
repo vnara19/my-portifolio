@@ -15,7 +15,7 @@ test("product types and reporting geography follow the chosen convention", () =>
   assert.equal(productType("crypto", "", null, null, "Stablecoin"), "Cryptocurrency");
   assert.equal(productType("treasury"), "Tesouro Direto");
   assert.equal(productType("pension"), "Pension Plan");
-  assert.equal(productType("us-stock", "REIT"), "REIT/FII");
+  assert.equal(productType("us-stock", "REIT"), "REIT");
   assert.equal(listingMarket("international-bond", "USD", "Ireland"), "Ireland");
   assert.equal(listingMarket("eur-balance", "EUR"), "Europe");
   assert.equal(listingMarket("crypto", "USD"), "Global");
@@ -34,10 +34,10 @@ test("product and market facets cascade without mixing geographic exposure or ca
 });
 
 test("the filter has exactly the user-approved registration products", () => {
-  assert.deepEqual(new Set(filterOptions([]).types), new Set(["Stock", "REIT/FII", "ETF", "ETC", "Savings", "CDB", "LCI", "LCA", "Bonds", "Tesouro Direto", "Cryptocurrency"]));
+  assert.deepEqual(new Set(filterOptions([]).types), new Set(["Stock", "REIT", "FII", "ETF", "ETC", "Savings", "CDB", "LCI", "LCA", "Bonds", "Tesouro Direto", "Cryptocurrency"]));
   assert.equal(productType("fixed-income", "", "CRI"), "");
   assert.equal(productType("fixed-income"), "");
-  assert.equal(PRODUCT_TYPES.length, 13);
+  assert.equal(PRODUCT_TYPES.length, 14);
 });
 
 test("registration classifications map to the same filter keys", () => {
@@ -47,8 +47,8 @@ test("registration classifications map to the same filter keys", () => {
   }
   for (const product of ["CDB", "LCI", "LCA"]) assert.equal(productType("fixed-income", "", product), product);
   for (const family of ["Sovereign", "Corporate", "Agency", "Municipal", "Supranational", "CD", "Covered", "Securitized", "Other"]) assert.equal(productType("international-bond", "", null, family), "Bonds");
-  assert.equal(productType("br-stock", "FII"), "REIT/FII");
-  assert.equal(productType("us-stock", "REIT"), "REIT/FII");
+  assert.equal(productType("br-stock", "FII"), "FII");
+  assert.equal(productType("us-stock", "REIT"), "REIT");
   assert.equal(productType("usd-balance", "", null, null, "Stablecoin"), "Cryptocurrency");
 });
 

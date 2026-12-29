@@ -1,3 +1,4 @@
+import {pensionFundingLegs} from '../domain/investment-cash';
 import { cache } from "react";
 import { getCashState, cashReceiptDivisor } from "./cash";
 import { getCashFx } from "./cash-valuation";
@@ -96,7 +97,7 @@ export const getPortfolioLedger = cache(async function getPortfolioLedger(months
    const balance=cashValue(cash.legs,through,"USD",cashValuationFx({USD:rates.USD.get(frame.month)??null,EUR:rates.EUR.get(frame.month)??null},fx,through));
    frame.value=frame.value===null||balance===null?null:frame.value+balance;
    frame.flow=0;frame.opening=0;frame.distributions=0;frame.estimated=false;
-   for(const leg of cash.legs.filter(row=>row.external&&row.day.slice(0,7)===frame.month)){
+   for(const leg of [...cash.legs,...pensionFundingLegs(cash.sources)].filter(row=>row.external&&row.day.slice(0,7)===frame.month)){
     const rate=fx(leg.currency,"USD",leg.day,leg);
     if(rate===null){frame.flow=null;break;}frame.flow+=Number(leg.amount)*rate;
    }

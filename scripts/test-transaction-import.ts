@@ -1,3 +1,4 @@
+import {addStockSplit,addTransaction,removeTransaction} from '../src/modules/portfolio/application/position-transactions';
 /** Exercise spreadsheet imports only in a disposable, loopback Docker schema. */
 import 'dotenv/config';
 import assert from 'node:assert/strict';
@@ -17,6 +18,10 @@ import type {TransactionImportRequest} from '../src/modules/portfolio/domain/tra
 import {readCashLedger} from '../src/modules/portfolio/application/cash';
 import {replayCash} from '../src/modules/portfolio/domain/cash-ledger';
 
+import {createPortfolio,deletePortfolio} from '../src/modules/portfolio/application/portfolios';
+import {identifyTransactionAssets} from '../src/modules/portfolio/application/identify-transaction-assets';
+import {createVerifiedTickerToken} from '../src/modules/quotes/application/verified-ticker-token';
+import type {MarketIdentity} from '../src/modules/portfolio/domain/market-assets';
 const testListingReader=async(symbol:string)=>({exchange:symbol.endsWith('.DE')?'XETRA':symbol.endsWith('.SAO')?'B3':'NASDAQ',ticker:symbol.replace(/\.(DE|SAO)$/,''),providerSymbol:symbol});
 const checkTransactionImport=(input:unknown)=>rawCheckImport(input,testListingReader);
 const applyTransactionImport=(input:unknown,token:string)=>rawApplyImport(input,token,testListingReader);
@@ -64,6 +69,10 @@ async function main(){
    const checked=await checkTransactionImport(plan);assert.equal(await state(),before,'Check must roll back every write.');
    await assert.rejects(()=>applyTransactionImport({...plan,rows:[{...rows[0],amount:'999'}]},checked.token),/changed or expired/);
    assert.equal(await state(),before);
+   const tokenTarget=await createPortfolio({name:'Token isolation',reportingCurrency:'USD',enabledCurrencies:['USD','EUR','BRL'],benchmark:'SP500',riskFreeRate:2});
+   await assert.rejects(()=>runAsUser(user.id,()=>applyTransactionImport(plan,checked.token),tokenTarget.id),/changed or expired/);
+   assert.equal(await state(),before,'A preview token cannot write into another portfolio.');
+   await deletePortfolio(tokenTarget.id,tokenTarget.name);
    await applyTransactionImport(plan,checked.token);
    const cash=replayCash((await readCashLedger(db)).legs).balances;
    assert.equal(cash.get('USD')?.toFixed(),'586');assert.equal(cash.get('EUR')?.toFixed(),'159');
@@ -140,6 +149,45 @@ async function main(){
    assert.equal(await db.cashMovement.count({where:{kind:'COUPON'}}),1);assert.equal(await db.cashMovement.count({where:{kind:'REDEMPTION'}}),1);
    assert.equal(await local!.asset.count({where:{userId:other.id}}),1);
    console.log('PASS: rebuilding all asset types from seven-column files, including third-currency conversion fees.');
+   const autoRows=transactionRows(csvRecords(`Symbol,Side,Qty,Fill Price,Commission,Closing Time,Notes\n$CASH:USD,Deposit,10000,1,,${on},\nNASDAQ:MSFT,Buy,1,300,0,${on},User note`));
+   const autoIdentity:MarketIdentity={name:'Microsoft Corporation',currency:'USD',instrumentType:'ACAO',assetType:'us-stock',exposure:'equity',exchange:'NASDAQ',isin:null,source:'Verified integration fixture'};
+   const beforeAuto=await state();
+   const auto=await identifyTransactionAssets(autoRows,{assets:[],month:{id:month.id},catalog:{portfolioAccountId:account.id}},async input=>({status:'found',symbol:input.ticker,provider:'yahoo',priceBrl:1500,name:autoIdentity.name,quoteDate:on,identity:autoIdentity,token:createVerifiedTickerToken({symbol:input.ticker,kind:input.kind,provider:'yahoo',status:'found',priceBrl:1500,coinId:null,identity:autoIdentity,quoteDate:new Date(on),fetchedAt:new Date()},{userId:user.id,monthId:month.id})}));
+   assert.deepEqual(auto.issues,{});assert.equal(auto.rows[1].currency,'USD');assert.equal(await state(),beforeAuto,'Automatic identification creates no financial records.');
+   const autoPlan:TransactionImportRequest={rows:auto.rows,replace:false,bindings:{},prepared:auto.prepared};
+   const autoCheck=await checkTransactionImport(autoPlan);assert.equal(await state(),beforeAuto,'Automatic asset preview rolls back.');await applyTransactionImport(autoPlan,autoCheck.token);
+   const autoAsset=await db.asset.findFirstOrThrow({where:{quoteSymbol:'MSFT'}});assert.equal(autoAsset.name,'Microsoft Corporation');
+   assert.equal((await db.position.findFirstOrThrow({where:{assetId:autoAsset.id}})).quantity.toFixed(),'1');
+   console.log('PASS: automatic listed-asset identification, dry-run confirmation and import preserve quantity, price, notes and ownership.');
+   const splitDay=`${on.slice(0,8)}02`,reverseDay=`${on.slice(0,8)}03`;
+   await addStockSplit({monthId:month.id,assetId:autoAsset.id,date:splitDay,numerator:'2',denominator:'1',note:'Forward split'});
+   assert.equal((await db.position.findFirstOrThrow({where:{assetId:autoAsset.id,portfolioMonthId:month.id}})).quantity.toFixed(),'2');
+   await assert.rejects(()=>addStockSplit({monthId:month.id,assetId:autoAsset.id,date:splitDay,numerator:'2',denominator:'1'}),/already recorded/);
+   await addStockSplit({monthId:month.id,assetId:autoAsset.id,date:reverseDay,numerator:'1',denominator:'2'});
+   assert.equal((await db.position.findFirstOrThrow({where:{assetId:autoAsset.id,portfolioMonthId:month.id}})).quantity.toFixed(),'1');
+   const splitRows=transactionRows(csvRecords(await exportTransactionFile({download:true}))).filter(r=>r.side==='Split');assert.equal(splitRows.length,2);assert.equal(splitRows[0].quantity,'2');assert.equal(splitRows[0].notes,'Forward split');
+   const splitPlan:TransactionImportRequest={rows:[{...blank,row:2,symbol:'NASDAQ:MSFT',side:'Split',currency:'USD',quantity:'3',price:'2',amount:'0',date:`${on.slice(0,8)}04`}],replace:false,bindings:{},prepared:{}};
+   const splitBefore=await state(),splitCheck=await checkTransactionImport(splitPlan);assert.equal(await state(),splitBefore);await applyTransactionImport(splitPlan,splitCheck.token);
+   assert.equal((await db.position.findFirstOrThrow({where:{assetId:autoAsset.id,portfolioMonthId:month.id}})).quantity.toFixed(),'1.5');
+   console.log('PASS: forward/reverse split, duplicate rejection, seven-column export, dry-run rollback and confirmed split import.');
+   const earlier=new Date(Date.UTC(reference.getUTCFullYear(),reference.getUTCMonth()-1,1)),earlierOn=earlier.toISOString().slice(0,10);
+   const earlierMonth=await db.portfolioMonth.findFirst({where:{referenceDate:earlier}})??await db.portfolioMonth.create({data:{userId:user.id,referenceDate:earlier}});
+   const datedAsset=await db.asset.create({data:{userId:user.id,name:'Dated split fixture',ticker:'SPLT',quoteSymbol:'SPLT.SAO',assetType:'br-stock',baseCurrency:'BRL',normalizedKey:'dated-split-fixture'}});
+   const datedPosition=await db.position.create({data:{userId:user.id,assetId:datedAsset.id,accountId:account.id,portfolioMonthId:earlierMonth.id,openingQuantity:10,quantity:10,unitPriceBrl:100,totalBrl:1000}});
+   await db.position.create({data:{userId:user.id,assetId:datedAsset.id,accountId:account.id,portfolioMonthId:month.id,openingQuantity:10,quantity:10,unitPriceBrl:100,totalBrl:1000}});
+   await db.cashMovement.create({data:{userId:user.id,kind:'DEPOSIT',occurredOn:earlier,currency:'BRL',amount:10000,fxBrl:1,usdRateBrl:5,eurRateBrl:6}});
+   await addStockSplit({monthId:earlierMonth.id,assetId:datedAsset.id,date:`${earlierOn.slice(0,8)}02`,numerator:'2',denominator:'1'});
+   await addStockSplit({monthId:month.id,assetId:datedAsset.id,date:`${on.slice(0,8)}03`,numerator:'1',denominator:'2'});
+   await addTransaction({monthId:earlierMonth.id,transaction:{positionId:datedPosition.id,kind:'CONTRIBUTION',occurredOn:earlierOn,quantity:'2',unitPriceBrl:'100',amountBrl:'200'}});
+   assert.equal((await db.position.findFirstOrThrow({where:{assetId:datedAsset.id,portfolioMonthId:earlierMonth.id}})).quantity.toFixed(),'24');
+   assert.equal((await db.position.findFirstOrThrow({where:{assetId:datedAsset.id,portfolioMonthId:month.id}})).quantity.toFixed(),'12');
+   const historicSplit=await db.positionTransaction.findFirstOrThrow({where:{positionId:datedPosition.id,note:{startsWith:'Stock split: '}}});
+   await removeTransaction({monthId:earlierMonth.id,transactionId:historicSplit.id});
+   assert.equal((await db.position.findFirstOrThrow({where:{assetId:datedAsset.id,portfolioMonthId:month.id}})).quantity.toFixed(),'6');
+   console.log('PASS: earlier purchase edits and split deletion replay later splits and reporting months.');
+
+
+
 
   });
  }finally{

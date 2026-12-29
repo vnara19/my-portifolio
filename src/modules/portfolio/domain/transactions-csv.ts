@@ -1,3 +1,4 @@
+import {splitTerms} from './stock-split';
 import {TRANSACTION_FILE_HEADERS} from './transaction-file';
 import {tradeUserNote} from './inline-trade';
 import {Prisma} from '@/generated/prisma/browser';
@@ -27,12 +28,13 @@ export function transactionsCsv(rows:TransactionExport[],rates:ExportFx[],cashRo
   const input={kind:row.kind,quantity,unitPriceBrl,amountBrl,note:row.note};
   const trade=recordedTradeAmounts(input),bond=recordedBondAcquisition(input);
   const cash=['brl-cash','usd-balance','eur-balance'].includes(row.asset.assetType??'');
-  const type=row.note?.startsWith('Dividend: ')?'Dividend':row.note?.startsWith('Bond coupon: ')?'Coupon':row.note?.startsWith('Cash redemption: ')?'Redemption':row.note==='Maturity exit at recorded value; no cash balance or tax settlement'?'Automatic Maturity':row.note==='Savings automatic return'?'Accrued Interest':row.transferId?(row.kind==='WITHDRAWAL'?'Transfer Out':'Transfer In'):row.kind==='OPENING'?'Opening Balance':row.kind==='INCOME'?(quantity.gt(0)?'Capitalized Income':'Income'):cash?(row.kind==='WITHDRAWAL'?'Withdrawal':'Deposit'):row.kind==='WITHDRAWAL'?'Sell':'Buy';
+  const split=splitTerms(row.note);
+  const type=split?'Split':row.note?.startsWith('Dividend: ')?'Dividend':row.note?.startsWith('Bond coupon: ')?'Coupon':row.note?.startsWith('Cash redemption: ')?'Redemption':row.note==='Maturity exit at recorded value; no cash balance or tax settlement'?'Automatic Maturity':row.note==='Savings automatic return'?'Accrued Interest':row.transferId?(row.kind==='WITHDRAWAL'?'Transfer Out':'Transfer In'):row.kind==='OPENING'?'Opening Balance':row.kind==='INCOME'?(quantity.gt(0)?'Capitalized Income':'Income'):cash?(row.kind==='WITHDRAWAL'?'Withdrawal':'Deposit'):row.kind==='WITHDRAWAL'?'Sell':'Buy';
   const netWithdrawal=row.kind==='WITHDRAWAL'?/^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note??'')?.[1]:undefined;
   const amount=netWithdrawal?new Prisma.Decimal(netWithdrawal):trade?.amountBrl??bond?.amountBrl??recordedCashReceiptBrl(input)??amountBrl;
-  const exportedQuantity=['Coupon','Dividend','Redemption'].includes(type)?null:row.securityQuantity===undefined?row.quantity:row.securityQuantity;
+  const exportedQuantity=split?split.numerator:['Coupon','Dividend','Redemption'].includes(type)?null:row.securityQuantity===undefined?row.quantity:row.securityQuantity;
   const units=exportedQuantity?new Prisma.Decimal(exportedQuantity):null;
-  const price=cash||row.kind==='INCOME'||type==='Redemption'?null:trade?.price??(row.securityQuantity!==undefined||bond?units?.gt(0)?amount.div(fx).div(units):null:unitPriceBrl?.div(fx)??(units?.gt(0)?amount.div(fx).div(units):null));
+  const price=split?new Prisma.Decimal(split.denominator):cash||row.kind==='INCOME'||type==='Redemption'?null:trade?.price??(row.securityQuantity!==undefined||bond?units?.gt(0)?amount.div(fx).div(units):null:unitPriceBrl?.div(fx)??(units?.gt(0)?amount.div(fx).div(units):null));
   // Preserve actual source execution time when the import retained one. Otherwise export only the recorded date.
   const execution=/ Imported execution ([^;]+);/.exec(row.note??'')?.[1];
   const time=execution&&Number.isFinite(Date.parse(execution))&&execution.slice(0,10)===day?execution:day;

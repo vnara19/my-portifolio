@@ -1,3 +1,4 @@
+import {splitTerms} from '../domain/stock-split';
 import { holdingRecordedTotals } from "../domain/holding-recorded-totals";
 import { readRequestFiatHistory } from "@/modules/quotes/application/request-fiat-history";
 import { cache } from "react";
@@ -29,7 +30,7 @@ const readGainInputs = cache(async (referenceKey: string, assetId: string | null
       orderBy: [{ occurredOn: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       select: { id: true, kind: true, createdAt: true, occurredOn: true, quantity: true, unitPriceBrl: true, amountBrl: true, transferId: true, note: true, position: { select: { accountId: true, assetId: true } } },
     }),
-    db.position.findMany({ where: { ...filter, portfolioMonth: { referenceDate }, quantity: { gt: 0 } }, select: { accountId: true, assetId: true, quantity: true, totalBrl: true, asset: { select: { fixedIncomeContract: true, quoteSymbol: true } } } }),
+    db.position.findMany({ where: { ...filter, portfolioMonth: { referenceDate }, OR: [{quantity: {gt:0}}, {asset:{assetType:"pension"}}] }, select: { accountId: true, assetId: true, quantity: true, totalBrl: true, asset: { select: { fixedIncomeContract: true, quoteSymbol: true } } } }),
     readRequestFiatHistory().then(rows => rows.filter(row => row.quoteDate < end)),
     db.asset.findMany({ where: assetId ? { id: assetId } : {}, select: { id: true, name:true, ticker:true, assetType:true, quoteSymbol:true, fixedIncomeContract: true } }),
   ]);
@@ -42,7 +43,7 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
   const end = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth() + 1, 1));
   const [storedTransactions, storedPositions, rates, bondAssets] = await readGainInputs(referenceDate.toISOString(), scope?.assetId ?? null);
   // Calculation-specific adjustments must not mutate the cached database result.
-  const transactions = [...storedTransactions];
+  const transactions = [...storedTransactions].sort((a,b)=>+a.occurredOn-+b.occurredOn||Number(Boolean(splitTerms(b.note)))-Number(Boolean(splitTerms(a.note))));
   const positions = storedPositions.map(position => ({ ...position }));
   const closingValues = await historicalClosingValues(referenceDate, positions.flatMap(p=>p.asset.quoteSymbol?[p.asset.quoteSymbol]:[]));
   for (const position of positions) {
@@ -81,7 +82,7 @@ export async function getPortfolioGains(referenceDate: Date, currentUsdRate: num
     const fx = row.note?.includes("Missing Treasury coupon FX.") ? null : tradeReportingFx(row.occurredOn.toISOString().slice(0,10), row.note, target, dailyRates);
     const receipt = cashReceipts.get(row.id);
     const usdRate = receipt ? cashReceiptDivisor(receipt, target) : fx?.divisor ?? null;
-    const movement: GainMovement = { holding: key, kind: row.kind, quantity: row.quantity, amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note ?? "")?.[1] ?? exact?.amountBrl ?? acquisition?.amountBrl ?? recordedCashReceiptBrl(row) ?? row.amountBrl, usdRate, transferId: row.transferId, assetId: row.position.assetId, day: row.occurredOn.toISOString().slice(0, 10), feeBrl: exact?.feeBrl ?? recordedTradeFeeBrl(row.note), costRecoveryUsd: 0, commissionKnown: Boolean(exact), dividend: row.kind === "INCOME" && row.quantity.eq(0) && row.note?.startsWith("Dividend: ") === true };
+    const movement: GainMovement = { balanceAdjustment: bondAssets.some(asset=>asset.id===row.position.assetId&&asset.assetType==='pension'), holding: key, kind: row.kind, quantity: row.quantity, amountBrl: /^Net withdrawal: BRL (\d+(?:\.\d+)?);/.exec(row.note ?? "")?.[1] ?? exact?.amountBrl ?? acquisition?.amountBrl ?? recordedCashReceiptBrl(row) ?? row.amountBrl, usdRate, transferId: row.transferId, assetId: row.position.assetId, day: row.occurredOn.toISOString().slice(0, 10), feeBrl: exact?.feeBrl ?? recordedTradeFeeBrl(row.note), costRecoveryUsd: 0, commissionKnown: Boolean(exact), dividend: row.kind === "INCOME" && row.quantity.eq(0) && row.note?.startsWith("Dividend: ") === true };
     // Both the holdings list and scoped detail need the same acquisition basis.
     if (fx && row.kind === "CONTRIBUTION") {
       const bankDebt = bankDebtAssets.has(row.position.assetId) && row.quantity.gt(0);

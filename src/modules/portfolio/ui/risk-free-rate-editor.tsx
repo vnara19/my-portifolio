@@ -2,7 +2,7 @@
 import { useT } from "@/lib/i18n/provider";
 
 import { BenchmarkEditor } from "./benchmark-editor";
-import { LanguageEditor } from "./language-editor";
+
 import {useReportingCurrency} from "./reporting-currency-context";
 import { CurrencySettingsEditor } from "./currency-settings-editor";
 import {ReportingCurrencyEditor} from "./reporting-currency-editor";
@@ -48,7 +48,7 @@ export function RiskFreeRateEditor({ rate, children }: { rate: number; children?
       <p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">{tr("Settings")}</p>
       <h1 className="mt-1 text-2xl font-semibold tracking-[-0.04em]">{tr("Portfolio Settings")}</h1>
     </header>
-    <LanguageEditor />
+
     <ReportingCurrencyEditor />
     <CurrencySettingsEditor />
     <BenchmarkEditor />

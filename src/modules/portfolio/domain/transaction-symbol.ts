@@ -3,6 +3,7 @@ import {listingVenue,canonicalExchange} from '@/modules/quotes/domain/listing-ve
 export type FileAsset={name:string;ticker:string|null;quoteSymbol:string|null;assetType:string|null;baseCurrency:string;maturityDate?:Date|string|null;bondIdentifier?:string|null;fileSymbol?:string|null;listingExchange?:string|null};
 export const transactionSymbolKey=(symbol:string,currency:string)=>`${symbol}\u0000${currency}`;
 export function transactionAssetSymbol(asset:FileAsset){
+ if(asset.assetType==='pension')return `PENSION:${asset.name}`;
  const raw=asset.quoteSymbol??asset.ticker??asset.name;
  if(asset.assetType==='crypto')return `CRYPTO:${(asset.ticker??raw).replace(/[-/]USD$/,'')}USD`;
  const maturity=asset.maturityDate instanceof Date?asset.maturityDate.toISOString().slice(0,10):asset.maturityDate?.slice(0,10);
@@ -41,7 +42,7 @@ export function fillFileTradeCurrencies<T extends {symbol:string;side:string;cur
 }
 
 export function fileListingIssue(symbol:string,asset:FileAsset){
- if(!asset.quoteSymbol||['crypto','treasury','fixed-income','international-bond'].includes(asset.assetType??''))return null;
+ if(!asset.quoteSymbol||['pension','crypto','treasury','fixed-income','international-bond'].includes(asset.assetType??''))return null;
  const raw=/^([A-Z][A-Z0-9._-]*):/i.exec(symbol)?.[1];
  const prefix=raw?canonicalExchange(raw)??raw.toUpperCase():undefined;
  const expected=asset.fileSymbol??transactionAssetSymbol(asset);

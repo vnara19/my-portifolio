@@ -41,7 +41,7 @@ test('Position projection changes all money fields together and preserves fixed 
  const native={currency:'EUR',value:110,last:110,average:100,invested:100,unrealized:10,unrealizedPercent:10,daily:10,dailyPercent:10,totalGain:10,totalPercent:10,annualized:null} as const;
  const usd={...native,currency:'USD',value:121,last:121,average:120,invested:120,unrealized:1,unrealizedPercent:100/120,daily:1,dailyPercent:100/120,totalGain:1,totalPercent:100/120} as const;
  const m={positionMoney:{native,USD:usd}} as unknown as HoldingAnalytics;
- for(const mode of ['USD','native'] as const){const columns=positionColumns(mode);for(const id of ['productType','market','country','currency'])assert.equal(columns.some(c=>c.id===id),true);assert.equal(columns.some(c=>c.id==='exchange'),true);
+ for(const mode of ['USD','native'] as const){const columns=positionColumns(mode);for(const id of ['productType','country','currency'])assert.equal(columns.some(c=>c.id===id),true);assert.equal(columns.some(c=>c.id==='exchange'),true);
   const value=columns.find(c=>c.id==='totalBrl')!;assert.equal(value.get(p,m),mode==='USD'?121:110);assert.match(positionCellText(value,p,m,mode),new RegExp(mode==='USD'?'USD':'EUR'));
   assert.equal(columns.find(c=>c.id==='totalPercent')?.label,'Total Gain %');}
  assert.equal(VIEW_COLUMNS.price.find(c=>c.id==='last')?.get(p,m),110);
@@ -91,4 +91,8 @@ test('price and FX columns use the selected money projection and keep missing at
    }
   }
  }
+});
+test('monetary pensions never display invented security quantities or unit prices',()=>{
+ const p={assetType:'pension',securityQuantity:null,unitPriceNative:1,valueCurrency:'EUR',liquidated:false} as MonthPosition;
+ for(const id of ['quantity','average','last']){const column=positionColumns('native').find(c=>c.id===id)!;assert.equal(positionCellText(column,p,undefined,'native'),'—');}
 });

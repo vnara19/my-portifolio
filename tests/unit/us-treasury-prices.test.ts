@@ -25,7 +25,9 @@ test('official English date variants resolve to the same UTC quote day',()=>{
 test('pre-publication fallback uses only the official anonymous form and validates its redirect',async()=>{
  const {readUsTreasuryPrices}=await import('../../src/modules/quotes/infrastructure/us-treasury-prices');
  const original=globalThis.fetch;let calls=0;
- const asOf=new Date().toISOString().slice(0,10), prior=new Date(Date.parse(asOf)-86400000).toISOString().slice(0,10);
+ const asOf=new Date().toISOString().slice(0,10);
+ let prior=new Date(Date.parse(asOf)-86400000).toISOString().slice(0,10);
+ while([0,6].includes(new Date(prior).getUTCDay()))prior=new Date(Date.parse(prior)-86400000).toISOString().slice(0,10);
  const heading=new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(prior));
  try{
   globalThis.fetch=async(input,init)=>{

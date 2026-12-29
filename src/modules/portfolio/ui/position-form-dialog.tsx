@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n/provider";
 
 /** Single-page position creation with existing edit sections. Picker values preserve database keys while labels are displayed in English. */
 
+import {importPositionDefaults,matchImportTreasury} from "../domain/import-position-defaults";
 import { purchaseCost, treasuryUnitPriceFromTotal } from "../domain/purchase-cost";
 import { FieldFeedbackProvider, type FieldFeedback } from "./field-feedback";
 import { CashBalanceSummary, type CashBalanceAmounts } from "./cash-balance-summary";
@@ -200,6 +201,7 @@ function PositionForm({
  const tr = useT();
 
   const editing = target.mode === "edit" ? target.position : null;
+  const [importDefaults]=useState(()=>importInitial?importPositionDefaults(importInitial.symbol):null);
   const [tab, setTab] = useState<TabKey>("geral");
   const [showIssues, setShowIssues] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -211,44 +213,44 @@ function PositionForm({
 
   // General settings.
   const [reviewProduct, setReviewProduct] = useState<string | null>(editing?.productType && (LEGACY_DEBT_PRODUCTS as readonly string[]).includes(editing.productType) ? editing.productType : null);
-  const [fiProduct, setFiProduct] = useState<"CDB" | "LCI" | "LCA">("CDB");
-  const [fiIssuer, setFiIssuer] = useState("");
-  const [fiIndexer, setFiIndexer] = useState<"CDI" | "PRE" | "IPCA">("CDI");
-  const [fiQuantity, setFiQuantity] = useState("");
-  const [fiRate, setFiRate] = useState("");
-  const [category, setCategory] = useState<PositionCategory | null>(null);
-  const [fixedGroup,setFixedGroup] = useState<FixedIncomeGroup | null>(null);
-  const [governmentCountry,setGovernmentCountry] = useState<string | null>(null);
+  const [fiProduct, setFiProduct] = useState<"CDB" | "LCI" | "LCA">(importDefaults?.product??"CDB");
+  const [fiIssuer, setFiIssuer] = useState(importDefaults?.issuer??"");
+  const [fiIndexer, setFiIndexer] = useState<"CDI" | "PRE" | "IPCA">(importDefaults?.indexer??"CDI");
+  const [fiQuantity, setFiQuantity] = useState(importInitial?.quantity??"");
+  const [fiRate, setFiRate] = useState(importDefaults?.rate??"");
+  const [category, setCategory] = useState<PositionCategory | null>(importDefaults?.category??null);
+  const [fixedGroup,setFixedGroup] = useState<FixedIncomeGroup | null>(importDefaults?.group??null);
+  const [governmentCountry,setGovernmentCountry] = useState<string | null>(importDefaults?.country??null);
   const groupedKind = category === "listed";
   const kindLabel = category === "listed" ? "Market" : "Fixed Income Type";
-  const [kind, setKind] = useState<AssetKind | null>(null);
+  const [kind, setKind] = useState<AssetKind | null>(importDefaults?.kind??null);
   const bondEntry = !editing && kind === "international-bond";
   const cashEntry = !editing && isCashKind(kind);
   const delegatedEntry = bondEntry || cashEntry;
   const busy = isSaving || (delegatedEntry && bondSaving);
   const [verificationEpoch, setVerificationEpoch] = useState(0);
-  const [assetName, setAssetName] = useState(editing?.assetName ?? "");
-  const [value, setValue] = useState(editing ? editableValue(editing) : "");
+  const [assetName, setAssetName] = useState(editing?.assetName ?? importInitial?.symbol.replace(/^[^:]+:/,"") ?? "");
+  const [value, setValue] = useState(editing ? editableValue(editing) : importInitial?(importDefaults?.kind==="fixed-income"?importInitial.amount:importInitial.quantity):"");
 
   const initialKind = "CONTRIBUTION" as const;
   const [latestPurchaseDay] = useState(() => new Date().toISOString().slice(0, 10));
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
   const [selectedTreasury, setSelectedTreasury] = useState<TreasuryCatalogBond | null>(null);
   const [contractedRate, setContractedRate] = useState("");
-  const [purchasePrice, setPurchasePrice] = useState("");
-  const [commission, setCommission] = useState("0");
+  const [purchasePrice, setPurchasePrice] = useState(importInitial?(importDefaults?.kind==="treasury"?importInitial.amount:importInitial.price):"");
+  const [commission, setCommission] = useState(importInitial?.commission||"0");
   const firstFutureDay = new Date(Date.parse(latestPurchaseDay) + 86_400_000).toISOString().slice(0, 10);
-  const [purchaseDate, setPurchaseDate] = useState(latestPurchaseDay);
+  const [purchaseDate, setPurchaseDate] = useState(importInitial?.date.slice(0,10)??latestPurchaseDay);
   const strategy = "";
   // Asset details.
-  const [tickerText, setTickerText] = useState("");
+  const [tickerText, setTickerText] = useState(importDefaults?.ticker??"");
   const [coinChoice, setCoinChoice] = useState<{ symbol: string; id: string } | null>(null);
   const [coinCandidates, setCoinCandidates] = useState<{ symbol: string; coins: CoinCandidate[] } | null>(null);
   const [manualPrice, setManualPrice] = useState("");
 
 
   const [valueKind, setValueKind] = useState<"quantity" | "amount">("quantity");
-  const [maturity, setMaturity] = useState(editing?.maturityDate ?? "");
+  const [maturity, setMaturity] = useState(editing?.maturityDate ?? importDefaults?.maturity ?? "");
 
 
   const [assetType, setAssetType] = useState<AssetType | null>(editing?.assetType ?? null);
@@ -267,8 +269,15 @@ function PositionForm({
   );
 
 
-  const [autoIncome, setAutoIncome] = useState(editing?.autoIncome ?? false);
-  const [appliedOn, setAppliedOn] = useState(() => defaultAppliedOn());
+  const [autoIncome, setAutoIncome] = useState(editing?.autoIncome ?? importDefaults?.kind==="fixed-income");
+  const [appliedOn, setAppliedOn] = useState(() => importInitial?.date.slice(0,10)??defaultAppliedOn());
+
+  useEffect(()=>{
+    if(importDefaults?.kind!=="treasury"||!importInitial)return;
+    let active=true;
+    void prefetchTreasuryCatalog().then(bonds=>{const bond=matchImportTreasury(importInitial.symbol,bonds);if(active&&bond){setSelectedTreasury(bond);setTickerText(bond.symbol);setMaturity(bond.maturityDate);setAssetName(bond.name);}}).catch(()=>undefined);
+    return()=>{active=false;};
+  },[importDefaults,importInitial]);
 
   const quoteOf = (symbol: string) => month.quotes.find((entry) => entry.symbol === symbol)?.valueBrl ?? null;
 
@@ -686,7 +695,7 @@ function PositionForm({
             {editing ? tr("Edit {0}", {"0": String(editing.assetName)}) : prepareOnly ? tr("Complete Asset Details") : cashEntry ? tr("Cash") : purchaseEntry ? kind === "treasury" ? tr("Add purchase") : tr("Record trade") : tr("Add position")}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-xs leading-5 text-muted-foreground">
-            {editing ? tr(englishLabel(month.label)) : cashEntry ? tr("Record a deposit, withdrawal or currency exchange.") : tr("{0} · enter the position details and save.", {"0": String(englishLabel(month.label))})}
+            {importDefaults?importDefaults.summary.map(label=>tr(label)).join(" · "):editing ? tr(englishLabel(month.label)) : cashEntry ? tr("Record a deposit, withdrawal or currency exchange.") : tr("{0} · enter the position details and save.", {"0": String(englishLabel(month.label))})}
           </Dialog.Description>
         </div>
         <Dialog.Close
@@ -729,7 +738,7 @@ function PositionForm({
         </Tabs.List> : null}
 
         <div className="min-h-[min(19rem,40dvh)] flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
-          <PositionSection single={!editing} value="geral" className="space-y-4 outline-none">
+          {!importDefaults?.kind?<PositionSection single={!editing} value="geral" className="space-y-4 outline-none">
             {editing ? (
               <div className="grid gap-3">
                 <Field label={tr("Asset type")}>
@@ -795,7 +804,7 @@ function PositionForm({
             </div>
             {editing ? <p className="-mt-1.5 text-[11px] text-muted-foreground" data-testid="position-form-value-hint">{tr("Use Transactions to change the quantity or balance.")}</p> : null}
 
-          </PositionSection>
+          </PositionSection>:null}
 
           {cashEntry&&prepareOnly ? <p className="text-sm text-muted-foreground">{tr("Record cash as a cash movement.")}</p> : cashEntry ? <CashMovementForm key={kind} currency={baseCurrencyOf(kind!, null) as CashCurrency} formId={bondFormId} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : bondEntry ? <InternationalBondForm key={fixedGroup==='government'?governmentCountry:'bonds'} governmentCountry={fixedGroup==='government'?governmentCountry??undefined:undefined} defaultIssuerCountry={governmentCountry??undefined} formId={bondFormId} month={month} account={account} prepareOnly={prepareOnly} importInitial={importInitial} onSaved={onSaved} onPendingChange={setBondSaving} onValidationChange={setBondIssues} /> : <>
           <PositionSection single={!editing} value="ativo" className="space-y-4 outline-none">
@@ -821,7 +830,7 @@ function PositionForm({
                       <Field label={tr("Tesouro Direto security")}>
                         <TreasuryPicker value={symbol} onSelect={(bond) => {
                           setSelectedTreasury(bond); setCommission("0");
-                          setPurchasePrice(""); setContractedRate(""); setValue("");
+                          setPurchasePrice(importInitial?.amount??""); setContractedRate(""); setValue(importInitial?.quantity??"");
                           setTickerText(bond.symbol);
                           setMaturity(bond.maturityDate);
                           setAssetName(bond.name);
@@ -901,12 +910,12 @@ function PositionForm({
                 {!editing && !automaticName && !fixedIncomeEntry && !cashEntry ? <Field label={tr("Asset name")}><input aria-label={tr("Asset name")} value={assetName} onChange={(event) => setAssetName(event.target.value)} autoComplete="off" placeholder={tr("For example, Bank X CDB")} className={inputClass} /></Field> : null}
                 {!editing && kind && !fixedIncomeEntry && (identity || automaticName && typedName) ? <div aria-label={tr("Identified asset")} className="rounded-xl border border-border bg-muted/20 px-4 py-3">
                   {typedName ? <p className="font-medium">{typedName.replace(/^ETF\s*[-–:]\s*/i, "")}</p> : null}
-                  <p className="mt-1 text-sm text-muted-foreground">{[...new Set([productType(identity?.assetType ?? kind, identity?.exposure === "real-estate" && kind === "br-market" ? "FII" : identity?.instrumentType, null, null, allocationRows[0]?.subclass), ...new Set(allocationRows.map(row => englishLabel(row.assetClass)))])].filter(value => Boolean(value) && value.toLowerCase() !== typedName.replace(/^ETF\s*[-–:]\s*/i, "").toLowerCase()).join(" · ")}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{[...new Set([productType(identity?.assetType ?? kind, identity?.exposure === "real-estate" && kind === "br-market" ? "FII" : identity?.instrumentType, null, null, allocationRows[0]?.subclass), ...new Set(allocationRows.map(row => englishLabel(row.assetClass)))])].map(value => value ? tr(value) : value).filter(value => Boolean(value) && value.toLowerCase() !== typedName.replace(/^ETF\s*[-–:]\s*/i, "").toLowerCase()).join(" · ")}</p>
                 </div> : null}
                 {identity && !identity.exposure ? <p role="alert" className="text-sm text-destructive">{tr("This fund cannot be added until its asset class has been identified.")}</p> : null}
                 {fixedIncomeEntry ? <>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field label={tr("Product")}><Picker aria-label={tr("Fixed-income product")} searchable={false} value={fiProduct} options={LEGACY_DEBT_PRODUCTS.map((value) => ({ value, label: value }))} onValueChange={(value) => setFiProduct(value as typeof fiProduct)} /></Field>
+                    <Field label={tr("Product")}>{importDefaults?.product?<input aria-label={tr("Fixed-income product")} readOnly value={fiProduct} className={inputClass}/>:<Picker aria-label={tr("Fixed-income product")} searchable={false} value={fiProduct} options={LEGACY_DEBT_PRODUCTS.map((value) => ({ value, label: value }))} onValueChange={(value) => setFiProduct(value as typeof fiProduct)} />}</Field>
                     <Field label={tr("Issuer")}><input aria-label={tr("Issuer")} value={fiIssuer} onChange={(event) => setFiIssuer(event.target.value)} maxLength={40} placeholder={tr("Itaú")} className={inputClass} /></Field>
                     <Field label={tr("Quantity Purchased")}><input aria-label={tr("Quantity Purchased")} inputMode="decimal" value={fiQuantity} onChange={(event) => setFiQuantity(event.target.value)} className={inputClass} /></Field>
                     <Field label={tr("Amount invested (BRL)")}><input aria-label={tr("Amount invested")} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="10000.00" className={inputClass} /></Field>

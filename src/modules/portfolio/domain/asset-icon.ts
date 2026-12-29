@@ -2,6 +2,12 @@
 export function assetIcon(symbol:string,name="",assetType:string|null=null,quoteSymbol:string|null=null):string|null {
  const ticker=symbol.toUpperCase().replace(/^(?:[A-Z]+:)/,"");
  const identity=`${name} ${symbol}`;
+ if(assetType==='crypto'){
+  const coin=ticker.replace(/[-/]?(USD|EUR|BRL)$/,'');
+  if(coin==='BTC')return '/asset-icons/bitcoin.svg';
+  if(['ETH','USDC','USDT','SOL','ADA','XRP','DOGE','LTC','BNB','DOT','LINK','AVAX'].includes(coin))return `/asset-icons/${coin.toLowerCase()}.svg`;
+  return `/api/quotes/crypto-icon?symbol=${encodeURIComponent(coin)}`;
+ }
  if(/^(BTC|BTCUSD|BTC-USD)$/.test(ticker)||/\bbitcoin\b/i.test(name))return "/asset-icons/bitcoin.svg";
  if(ticker==="UETW"||/\bubs\b/i.test(identity))return "/asset-icons/ubs.svg";
  if(ticker==="CSH2"||/\bamundi\b/i.test(identity))return "/asset-icons/amundi.svg";
