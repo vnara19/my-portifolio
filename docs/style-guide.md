@@ -439,3 +439,18 @@ Browser verification at 390px: the five selected holdings columns totalled 504px
 pairs occupied 44px inside 57px rows. Transaction icon images and wrappers both
 measured 20px. Filter and summary bounds used the same padding. The original
 value-descending order was restored after the sorting check.
+
+### Percentage headings, totals and table-shell insets
+
+Holdings percentage headings keep the last word and percent sign together with a
+nonbreaking space (for example Total % or Dia %). Other word boundaries may wrap
+within compact column widths. Totals below the holdings table use one position
+count row followed by a balanced two-column phone grid; each currency code appears
+once alongside a locale-formatted number. The weight occupies the remaining cell.
+
+Phone holdings and workspace transaction shells do not add another horizontal
+padding layer around their existing controls and tables. This brings transaction
+filter/summary bounds to x=21px in a 390px viewport, instead of stacking a 12px
+card inset. Month-by-month presentation is unchanged. Browser checks confirmed
+all percentage signs share their final word's line, totals have no duplicate
+currency labels, and page width remains within the viewport.

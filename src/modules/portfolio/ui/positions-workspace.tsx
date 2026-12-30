@@ -64,7 +64,6 @@ import {
   filterPositions,
   type PositionFilters,
 } from "@/modules/portfolio/presentation/position-filters";
-import { formatCurrency } from "@/modules/portfolio/presentation/portfolio-format";
 import { positionHref } from "@/modules/portfolio/presentation/position-page";
 import { toMonthParam } from "@/modules/portfolio/presentation/reference-month";
 import { EditToast, takeHandedOffToast, type EditToastState } from "@/modules/portfolio/ui/edit-toast";
@@ -112,6 +111,7 @@ export function PositionsWorkspace({
   analytics?: Record<string,HoldingAnalytics>;
 }) {
  const { formatMonthCompact, formatCurrency, formatSharePercent } = useFormatters();
+ const totalsLocale=useIntlLocale();
 
  const tr = useT();
 
@@ -459,7 +459,7 @@ export function PositionsWorkspace({
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={tr("Positions")} data-table-scroll>
           <table className={cn("pinned-data-table holdings-record-table w-full border-collapse text-left",view!=="position"&&"holdings-compact-table")}>
             <thead>
-              <tr className="border-b border-border/60 text-[10px] font-semibold text-muted-foreground">{[{id:'assetName',label:'Asset'},...shownColumns].map(column=><th key={column.id} className={cn("px-4 py-3 whitespace-nowrap",column.id==='assetName'?"sm:w-[292px] sm:min-w-[292px] sm:max-w-[292px] pl-12 text-left":"text-right")} aria-sort={sort?.id===column.id?(sort.desc?'descending':'ascending'):'none'}><button type="button" title={tr(columnHelp(column.id))} onClick={()=>void setQuery({ordem:`${column.id}.${sort?.id===column.id&&!sort.desc?'desc':'asc'}`})} className="inline-flex items-center gap-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">{tr(column.label)}{sort?.id===column.id ? (sort.desc ? <ArrowDownIcon size={10}/> : <ArrowUpIcon size={10}/>) : <ArrowsDownUpIcon size={10} className="opacity-50"/>}</button></th>)}</tr>
+              <tr className="border-b border-border/60 text-[10px] font-semibold text-muted-foreground">{[{id:'assetName',label:'Asset'},...shownColumns].map(column=><th key={column.id} className={cn("px-4 py-3 whitespace-nowrap",column.id==='assetName'?"sm:w-[292px] sm:min-w-[292px] sm:max-w-[292px] pl-12 text-left":"text-right")} aria-sort={sort?.id===column.id?(sort.desc?'descending':'ascending'):'none'}><button type="button" title={tr(columnHelp(column.id))} onClick={()=>void setQuery({ordem:`${column.id}.${sort?.id===column.id&&!sort.desc?'desc':'asc'}`})} className="inline-flex items-center gap-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">{tr(column.label).replace(/(\S+)\s+%$/, "$1\u00a0%")}{sort?.id===column.id ? (sort.desc ? <ArrowDownIcon size={10}/> : <ArrowUpIcon size={10}/>) : <ArrowsDownUpIcon size={10} className="opacity-50"/>}</button></th>)}</tr>
             </thead>
             <tbody className="divide-y divide-border/55">
               {sortedPositions.length === 0 && visibleCash.length === 0 ? (
@@ -474,10 +474,10 @@ export function PositionsWorkspace({
 
           </table>
         </div>
-        <div className="holdings-totals border-t border-border/70 px-3 py-3 text-xs sm:px-6">                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="holdings-totals border-t border-border/70 px-3 py-3 text-xs sm:px-6"><div className="holdings-totals-grid flex flex-wrap items-center gap-x-6 gap-y-2">
                     <span className="text-muted-foreground">
                       {sortedPositions.length + visibleCash.length} {" " + tr("of") + " "}{positions.length + (cash?.balances.length??0)} {" " + tr("Positions")}</span>
-                    {enabledCurrencies.map(code => <FooterValue key={code} label={tr("Total {0}", {"0": String(code)})} value={portfolioEquivalent(filteredTotal, code, month.usdRate, month.eurRate ?? null)} />)}
+                    {enabledCurrencies.map(code => <FooterValue key={code} label={code} value={portfolioEquivalent(filteredTotal, code, month.usdRate, month.eurRate ?? null, totalsLocale)} />)}
                     <FooterValue label={tr("Weight")} value={formatSharePercent(month.totalBrl === 0 ? 0 : (filteredTotal / month.totalBrl) * 100)} />
                   </div></div>
       </section>
@@ -631,7 +631,7 @@ function FooterValue({ label, value, emphasis = false }: { label: string; value:
  const tr = useT();
 
   return (
-    <span className="inline-flex items-baseline gap-2">
+    <span className="holding-total-item inline-flex items-baseline gap-2">
       <span className="text-[10px] tracking-[0.08em] text-muted-foreground uppercase">{tr(englishLabel(label))}</span>
       <span className={cn("font-mono text-sm", emphasis ? "text-primary" : "text-foreground")}>{value}</span>
     </span>
@@ -644,9 +644,9 @@ function parseSorting(value: string): SortingState {
   return id && (id==='assetName'||[...POSITION_COLUMNS,...VIEW_COLUMNS.price,...VIEW_COLUMNS.performance,...VIEW_COLUMNS.risk].some(c=>c.id===id)) ? [{ id, desc: direction !== "asc" }] : [{ id: "totalBrl", desc: true }];
 }
 
-function portfolioEquivalent(totalBrl: number, currency: "BRL" | "USD" | "EUR", usdRate: number | null, eurRate: number | null) {
+function portfolioEquivalent(totalBrl: number, currency: "BRL" | "USD" | "EUR", usdRate: number | null, eurRate: number | null, locale:string) {
   const value = nativeUnitPrice(totalBrl, currency, usdRate, eurRate);
-  return value === null ? `${currency} —` : formatCurrency(value, currency);
+  return value === null ? "—" : new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
 }
 
 

@@ -2280,3 +2280,7 @@ Holdings totals render below the scroll container rather than in a spanning tabl
 footer. This decouples financial-summary intrinsic width from data-column sizing;
 selected phone columns can size to their labels and values without redistributing
 summary width across the table. Financial totals and calculations are unchanged.
+
+Holdings totals format their converted numeric values with the account locale
+and render the currency code in the label only. Conversion still uses the shared
+nativeUnitPrice calculation and existing FX inputs; no accounting semantics change.
