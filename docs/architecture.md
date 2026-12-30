@@ -2259,3 +2259,13 @@ original-order columns; cash uses one intrinsic line with uniform group gaps.
 Internal asset/pension charts use smaller phone axes and compact monetary ticks,
 retaining full values in tooltips and desktop settings. Pension names are editable
 in the page title. Selecting the current main section scrolls to the page top.
+
+### Scrollable holdings and transaction tables
+
+The pinned-data-table presentation preserves semantic table structure across
+breakpoints. Asset/Currency is the first transaction column; period tables retain
+their period identifier. Sticky first cells use an opaque panel background and
+separate table borders. Holdings expansion renders a separate row at every width,
+with a bounded nested scroll region independent of the selected holdings columns.
+CompactAssetName supports ticker-only phone identities while retaining full names
+in tooltips. No financial field, persistence contract or provider behavior changes.

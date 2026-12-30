@@ -1,6 +1,5 @@
 "use client";
 import {FitSingleLine} from "@/components/product/fit-single-line";
-import {useSmallScreen} from "./use-small-screen";
 import {columnHelp} from "../presentation/column-help";
 import { WorkspaceRecordsTabs } from "./workspace-records-tabs";
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
@@ -457,8 +456,8 @@ export function PositionsWorkspace({
           </select>
           <button type="button" aria-label={sort?.desc ? tr("Sort ascending") : tr("Sort descending")} onClick={() => void setQuery({ ordem: `${sort?.id ?? "totalBrl"}.${sort?.desc ? "asc" : "desc"}` })} className="grid size-10 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground">{sort?.desc ? <ArrowDownIcon size={16} /> : <ArrowUpIcon size={16} />}</button>
         </div>
-        <div className="overflow-x-auto">
-          <table className={cn("mobile-record-table holdings-record-table w-full border-collapse text-left",view!=="position"&&"holdings-compact-table")}>
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={tr("Positions")} data-table-scroll>
+          <table className={cn("pinned-data-table holdings-record-table w-full border-collapse text-left",view!=="position"&&"holdings-compact-table")}>
             <thead>
               <tr className="border-b border-border/60 text-[10px] font-semibold text-muted-foreground">{[{id:'assetName',label:'Asset'},...shownColumns].map(column=><th key={column.id} className={cn("px-4 py-3 whitespace-nowrap",column.id==='assetName'?"sm:w-[292px] sm:min-w-[292px] sm:max-w-[292px] pl-12 text-left":"text-right")} aria-sort={sort?.id===column.id?(sort.desc?'descending':'ascending'):'none'}><button type="button" title={tr(columnHelp(column.id))} onClick={()=>void setQuery({ordem:`${column.id}.${sort?.id===column.id&&!sort.desc?'desc':'asc'}`})} className="inline-flex items-center gap-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">{tr(column.label)}{sort?.id===column.id ? (sort.desc ? <ArrowDownIcon size={10}/> : <ArrowUpIcon size={10}/>) : <ArrowsDownUpIcon size={10} className="opacity-50"/>}</button></th>)}</tr>
             </thead>
@@ -541,7 +540,7 @@ function PositionRow({
 
  const tr = useT();
  const [expanded,setExpanded]=useState(false);
- const mobile=useSmallScreen();
+
 
 
 
@@ -605,10 +604,10 @@ function PositionRow({
           ) : null}
 
         </Cell>
-        {expanded&&history&&mobile?<td data-mobile-record-details colSpan={shownColumns.length+1}><section aria-label={tr("Asset transactions")} className="overflow-hidden rounded-xl border border-border bg-card"><h3 className="border-b border-border px-3 py-2 text-xs font-semibold">{tr("Transactions")}</h3>{history}</section></td>:null}
+
         {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['priceGain','fxGain','unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={tr(column.label)} aria-label={value===null&&column.format!=="text"?tr(position.assetType==="pension"||column.id==="marketCap"?"Data unavailable.":"Data unavailable; displayed as zero."):undefined} className={cn("px-4 py-3 text-right align-top font-mono text-xs whitespace-nowrap",(value===0||value===null&&column.format!=="text")?'text-muted-foreground':signed&&typeof value==='number'?(value<0?'text-destructive':value>0?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{column.id==="exchange"&&typeof value==="string"?<ExchangeBadge exchange={tr(value)}/>:currency ? column.format==="text"?tr(positionCellText(column,position,analytics,currency,intl)):positionCellText(column,position,analytics,currency,intl) : tr(holdingCellText(column,position,analytics,intl))}</td>;})}
       </tr>
-      {expanded && history && !mobile ? <tr data-record-details><td colSpan={shownColumns.length+1} className="p-2 sm:p-3"><section aria-label={tr("Asset transactions")} className="overflow-hidden rounded-xl border border-border bg-card"><h3 className="border-b border-border px-3 py-2 text-xs font-semibold">{tr("Transactions")}</h3>{history}</section></td></tr> : null}
+      {expanded && history ? <tr data-record-details><td colSpan={shownColumns.length+1} className="p-2 sm:p-3"><section style={{width:"min(100%, 1120px)"}} aria-label={tr("Asset transactions")} className="overflow-hidden rounded-xl border border-border bg-card"><h3 className="border-b border-border px-3 py-2 text-xs font-semibold">{tr("Transactions")}</h3>{history}</section></td></tr> : null}
     </>
   );
 }

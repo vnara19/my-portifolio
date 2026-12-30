@@ -33,7 +33,7 @@ export function TreasuryRedemptionTable({ transactions, asOf, quote, symbol, mat
         {maturity ? tr("Maturity {0} · ", {"0": String(date(maturity))}) : ""}{quote ? tr("Market Quote {0}", {"0": String(date(quote.day))}) : tr("Market Quote unavailable")}
       </p>
       <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label={tr("Tesouro Direto purchase details")}>
-        <table className="mobile-record-table w-full min-w-[1040px] text-right text-xs">
+        <table className="pinned-data-table w-full min-w-[1040px] text-right text-xs">
           <thead><tr className="border-b border-border text-muted-foreground">
             {headers.map((header, index) => <th key={header} scope="col" className={`px-2 py-3 font-medium ${index === 0 ? "text-left" : ""}`}>{header}</th>)}
           </tr></thead>

@@ -377,3 +377,29 @@ in a compact grid with natural label height. Transaction records use compact gap
 a single-line date, and adjacent editable values. Primary icon navigation is centered
 on the viewport; year capsules have reduced vertical padding. Portfolio benchmark
 and annual risk-free-rate controls align and use small explanatory help buttons.
+
+### Scrollable table presentation (30 December 2026 follow-up)
+
+Holdings and transaction tables retain real table rows on phones and desktops.
+The identifier is pinned to the left; transactions place Asset/Currency before
+Date. Phone security identities show a ticker where available, otherwise a name
+and reserved maturity date, with full-name tooltips. Month and chart data tables
+pin their period/identifier column. Distribution retains its approved presentation.
+Expanded holdings transactions have an independent, content-sized scroll region
+capped at 1120px; selecting many holdings columns must not spread transaction
+cells across that full width. Scroll regions support keyboard navigation.
+
+Phone analysis cards use 12px horizontal padding. Risk/return periods share the
+title row; drawdown and volatility place the small view toggle and periods on one
+row below the title. Risk gauges use equal 108px records with a 10px gap.
+Contributions summary cards share one row, with readable multiline labels and
+single-line amounts that fit the available width. Desktop chart settings, colors
+and calculations remain unchanged. This supersedes earlier phone record-card
+layout guidance for these tables.
+
+Verification: type checking and lint passed, as did the existing transaction and
+cash-row component tests. Browser checks at 390px confirmed same-row contribution
+cards, equal risk-record spacing and aligned compact analysis controls. Keyboard
+horizontal scrolling moved both holdings and transaction data while the identifier
+remained at x=33px. At 1280px the holdings identifier remained at x=49px while the
+other columns scrolled. Page width stayed within the viewport, including 320px.

@@ -1,4 +1,6 @@
 "use client";
+import {CompactAssetName} from "./holding-identity";
+import {displayMaturityDate} from "../presentation/position-display";
 import {splitTerms} from '../domain/stock-split';
 import { useFormatters } from "@/lib/i18n/formatters";
 import { useT } from "@/lib/i18n/provider";
@@ -131,11 +133,11 @@ export function PositionTransactions({
         <p className="mt-4 rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-[11px] text-muted-foreground">{tr("No transactions recorded.")}</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
-          <table className="mobile-record-table transaction-record-table w-full min-w-[560px] border-collapse text-left text-xs" data-testid="position-transactions">
+          <table className="pinned-data-table transaction-record-table w-max min-w-[560px] border-collapse text-left text-xs" data-testid="position-transactions">
             <thead>
               <tr className="text-[9px] font-semibold tracking-[0.13em] text-muted-foreground uppercase">
+                <th className="py-2 pr-3">{tr("Asset")}</th>
                 <th className="py-2 pr-3">{tr("Day")}</th>
-                {showAssets ? <th className="py-2 pr-3">{tr("Asset")}</th> : null}
                 <th className="py-2 pr-3">{tr("Type")}</th>
                 {showTradeDetails ? <th className="py-2 pr-3 text-right">{dollars ? tr("US$") : tr("Quantity")}</th> : null}
                 {showTradeDetails ? <th className="py-2 pr-3 text-right">{showAssets ? tr("Price (USD)") : dollars ? tr("Exchange rate") : tr("Price")}</th> : null}
@@ -152,11 +154,12 @@ export function PositionTransactions({
 
                 return (
                   <tr key={entry.id} className="border-t border-border/60" data-transaction-kind={entry.kind} data-transaction-filter={filterKey(entry)}>
+                    <td data-record-heading className="py-2.5 pr-3 text-foreground"><span className="flex w-[194px] items-center"><CompactAssetName name={entry.assetName??""} maturity={displayMaturityDate(entry.maturityDate)} mobileTicker={entry.ticker&&!entry.ticker.startsWith("TD:")&&entry.assetType!=="international-bond"?entry.ticker:null} leading={<><AssetIcon compact symbol={entry.ticker??entry.assetName??""} name={entry.assetName} assetType={entry.assetType} quoteSymbol={entry.quoteSymbol}/>{entry.ticker&&!entry.ticker.startsWith("TD:")&&entry.assetType!=="international-bond"?<span className="rounded bg-muted px-1 font-mono">{entry.ticker.replace(/\.(SAO|SA)$/i,"")}</span>:null}</>}/></span></td>
                     <td className="py-2.5 pr-3 font-mono whitespace-nowrap text-muted-foreground">
                       {dayLabel(entry.occurredOn)}
                       <span className="ml-1.5 text-[10px] text-muted-foreground/70">{monthLabel(entry.month)}</span>
                     </td>
-                    {showAssets ? <td data-record-heading className="py-2.5 pr-3 text-foreground"><span className="flex items-center gap-2"><AssetIcon compact symbol={entry.ticker ?? entry.assetName ?? ""} name={entry.assetName} assetType={entry.assetType} quoteSymbol={entry.quoteSymbol}/>{entry.assetName}</span></td> : null}
+
                     <td data-label={tr("Type")} className="py-2.5 pr-3">
                       <MovementBadge direction={entry.kind === "CONTRIBUTION" || (entry.kind === "INCOME" && entry.amountBrl >= 0) ? "in" : entry.kind === "WITHDRAWAL" ? "out" : "neutral"}>
                         {splitTerms(entry.note)?tr("Split"):entry.note?.startsWith("Dividend: ") ? tr("Dividend") : entry.kind === "CONTRIBUTION" ? tr("Buy") : entry.kind === "WITHDRAWAL" ? tr("Sell") : TRANSACTION_LABELS[entry.kind]}

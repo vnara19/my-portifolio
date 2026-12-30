@@ -692,3 +692,70 @@ table.sr-only {
   .pension-title-editor [data-inline-cell] { font-size: inherit; line-height: inherit; }
   .pension-title-editor [data-inline-editor] input { font-size: 18px; }
 }
+
+/* Scrollable tables retain the same rows and pinned identifiers at every width. */
+.pinned-data-table { border-collapse: separate; border-spacing: 0; }
+.pinned-data-table > :is(thead,tbody) > tr:not([data-record-details]) > :first-child:not([colspan]) {
+  position: sticky; left: 0; z-index: 2; background: var(--card);
+  box-shadow: 1px 0 0 var(--border);
+}
+.pinned-data-table > thead > tr > :first-child { z-index: 12; }
+.pinned-data-table th, .pinned-data-table td { white-space: nowrap; }
+.holdings-record-table > tbody > tr[data-record-details] > td { border-top: 1px solid var(--border); }
+.transaction-record-table { table-layout: auto; }
+.transaction-record-table > :is(thead,tbody) > tr > :first-child { width: 210px; min-width: 210px; max-width: 210px; }
+.transaction-record-table td { border-bottom: 1px solid var(--border); }
+@media (max-width: 639px) {
+  .pinned-data-table { display: table; width: max-content; min-width: 100%; font-size: 11px; }
+  .pinned-data-table > thead { display: table-header-group; }
+  .pinned-data-table > tbody { display: table-row-group; }
+  .pinned-data-table > tfoot { display: table-footer-group; }
+  .pinned-data-table > :is(thead,tbody,tfoot) > tr { display: table-row; padding: 0; }
+  .pinned-data-table > :is(thead,tbody,tfoot) > tr > :is(td,th) {
+    display: table-cell; padding: 8px; text-align: inherit; white-space: nowrap; overflow-wrap: normal;
+  }
+  .pinned-data-table [data-label]::before { content: none; display: none; }
+  .pinned-data-table > tbody > tr > td.text-right { text-align: right; }
+  .holdings-record-table > :is(thead,tbody) > tr:not([data-record-details]) > :first-child {
+    width: 160px; min-width: 160px; max-width: 160px;
+  }
+  .holdings-record-table > tbody > tr > [data-record-heading] > div { width: 144px; }
+  .holdings-record-table [data-holding-identity] { gap: 4px; font-size: 11px; }
+  .holdings-record-table [data-holding-identity] > span { gap: 4px; }
+  .holdings-record-table > thead > tr > th:first-child { padding-left: 32px; }
+  .transaction-record-table > :is(thead,tbody) > tr > :first-child { width: 148px; min-width: 148px; max-width: 148px; padding-right: 8px; }
+  .transaction-record-table [data-record-heading] > span { width: 132px; font-size: 11px; }
+  .transaction-record-table [data-record-actions] { position: static; width: 36px; }
+  .transaction-record-table [data-record-actions] button { min-width: 32px; min-height: 32px; }
+  .transaction-record-table [data-inline-cell] { min-height: 28px; }
+  .analysis-controls { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+  .analysis-control-heading { width: auto; gap: 5px; }
+  .analysis-control-heading h2 { font-size: 13px; }
+  .analysis-periods { display: flex; width: auto; flex-wrap: nowrap; gap: 0; margin-left: auto; padding: 2px; }
+  .analysis-periods > button { padding: 5px 4px; min-height: 28px; font-size: 9px; }
+  .analysis-with-view .analysis-control-heading { grid-column: 1 / -1; }
+  .analysis-view { grid-column: 1; width: max-content; gap: 0; padding: 2px; }
+  .analysis-view > button { padding: 5px 6px; min-height: 28px; font-size: 10px; }
+  .portfolio-risk-grid { grid-auto-rows: auto; gap: 10px; }
+  .portfolio-risk-grid > article { height: auto; min-height: 0; }
+  .portfolio-risk-grid > article > div:first-child { min-height: 22px; }
+  .portfolio-risk-grid .risk-gauge { height: 82px; margin-top: 4px; padding-top: 32px; padding-bottom: 32px; }
+  .portfolio-risk-grid .risk-gauge > div:first-child { height: 32px; }
+  .portfolio-risk-grid .risk-gauge > div:last-child { top: 20px; }
+  .premium-panel { padding-left: 12px; padding-right: 12px; }
+  .trailing-returns-table > :is(thead,tbody) > tr > :first-child { width: 90px; min-width: 90px; max-width: 90px; font-size: 10px; }
+}
+@media (max-width: 359px) {
+  .analysis-control-heading h2 { font-size: 12px; }
+  .analysis-periods > button { padding-left: 3px; padding-right: 3px; font-size: 8px; }
+}
+
+/* Expanded records have their own bounded scroll area, independent of selected columns. */
+.holdings-record-table > tbody > tr[data-record-details] > td > section {
+  position: sticky; left: 8px; width: min(1120px, calc(100vw - 80px)) !important;
+}
+
+@media (max-width: 639px) {
+  .analysis-control-heading { justify-content: flex-start; }
+  .pinned-data-table > :is(thead,tbody) > tr > :is(td,th).text-right { text-align: right; }
+}

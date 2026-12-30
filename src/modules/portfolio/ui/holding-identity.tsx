@@ -14,25 +14,25 @@ function isNameClipped(node:HTMLSpanElement|null){
  return content.getBoundingClientRect().width>node.getBoundingClientRect().width;
 }
 /** Measure the text itself, but let the complete identity open its full-name tooltip. */
-export function CompactAssetName({name,maturity,leading}:{name:string;maturity?:string|null;leading?:ReactNode}){
+export function CompactAssetName({name,maturity,leading,mobileTicker}:{name:string;maturity?:string|null;leading?:ReactNode;mobileTicker?:string|null}){
  const nameRef=useRef<HTMLSpanElement>(null);
  const [truncated,setTruncated]=useState(false),[open,setOpen]=useState(false);
- const measure=()=>{const node=nameRef.current;const clipped=isNameClipped(node);setTruncated(clipped);return clipped;};
+ const measure=()=>{const node=nameRef.current;const clipped=Boolean(mobileTicker&&window.matchMedia("(max-width: 639px)").matches)||isNameClipped(node);setTruncated(clipped);return clipped;};
  useLayoutEffect(()=>{
   const node=nameRef.current;if(!node)return;
   let active=true;
-  const update=()=>{if(active){const clipped=isNameClipped(node);setTruncated(clipped);}};
+  const update=()=>{if(active){const clipped=Boolean(mobileTicker&&window.matchMedia("(max-width: 639px)").matches)||isNameClipped(node);setTruncated(clipped);}};
   update();const observer=new ResizeObserver(update);observer.observe(node);
   void document.fonts.ready.then(update);
   return()=>{active=false;observer.disconnect();};
- },[name,maturity]);
+ },[name,maturity,mobileTicker]);
  return <Tooltip.Provider delay={80}><Tooltip.Root open={open&&truncated} onOpenChange={next=>{if(next)measure();setOpen(next);}}><Tooltip.Trigger render={<span/>} onMouseEnter={()=>{measure();setOpen(true);}} onMouseLeave={()=>setOpen(false)} onFocus={()=>{measure();setOpen(true);}} onBlur={()=>setOpen(false)} className="flex min-w-0 flex-1 items-center gap-2">
-  {leading}<span className="flex min-w-0 flex-1 items-baseline gap-1.5"><span ref={nameRef} className="block min-w-0 truncate">{name}</span>{maturity?<span className="shrink-0 whitespace-nowrap font-mono text-[10px] font-normal text-muted-foreground">{maturity}</span>:null}</span>
+  {leading}<span className={`${mobileTicker?"hidden sm:flex":"flex"} min-w-0 flex-1 items-baseline gap-1.5`}><span ref={nameRef} className="block min-w-0 truncate">{name}</span>{maturity?<span className="shrink-0 whitespace-nowrap font-mono text-[10px] font-normal text-muted-foreground">{maturity}</span>:null}</span>
  </Tooltip.Trigger><Tooltip.Portal><Tooltip.Positioner sideOffset={8} className="z-50"><Tooltip.Popup role="tooltip" className="max-w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-border bg-popover px-3 py-2 text-xs leading-5 text-popover-foreground shadow-xl">{name}{maturity?` — ${maturity}`:''}</Tooltip.Popup></Tooltip.Positioner></Tooltip.Portal></Tooltip.Root></Tooltip.Provider>;
 }
 /** Cash and security rows reserve maturity space before truncating a long name. */
 export function HoldingIdentity({color,classLabel,icon,ticker,name,maturity}:{color:string;classLabel:string;icon:ReactNode;ticker?:string|null;name:string;maturity?:string|null}) {
- return <span data-holding-identity className={identity()}><CompactAssetName name={name} maturity={maturity} leading={<>
+ return <span data-holding-identity className={identity()}><CompactAssetName name={name} maturity={maturity} mobileTicker={ticker} leading={<>
   <span aria-hidden="true" title={classLabel} className="flex h-6 w-2.5 shrink-0 items-center"><span className="size-2.5 rounded-full" style={{backgroundColor:color}}/></span>
   <span className="size-5 shrink-0">{icon}</span>
   {ticker?<span className="shrink-0 rounded bg-muted px-1.5 font-mono font-normal">{ticker}</span>:null}

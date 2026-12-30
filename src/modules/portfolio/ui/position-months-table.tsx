@@ -57,7 +57,7 @@ export function PositionMonthsTable({
       testId="position-months-section"
     >
       <div className="overflow-x-auto">
-        <table className="mobile-record-table w-full border-collapse text-left" data-testid="position-months">
+        <table className="pinned-data-table w-full border-collapse text-left" data-testid="position-months">
           <thead>
             <tr className="border-b border-border/60 text-[9px] font-semibold tracking-[0.13em] text-muted-foreground uppercase">
               <th className="px-4 py-3 pl-5 sm:pl-6">{tr("Reporting month")}</th>
