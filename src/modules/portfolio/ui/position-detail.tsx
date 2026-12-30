@@ -77,10 +77,11 @@ export type PositionEditing = {
   catalog: EditingCatalog;
 };
 
-export function PositionDetail(props: {pensionHeader?:React.ReactNode;pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;pensionBalanceChart?:React.ReactNode;history: PositionHistoryView | null; editing: PositionEditing | null; composition?: Omit<GainComposition, "historicalReferences"> | null}) {
+export function PositionDetail(props: {pensionTitle?:React.ReactNode;pensionHeader?:React.ReactNode;pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;pensionBalanceChart?:React.ReactNode;history: PositionHistoryView | null; editing: PositionEditing | null; composition?: Omit<GainComposition, "historicalReferences"> | null}) {
   return <PositionMoneyProvider currency={props.history?.displayCurrency ?? "BRL"}><PositionDetailContent {...props} /></PositionMoneyProvider>;
 }
 function PositionDetailContent({
+  pensionTitle,
   pensionHeader,
   pensionPanel,
   pensionComposition,
@@ -89,7 +90,7 @@ function PositionDetailContent({
   editing,
   composition,
 }: {
-  pensionHeader?:React.ReactNode;pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;pensionBalanceChart?:React.ReactNode;
+  pensionTitle?:React.ReactNode;pensionHeader?:React.ReactNode;pensionPanel?:React.ReactNode;pensionComposition?:React.ReactNode;pensionBalanceChart?:React.ReactNode;
   history: PositionHistoryView | null;
   editing: PositionEditing | null;
   composition?: Omit<GainComposition, "historicalReferences"> | null;
@@ -206,7 +207,7 @@ function PositionDetailContent({
         <div className="min-w-0">
           <BackLink href={backHref} />
           <h1 className="mt-1.5 text-2xl font-semibold tracking-[-0.04em] break-words sm:text-3xl">
-            {history.bond ? `${positionTitle(history.assetName,history.ticker,history.bond.issuer,history.bond.treasuryMarket?.securityType)}${history.maturityDate ? ` · ${formatDayKey(history.maturityDate)}` : ""}` : positionTitle(history.assetName, history.ticker)}
+            {pensionTitle??(history.bond ? `${positionTitle(history.assetName,history.ticker,history.bond.issuer,history.bond.treasuryMarket?.securityType)}${history.maturityDate ? ` · ${formatDayKey(history.maturityDate)}` : ""}` : positionTitle(history.assetName, history.ticker))}
           </h1>
           {pensionHeader}
           <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="position-chips">
@@ -356,7 +357,7 @@ function PositionDetailContent({
 
 
 
-      <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-7" aria-labelledby="position-evolution-title">
+      <section className="premium-panel mt-6 rounded-[24px] p-3 sm:p-7" aria-labelledby="position-evolution-title">
         <h2 id="position-evolution-title" className="text-base font-semibold tracking-[-0.025em]">{atCost ? tr("Carrying Value Over Time") : tr("Position Value Over Time")}
         </h2>
         <div className="mt-5">
@@ -378,7 +379,7 @@ function PositionDetailContent({
 
       {pensionBalanceChart}
       {history.prices && chartSymbol ? (
-        <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-7" aria-labelledby="asset-price-title">
+        <section className="premium-panel mt-6 rounded-[24px] p-3 sm:p-7" aria-labelledby="asset-price-title">
           <h2 id="asset-price-title" className="text-base font-semibold tracking-[-0.025em]">
             {history.quoteSymbol === "USD" ? tr("USD exchange rate") : tr("Quote for {0}", {"0": String(chartSymbol.startsWith("TD:") ? history.assetName : history.ticker ?? chartSymbol)})}
           </h2>
@@ -400,7 +401,7 @@ function PositionDetailContent({
           </div>
         </section>
       ) : quoted ? (
-        <section className="premium-panel mt-6 rounded-[24px] p-5 sm:p-7" aria-labelledby="asset-price-title">
+        <section className="premium-panel mt-6 rounded-[24px] p-3 sm:p-7" aria-labelledby="asset-price-title">
           <h2 id="asset-price-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Quote for") + " "}{history.quoteSymbol?.startsWith("TD:") ? history.assetName : history.ticker ?? history.quoteSymbol}
           </h2>
           <PriceHistoryNotice state={history.history} />
@@ -408,7 +409,7 @@ function PositionDetailContent({
       ) : null}
 
       <div className="mt-6 grid grid-cols-1 gap-6 [&>*]:min-w-0">
-        <section className="premium-panel rounded-[24px] p-5 sm:p-7" aria-labelledby="balance-change-title">
+        <section className="premium-panel rounded-[24px] p-3 sm:p-7" aria-labelledby="balance-change-title">
           <h2 id="balance-change-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Monthly Balance Change")}</h2>
           <div className="mt-5">
             <BalanceChangeChart recordedOnly={Boolean(pensionPanel)} slots={slots} selectedMonth={history.selectedMonth} scope={scope} />

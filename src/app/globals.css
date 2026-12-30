@@ -679,3 +679,16 @@ table.sr-only {
 @media (max-width: 379px) {
   .app-header-row > :last-child > span { display: none; }
 }
+
+/* Keep all three phone metrics in their original order, fitting their actual text. */
+@media (max-width: 639px) {
+  .positions-mobile-summary { grid-template-columns: minmax(0,1.1fr) minmax(0,1.4fr) minmax(0,1.1fr); gap: 8px; }
+  .positions-mobile-summary dt { font-size: 11px; }
+  .positions-mobile-summary dd { display: block; font-size: 14px; letter-spacing: -0.025em; white-space: nowrap; }
+  .positions-mobile-summary > div { grid-column: auto; order: initial; }
+  .positions-mobile-summary .summary-percent { display: inline; margin-left: 0; font-size: 0.86em; white-space: nowrap; }
+  .cash-mobile-summary { display: block; padding: 12px; }
+  .cash-mobile-summary .cash-summary-line { font-size: 14px; }
+  .pension-title-editor [data-inline-cell] { font-size: inherit; line-height: inherit; }
+  .pension-title-editor [data-inline-editor] input { font-size: 18px; }
+}

@@ -119,7 +119,7 @@ export default async function PositionPage({ params, searchParams }: PositionPag
       selectedMonth={selected?.month ?? null}
       context={history ? { kind: "position", label: positionTitle(history.assetName, history.ticker) } : undefined}
     >
-      <PositionDetail pensionHeader={pension?<PensionPlanSettings state={pension} assetId={assetId}/>:undefined} history={history} editing={pension?null:editing} composition={breakdown} pensionBalanceChart={pensionPlan&&history?<PensionBalanceChart plan={pensionPlan.plan} asOf={history.referenceDay}/>:undefined} pensionComposition={pension?<PensionResultCard result={pensionBreakdown}/>:undefined} pensionPanel={pension?<PensionPanel key={assetId} state={pension} assetId={assetId}/>:undefined} />
+      <PositionDetail pensionTitle={pension?<PensionPlanSettings titleOnly state={pension} assetId={assetId}/>:undefined} pensionHeader={pension?<PensionPlanSettings state={pension} assetId={assetId}/>:undefined} history={history} editing={pension?null:editing} composition={breakdown} pensionBalanceChart={pensionPlan&&history?<PensionBalanceChart plan={pensionPlan.plan} asOf={history.referenceDay}/>:undefined} pensionComposition={pension?<PensionResultCard result={pensionBreakdown}/>:undefined} pensionPanel={pension?<PensionPanel key={assetId} state={pension} assetId={assetId}/>:undefined} />
     </AppShell>
   );
 }

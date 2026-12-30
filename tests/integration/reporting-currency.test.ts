@@ -51,7 +51,6 @@ test("reporting FX is registered without FX positions, backfilled and used in US
         assert.deepEqual(requests.map((request) => request.symbol).sort(), ["EUR", "USD"]);
         return requests.map((request) => ({ symbol: request.symbol, provider: "fixture", status: "SUCCESS", valueBrl: request.symbol === "USD" ? 4 : 6.2, quoteDate: "2026-10-14" }));
       },
-      fetchSelicRate: async () => ({ source: "fixture", observations: [{ observedOn: "2026-10-14", percentAnnual: "13.75" }] }),
       fetchCdiRates: async () => [],
     });
     assert.equal(outcome.state, "done");

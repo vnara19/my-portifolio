@@ -1,17 +1,17 @@
 /** Remember the inspected run, without changing its recorded success or failure. */
-const KEY = "quotes:inspected-run";
+export const quoteIssueStorageKey=(scope:string)=>`quotes:inspected-run:${scope}`;
 const EVENT = "quotes:issue-read";
-let inspected: string | null = null;
+const inspected=new Map<string,string>();
 
-export function readInspectedQuoteRun() {
+export function readInspectedQuoteRun(scope:string) {
   if (typeof window === "undefined") return null;
-  try { return window.localStorage.getItem(KEY) ?? inspected; } catch { return inspected; }
+  try { return window.localStorage.getItem(quoteIssueStorageKey(scope)) ?? inspected.get(scope) ?? null; } catch { return inspected.get(scope)??null; }
 }
 
-export function inspectQuoteRun(runId: string) {
-  if (readInspectedQuoteRun() === runId) return;
-  inspected = runId;
-  try { window.localStorage.setItem(KEY, runId); } catch { /* In-memory acknowledgement still works. */ }
+export function inspectQuoteRun(runId: string,scope:string) {
+  if (readInspectedQuoteRun(scope) === runId) return;
+  inspected.set(scope,runId);
+  try { window.localStorage.setItem(quoteIssueStorageKey(scope), runId); } catch { /* In-memory acknowledgement still works. */ }
   window.dispatchEvent(new Event(EVENT));
 }
 

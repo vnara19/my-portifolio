@@ -12,5 +12,6 @@ export function usePositionMoney(){
  const formatBrl=(value:number,options?:{compact?:boolean})=>new Intl.NumberFormat(intl,{style:"currency",currency,notation:options?.compact?"compact":"standard",maximumFractionDigits:options?.compact?1:2}).format(value);
  const formatPriceBrl=(value:number)=>new Intl.NumberFormat(intl,{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
  const formatSignedBrl=(value:number)=>new Intl.NumberFormat(intl,{style:"currency",currency,maximumFractionDigits:2,signDisplay:"exceptZero"}).format(value);
- return {currency,formatBrl,formatPriceBrl,formatSignedBrl,formatEstimatedPrice:formatPriceBrl};
+ const formatAxis=(value:number)=>new Intl.NumberFormat(intl,{notation:"compact",maximumFractionDigits:1}).format(value);
+ return {currency,formatAxis,formatBrl,formatPriceBrl,formatSignedBrl,formatEstimatedPrice:formatPriceBrl};
 }

@@ -1,4 +1,5 @@
 "use client";
+import {useSmallScreen} from "./use-small-screen";
 import {formatChartMonth} from '../presentation/chart-date';
 import { useFormatters } from "@/lib/i18n/formatters";
 
@@ -47,8 +48,9 @@ export function BalanceChangeChart({
  const { formatPercent } = useFormatters();
 
  const tr = useT();
+ const mobile=useSmallScreen();
 
- const { formatBrl, formatSignedBrl } = usePositionMoney();
+ const { formatBrl, formatSignedBrl,formatAxis } = usePositionMoney();
 
   const touch = useTouchTooltip();
   const [period, setPeriod] = useState<Period>("all");
@@ -120,12 +122,12 @@ export function BalanceChangeChart({
         <BarChart
           data={rows}
           stackOffset="sign"
-          margin={{ top: 8, right: 4, bottom: 0, left: 4 }}
+          margin={{ top: 8, right: mobile?0:4, bottom: 0, left: mobile?0:4 }}
         >
           <XAxis
             axisLine={false}
             dataKey="label"
-            tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+            tick={{ fill: "var(--muted-foreground)", fontSize: mobile?9:10 }}
             tickLine={false}
             minTickGap={12}
           />
@@ -133,10 +135,10 @@ export function BalanceChangeChart({
               tickCount={10}
               minTickGap={18}
             axisLine={false}
-            tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-            tickFormatter={(value: number) => formatBrl(value, { compact: true })}
+            tick={{ fill: "var(--muted-foreground)", fontSize: mobile?9:10 }}
+            tickFormatter={(value: number) => mobile?formatAxis(value):formatBrl(value, { compact: true })}
             tickLine={false}
-            width={62}
+            width={mobile?38:62}
           />
           <ReferenceLine y={0} stroke="var(--border)" />
           <Tooltip

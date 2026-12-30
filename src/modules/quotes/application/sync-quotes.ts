@@ -265,8 +265,8 @@ async function claimRun(prisma: PrismaClient, now: Date, today: Date, currentMon
       }
 
       const latestMonths = await transaction.portfolioMonth.findMany({
-        distinct: ["userId"],
-        orderBy: [{ userId: "asc" }, { referenceDate: "desc" }],
+        distinct: ["portfolioId"],
+        orderBy: [{ portfolioId: "asc" }, { referenceDate: "desc" }],
         select: { id: true, referenceDate: true },
       });
       const allInUse = await symbolsInUse(

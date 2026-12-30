@@ -1,4 +1,5 @@
 "use client";
+import {useSmallScreen} from "./use-small-screen";
 import { useFormatters } from "@/lib/i18n/formatters";
 
 import {formatChartMonth} from "../presentation/chart-date";
@@ -50,8 +51,9 @@ export function PositionEvolutionChart({
   scopeLabel: "account" | "all";
 }) {
  const tr = useT(),locale=useIntlLocale();
+ const mobile=useSmallScreen();
 
- const { formatBrl } = usePositionMoney();
+ const { formatBrl,formatAxis } = usePositionMoney();
 
   const touch = useTouchTooltip();
 
@@ -128,7 +130,7 @@ export function PositionEvolutionChart({
         <ResponsiveContainer height="100%" width="100%">
           <AreaChart
             data={rows.slice(range[0], range[1] + 1)}
-            margin={{ top: 8, right: 4, bottom: 0, left: 4 }}
+            margin={{ top: 8, right: mobile?0:4, bottom: 0, left: mobile?0:4 }}
           >
             <defs>
               <linearGradient id="position-value-fill" x1="0" x2="0" y1="0" y2="1">
@@ -139,7 +141,7 @@ export function PositionEvolutionChart({
             <XAxis
               axisLine={false}
               dataKey="label"
-              tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+              tick={{ fill: "var(--muted-foreground)", fontSize: mobile?9:10 }}
               tickLine={false}
               minTickGap={12}
             />
@@ -147,10 +149,10 @@ export function PositionEvolutionChart({
               tickCount={10}
               minTickGap={18}
               axisLine={false}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-              tickFormatter={(value: number) => formatBrl(value, { compact: true })}
+              tick={{ fill: "var(--muted-foreground)", fontSize: mobile?9:10 }}
+              tickFormatter={(value: number) => mobile?formatAxis(value):formatBrl(value, { compact: true })}
               tickLine={false}
-              width={62}
+              width={mobile?38:62}
             />
             {missingRuns.map((run) => (
               <ReferenceArea

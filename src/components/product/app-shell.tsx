@@ -71,7 +71,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
 
               <span className="contents">
                 <Suspense fallback={<QuoteStatusLink label="—" description={`${tr("Quotes")} · ${tr("Checking quotes…")}`} checking/>}>
-                  <QuoteStatus />
+                  <QuoteStatus scope={portfolio.id}/>
                 </Suspense>
               </span>
 
@@ -96,8 +96,8 @@ export async function AppShell({ active, months, selectedMonth, context, perform
   );
 }
 
-async function QuoteStatus() {
-  return <QuoteRefreshIndicator summary={await getRequestQuoteRefreshSummary()} />;
+async function QuoteStatus({scope}:{scope:string}) {
+  return <QuoteRefreshIndicator scope={scope} summary={await getRequestQuoteRefreshSummary()} />;
 }
 
 async function AccountMenu({ name, email }: { name: string; email: string }) {

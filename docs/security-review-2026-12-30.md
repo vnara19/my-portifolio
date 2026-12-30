@@ -105,3 +105,29 @@ that access-policy decision.
 References: [OWASP digital identity guidance](https://devguide.owasp.org/en/04-design/02-web-app-checklist/06-digital-identity/),
 [Better Auth security](https://github.com/better-auth/better-auth/blob/main/docs/content/docs/reference/security.mdx),
 [Better Auth rate limits](https://github.com/better-auth/better-auth/blob/main/docs/content/docs/concepts/rate-limit.mdx).
+
+## Local follow-up: portfolio quote isolation and phone layout
+
+Quote lists and refresh history now use positive holdings in the selected portfolio
+month. Per-run status, failures and the inspected-notification marker are scoped
+to that portfolio. Manual overrides remain isolated, including different overrides
+for the same currency. The scheduler selects the latest month per portfolio, then
+deduplicates public symbols across portfolios before consulting the shared cache.
+
+The disposable multi-portfolio runner verifies separate quote visibility, mixed
+success/failure isolation, distinct same-symbol manual overrides, one provider call
+per distinct symbol across two portfolios, and no new provider call while fresh.
+All checks passed. The final targeted suite passed 42 tests; type checking, lint
+and production compilation passed. Phone inspection at 390px and 320px confirmed
+three summary values in their original order without wrapping, a single cash row
+with equal group spacing, and no page overflow. Re-clicking the active Positions
+link returned the page to the top. Pension title editing was opened and cancelled
+without saving real data. Internal detail-chart axes use compact phone formatting.
+
+These changes are local. No Neon/Vercel configuration, published Git history or
+repository visibility was changed. The release limitations above still apply.
+
+The final built HTTP and disposable ownership review also passed: cross-user
+reads/writes/relations were rejected, forged global quote imports rolled back,
+backup ownership survived round trips, concurrent limits remained atomic, and
+HTTP nonce/cookie/cache/origin/body-size protections passed.

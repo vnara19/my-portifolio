@@ -52,12 +52,7 @@ export const getRequestQuoteRefreshSummary = cache(() => getQuoteRefreshSummary(
 
 
 export function visibleRunsFor(viewer: QuoteViewer): Prisma.QuoteRefreshRunWhereInput {
-  return {
-    OR: [
-      { results: { some: { symbol: { in: [...viewer.symbols] } } } },
-      { status: QuoteRefreshStatus.FAILED, results: { none: {} } },
-    ],
-  };
+  return {results:{some:{symbol:{in:[...viewer.symbols]}}}};
 }
 
 async function readRunView(
@@ -76,6 +71,7 @@ async function readRunView(
       finishedAt: true,
       errorMessage: true,
       results: {
+        where:{symbol:{in:[...viewer.symbols]}},
         orderBy: { symbol: "asc" },
         select: { symbol: true, provider: true, status: true, errorCode: true, errorMessage: true },
       },

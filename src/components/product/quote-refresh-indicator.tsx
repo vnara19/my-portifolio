@@ -4,7 +4,7 @@ import { useT } from "@/lib/i18n/provider";
 
 import { QuoteStatusLink } from "./quote-status-link";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback,useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { hasUnreadQuoteIssue, inspectQuoteRun, readInspectedQuoteRun, serverInspectedQuoteRun, subscribeInspectedQuoteRun } from "@/components/product/quote-issue-read";
 
@@ -15,7 +15,7 @@ import type { QuoteRefreshSummary } from "@/modules/quotes/domain/quote-refresh"
 
 
 
-export function QuoteRefreshIndicator({ summary: serverSummary }: { summary: QuoteRefreshSummary | null }) {
+export function QuoteRefreshIndicator({ summary: serverSummary,scope }: { scope:string;summary: QuoteRefreshSummary | null }) {
  const tr = useT();
 
   const { client, now, summary, time, hasIssues, onDataChanged } = useQuoteRefresh(serverSummary);
@@ -23,12 +23,12 @@ export function QuoteRefreshIndicator({ summary: serverSummary }: { summary: Quo
   const pathname = usePathname();
   const onQuotesPage = pathname === "/posicoes/cotacoes";
   const runId = summary?.lastRun?.id ?? null;
-  const inspectedId = useSyncExternalStore(subscribeInspectedQuoteRun, readInspectedQuoteRun, serverInspectedQuoteRun);
+  const inspectedId = useSyncExternalStore(subscribeInspectedQuoteRun, useCallback(()=>readInspectedQuoteRun(scope),[scope]), serverInspectedQuoteRun);
   const unreadIssue = hasUnreadQuoteIssue(hasIssues, runId, inspectedId, onQuotesPage);
 
   useEffect(() => {
-    if (onQuotesPage && runId && hasIssues) inspectQuoteRun(runId);
-  }, [onQuotesPage, runId, hasIssues]);
+    if (onQuotesPage && runId && hasIssues) inspectQuoteRun(runId,scope);
+  }, [onQuotesPage, runId, hasIssues,scope]);
 
   useEffect(() => {
     runOpenCheck(onDataChanged, serverSummary);

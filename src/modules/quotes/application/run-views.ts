@@ -14,34 +14,17 @@ export type QuoteViewer = {
 };
 
 
-export async function readQuoteViewer(db: PrismaClient): Promise<QuoteViewer> {
-  const [assets, latest] = await Promise.all([
-    db.asset.findMany({
-      where: { quoteSymbol: { not: null } },
-      orderBy: { name: "asc" },
-      select: { name: true, quoteSymbol: true, positions: { select: { portfolioMonthId: true } } },
-    }),
-    db.portfolioMonth.findFirst({ orderBy: { referenceDate: "desc" }, select: { id: true } }),
-  ]);
-  const symbols = new Set<string>(latest ? ["USD", "EUR"] : []);
-  const current = new Map<string, string[]>();
-  const all = new Map<string, string[]>();
-
-  for (const asset of assets) {
-    const symbol = asset.quoteSymbol!;
-    symbols.add(symbol);
-    all.set(symbol, [...(all.get(symbol) ?? []), asset.name]);
-
-
-    if (latest && asset.positions.some((position) => position.portfolioMonthId === latest.id)) {
-      current.set(symbol, [...(current.get(symbol) ?? []), asset.name]);
-    }
-  }
-
-  return {
-    symbols,
-    assetNames: new Map([...symbols].map((symbol) => [symbol, current.get(symbol) ?? all.get(symbol) ?? []])),
-  };
+/** The caller supplies an ownership-scoped client; the selected month defines visible holdings. */
+export async function readQuoteViewer(db: PrismaClient,referenceDate?:Date): Promise<QuoteViewer> {
+  const month=await db.portfolioMonth.findFirst({where:referenceDate?{referenceDate}:undefined,orderBy:{referenceDate:"desc"},select:{id:true}});
+  if(!month)return {symbols:new Set(),assetNames:new Map()};
+  const assets=await db.asset.findMany({
+    where:{quoteSymbol:{not:null},positions:{some:{portfolioMonthId:month.id,quantity:{gt:0}}}},
+    orderBy:{name:"asc"},select:{name:true,quoteSymbol:true},
+  });
+  const symbols=new Set<string>(["USD","EUR"]),assetNames=new Map<string,string[]>();
+  for(const asset of assets){const symbol=asset.quoteSymbol!;symbols.add(symbol);assetNames.set(symbol,[...(assetNames.get(symbol)??[]),asset.name]);}
+  return {symbols,assetNames};
 }
 
 type RunRow = {
@@ -86,9 +69,7 @@ export function runViewFor(run: RunRow, results: ResultRow[], viewer: QuoteViewe
 
 
     errorMessage:
-      run.status === "FAILED"
-        ? run.errorMessage
-        : failed.length > 0
+      failed.length > 0
           ? `${failed.length} of ${own.length} quotes were not updated.`
           : null,
     repricedMonth: run.repricedMonth ? toDateKey(run.repricedMonth).slice(0, 7) : null,
@@ -101,7 +82,7 @@ function statusFor(
   failed: number,
   succeeded: number,
 ): QuoteRefreshRunStatus {
-  if (status === "RUNNING" || status === "FAILED") {
+  if (status === "RUNNING") {
     return status;
   }
 

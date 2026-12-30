@@ -1,4 +1,5 @@
 "use client";
+import {FitSingleLine} from "@/components/product/fit-single-line";
 import {useSmallScreen} from "./use-small-screen";
 import {columnHelp} from "../presentation/column-help";
 import { WorkspaceRecordsTabs } from "./workspace-records-tabs";
@@ -353,10 +354,11 @@ export function PositionsWorkspace({
               ["Daily Gain", summary?.daily, summary?.dailyPercent],
               ["Total Gain", summary?.totalGain, null],
             ] as const).map(([label, amount, percent])=><div key={label}>
-              <dt title={tr(columnHelp(label==="Total Gain"?"totalGain":label==="Daily Gain"?"daily":"totalBrl"))} className="text-[11px] text-muted-foreground">{tr(label)}</dt>
+              <dt title={tr(columnHelp(label==="Total Gain"?"totalGain":label==="Daily Gain"?"daily":"totalBrl"))} className="text-[11px] text-muted-foreground"><FitSingleLine maxSize={11}>{tr(label)}</FitSingleLine></dt>
               <dd className={cn("mt-1 font-mono text-sm font-medium",label!=="Portfolio Value"&&amount!=null&&(amount<0?"text-destructive":amount>0?"text-primary":""))}>
-                {summary?.currency===reportingCurrency&&amount!=null ? formatCurrency(amount,reportingCurrency,label!=="Portfolio Value") : "—"}
-                {percent!=null&&summary?.currency===reportingCurrency ? <span className="ml-2 text-xs">({percent>0?"+":""}{percent.toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2})}%)</span> : null}
+                <FitSingleLine gap={0.45}>{summary?.currency===reportingCurrency&&amount!=null ? formatCurrency(amount,reportingCurrency,label!=="Portfolio Value") : "—"}
+                {percent!=null&&summary?.currency===reportingCurrency ? <span className="summary-percent text-[0.86em]">({percent>0?"+":""}{percent.toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2})}%)</span> : null}
+</FitSingleLine>
               </dd>
             </div>)}
           </dl>

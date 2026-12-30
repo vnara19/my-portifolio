@@ -46,7 +46,7 @@ export async function getRunHistory(referenceDate: Date, before?: string): Promi
 
   try {
 
-    const viewer = await readQuoteViewer(userDb);
+    const viewer = await readQuoteViewer(userDb,referenceDate);
     const visible = visibleRunsFor(viewer);
     const [runs, total] = await Promise.all([
       prisma.quoteRefreshRun.findMany({
@@ -62,6 +62,7 @@ export async function getRunHistory(referenceDate: Date, before?: string): Promi
           finishedAt: true,
           errorMessage: true,
           results: {
+            where:{symbol:{in:[...viewer.symbols]}},
             orderBy: { symbol: "asc" },
             select: { symbol: true, provider: true, status: true, errorCode: true, errorMessage: true },
           },

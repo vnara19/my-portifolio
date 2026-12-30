@@ -42,6 +42,12 @@ export function TabLink({
       aria-current={active ? "page" : undefined}
       data-testid={testId}
       onClick={(event) => {
+        if (event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey) {
+          const target=new URL(href,window.location.href);
+          if(target.pathname===window.location.pathname&&target.search===window.location.search){
+            event.preventDefault();window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;
+          }
+        }
         if (!confirmDiscardChanges()) {
           event.preventDefault();
         }

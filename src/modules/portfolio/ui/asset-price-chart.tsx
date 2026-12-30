@@ -1,4 +1,5 @@
 "use client";
+import {useSmallScreen} from "./use-small-screen";
 import {formatChartDay,formatChartAxis} from '../presentation/chart-date';
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
@@ -59,8 +60,9 @@ export function AssetPriceChart({
  const dayFormat={format:(date:Date)=>formatChartDay(date.toISOString(),intl)};
 
  const tr = useT();
+ const mobile=useSmallScreen();
 
- const { formatBrl, formatPriceBrl } = usePositionMoney();
+ const { formatBrl, formatPriceBrl,formatAxis } = usePositionMoney();
 
   const touch = useTouchTooltip();
   const [rangeKey, setRangeKey] = useState<RangeKey>("all");
@@ -147,7 +149,7 @@ export function AssetPriceChart({
 
       <div className="relative h-[300px] w-full sm:h-[320px]" data-testid="asset-price-chart" {...touch.containerProps} onTouchCancel={event=>{setHovered(null);touch.containerProps.onTouchCancel(event);}}>
         <ResponsiveContainer height="100%" width="100%">
-          <LineChart data={rows} margin={{ top: 16, right: 8, bottom: 0, left: 4 }}>
+          <LineChart data={rows} margin={{ top: 16, right: mobile?0:8, bottom: 0, left: mobile?0:4 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" strokeOpacity={0.55}/>
             <XAxis
               axisLine={false}
@@ -156,7 +158,7 @@ export function AssetPriceChart({
               scale="time"
               domain={domain}
               ticks={ticks}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+              tick={{ fill: "var(--muted-foreground)", fontSize: mobile?9:10 }}
               tickFormatter={(value: number) => formatChartAxis(value,intl,domain[1]-domain[0])}
               tickLine={false}
             />
@@ -166,14 +168,14 @@ export function AssetPriceChart({
               minTickGap={12}
               axisLine={false}
               domain={["auto", "auto"]}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+              tick={{ fill: "var(--muted-foreground)", fontSize: mobile?9:10 }}
               tickFormatter={(value: number) =>
-                activeCurrency === "BRL"
+                mobile ? formatAxis(value) : activeCurrency === "BRL"
                   ? formatBrl(value, { compact: true })
                   : `US$ ${value.toLocaleString("en-GB", { notation: "compact", maximumFractionDigits: 1 })}`
               }
               tickLine={false}
-              width={62}
+              width={mobile?38:62}
             />
             <ReferenceArea
               x1={selectedStart}

@@ -10,6 +10,10 @@ import {createPortfolio,deletePortfolio,renamePortfolio,updatePortfolio} from '.
 import {changeEnabledCurrencies,getEnabledCurrencySettings} from '../src/modules/portfolio/application/currency-settings';
 import {getReportingCurrency} from '../src/modules/portfolio/application/reporting-preference';
 import {getCashNotifications} from '../src/modules/portfolio/application/get-cash-notifications';
+import {getMonthQuotes} from '../src/modules/quotes/application/get-month-quotes';
+import {getRunHistory} from '../src/modules/quotes/application/get-run-history';
+import {getQuoteRefreshSummary} from '../src/modules/quotes/application/quote-refresh-summary';
+import {syncQuotes} from '../src/modules/quotes/application/sync-quotes';
 async function main(){
  const original=process.env.DATABASE_URL!;const url=new URL(original);assert.ok(['localhost','127.0.0.1'].includes(url.hostname)&&url.port==='5433','Docker only');
  const schema=`multi_portfolio_${Date.now()}`,control=new Client({connectionString:original});await control.connect();let db:ReturnType<typeof getPrismaClient>=null;
@@ -57,6 +61,37 @@ async function main(){
     assert.equal((await getCurrentPortfolio()).name,beforeInvalid.name);assert.equal(Number((await getCurrentPortfolio()).riskFreeRate),7.25);
     assert.deepEqual((await getEnabledCurrencySettings()).enabled,['EUR','BRL']);assert.equal(await getReportingCurrency(),'EUR');await renamePortfolio('Renamed copy');
    },copy.id);
+   // Shared public prices are filtered to each portfolio's actual holdings.
+   await scoped.asset.update({where:{id:assetId},data:{quoteSymbol:'FIXTURE_A'}});
+   await db!.asset.update({where:{id:copiedAsset.id},data:{quoteSymbol:'FIXTURE_B'}});
+   const quoteDay=new Date('2026-01-10T12:00:00Z');
+   await db!.marketQuote.createMany({data:['FIXTURE_A','FIXTURE_B'].map((symbol,index)=>({referenceDate:month.referenceDate,symbol,instrumentType:'STOCK',baseCurrency:'USD',valueBrl:10+index*10,quoteDate:quoteDay}))});
+   const run=await db!.quoteRefreshRun.create({data:{quoteDate:new Date('2026-01-10'),startedAt:quoteDay,finishedAt:quoteDay,status:'COMPLETED_WITH_ISSUES',results:{create:[{symbol:'FIXTURE_A',provider:'fixture',status:'SUCCESS',fetchedAt:quoteDay,valueBrl:10},{symbol:'FIXTURE_B',provider:'fixture',status:'FAILED',fetchedAt:quoteDay,errorCode:'FIXTURE',errorMessage:'Other portfolio fixture failure'}]}}});
+   await db!.quoteRefreshRun.create({data:{quoteDate:new Date('2026-01-11'),startedAt:new Date('2026-01-11'),status:'FAILED',errorMessage:'Unrelated global execution'}});
+   await scoped.manualQuote.create({data:{userId:'',referenceDate:month.referenceDate,symbol:'USD',instrumentType:'FIAT',baseCurrency:'USD',valueBrl:4}});
+   await runAsUser(userId,async()=>{
+    const copyDb=(await getUserDb())!;await copyDb.manualQuote.create({data:{userId:'',referenceDate:month.referenceDate,symbol:'USD',instrumentType:'FIAT',baseCurrency:'USD',valueBrl:9}});
+    const view=await getMonthQuotes(month.referenceDate);assert.ok(view);assert.ok(view.quotes.some(q=>q.symbol==='FIXTURE_B'));assert.ok(!view.quotes.some(q=>q.symbol==='FIXTURE_A'));assert.equal(view.quotes.find(q=>q.symbol==='USD')?.valueBrl,9);
+    const history=await getRunHistory(month.referenceDate);assert.equal(history?.total,1);assert.equal(history?.runs[0].id,run.id);assert.equal(history?.runs[0].succeeded,0);assert.deepEqual(history?.runs[0].failures.map(f=>f.symbol),['FIXTURE_B']);
+    const summary=await getQuoteRefreshSummary();assert.equal(summary?.lastRun?.id,run.id);assert.equal(summary?.lastRun?.status,'FAILED');
+   },copy.id);
+   const view=await getMonthQuotes(month.referenceDate);assert.ok(view);assert.ok(view.quotes.some(q=>q.symbol==='FIXTURE_A'));assert.ok(!view.quotes.some(q=>q.symbol==='FIXTURE_B'));assert.equal(view.quotes.find(q=>q.symbol==='USD')?.valueBrl,4);
+   const history=await getRunHistory(month.referenceDate);assert.equal(history?.total,1);assert.equal(history?.runs[0].succeeded,1);assert.deepEqual(history?.runs[0].failures,[]);assert.equal(history?.runs[0].status,'COMPLETED');
+   const summary=await getQuoteRefreshSummary();assert.equal(summary?.lastRun?.id,run.id);assert.equal(summary?.lastRun?.status,'COMPLETED');assert.equal(summary?.lastRun?.errorMessage,null);
+   console.log('PASS: quotes, run failures, summaries and same-symbol manual overrides stay separate between portfolios.');
+   const copiedPosition=await db!.position.findFirstOrThrow({where:{portfolioId:copy.id}});
+   const sharedAsset=await db!.asset.create({data:{userId,portfolioId:copy.id,name:'Shared quote fixture',normalizedKey:'shared-quote-fixture',assetType:'br-stock',baseCurrency:'BRL',quoteSymbol:'FIXTURE_A'}});
+   await db!.position.create({data:{userId,portfolioId:copy.id,portfolioMonthId:copiedPosition.portfolioMonthId,accountId:copiedPosition.accountId,assetId:sharedAsset.id,quantity:1,totalBrl:10}});
+   await db!.quoteSymbol.createMany({data:['FIXTURE_A','FIXTURE_B'].map(symbol=>({symbol,instrumentType:'FIXTURE',baseCurrency:'BRL',status:'ACTIVE'}))});
+   const requests:string[]=[];
+   const refresh=()=>syncQuotes({prisma:db!,now:quoteDay,symbols:['FIXTURE_A','FIXTURE_B'],currentOnly:true,fetchQuotes:async rows=>{
+    requests.push(...rows.map(row=>row.symbol));return rows.map(row=>({symbol:row.symbol,provider:'fixture',status:'SUCCESS' as const,valueBrl:15,quoteDate:'2026-01-10'}));
+   }});
+   const refreshed=await refresh();assert.equal(refreshed.state,'done');assert.deepEqual(requests.sort(),['FIXTURE_A','FIXTURE_B']);
+   assert.equal((await refresh()).state,'idle');assert.deepEqual(requests.sort(),['FIXTURE_A','FIXTURE_B']);
+   const sharedPrices=await db!.position.findMany({where:{asset:{quoteSymbol:'FIXTURE_A'}},select:{unitPriceBrl:true}});assert.equal(sharedPrices.length,2);assert.ok(sharedPrices.every(row=>Number(row.unitPriceBrl)===15));
+   console.log('PASS: one provider request per distinct symbol serves both portfolios; a repeated fresh check makes no provider request.');
+
    await scoped.asset.update({where:{id:assetId},data:{maturityDate:new Date('2026-02-01')}});
    const notices=await getCashNotifications();assert.ok(notices.some(n=>n.assetId===assetId));
    await runAsUser(userId,async()=>{const isolated=await getCashNotifications();assert.ok(isolated.every(n=>n.assetId!==assetId));assert.ok(!isolated.some(n=>notices.some(original=>original.key===n.key)));},copy.id);

@@ -2239,3 +2239,23 @@ Allocation has no coverage help icon; required source attribution remains a text
 The retired market strip no longer forces BTC or Selic target polling. Financial
 valuation references remain unchanged. See [security review](security-review-2026-12-30.md)
 for verified boundaries, dependency fixes and remaining release decisions.
+
+### Portfolio-scoped quote presentation
+
+Quote presentation resolves the selected portfolio month through the ownership-scoped
+client and includes only its positive holdings plus required exchange-rate symbols.
+Run history and summaries filter results before deriving status; inspected-run state
+uses a portfolio-specific key. Public market prices remain shared by symbol. The
+scheduler chooses the latest month for each portfolio and deduplicates symbols, so
+shared holdings reuse one provider request/cache entry while manual overrides and
+financial records remain independent. The disposable multi-portfolio test exercises
+both boundaries and provider-call deduplication.
+
+### Responsive detail and summary presentation
+
+FitSingleLine measures rendered content and reduces its requested font size only
+when needed on phones. Positions keeps value, daily result and total result in
+original-order columns; cash uses one intrinsic line with uniform group gaps.
+Internal asset/pension charts use smaller phone axes and compact monetary ticks,
+retaining full values in tooltips and desktop settings. Pension names are editable
+in the page title. Selecting the current main section scrolls to the page top.

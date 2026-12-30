@@ -94,11 +94,11 @@ export async function getMonthQuotes(referenceDate?: Date): Promise<MonthQuotesV
       quoteDate: { gte: month.referenceDate, lt: addMonths(month.referenceDate, 1) },
     } satisfies Prisma.QuoteRefreshRunWhereInput;
 
-    const [stored, viewer, lastResults, inclusions] = await Promise.all([
-      readMonthQuoteValues(prisma, month.referenceDate),
-      readQuoteViewer(prisma),
+    const viewer=await readQuoteViewer(prisma,month.referenceDate);
+    const [stored, lastResults, inclusions] = await Promise.all([
+      readMonthQuoteValues(prisma, month.referenceDate,[...viewer.symbols]),
       prisma.quoteRefreshResult.findMany({
-        where: { run: runsInMonth },
+        where: { run: runsInMonth,symbol:{in:[...viewer.symbols]} },
         orderBy: [{ fetchedAt: "desc" }, { id: "desc" }],
         distinct: ["symbol"],
         select: {
@@ -113,7 +113,7 @@ export async function getMonthQuotes(referenceDate?: Date): Promise<MonthQuotesV
 
 
       prisma.dailyQuote.findMany({
-        where: { runId: null, quoteDate: runsInMonth.quoteDate },
+        where: { runId: null, quoteDate: runsInMonth.quoteDate,symbol:{in:[...viewer.symbols]} },
         orderBy: { fetchedAt: "desc" },
         distinct: ["symbol"],
         select: { symbol: true, provider: true, valueBrl: true, fetchedAt: true },
