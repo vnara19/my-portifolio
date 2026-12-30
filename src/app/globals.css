@@ -613,3 +613,11 @@ table.sr-only {
 @media (max-width: 639px) {
   .holdings-toolbar [role="tab"] { min-width: 0; padding-inline: 2px; font-size: clamp(9px, 2.7vw, 11px); }
 }
+
+/* Fixed metric views share compact desktop cells; configurable Position stays unchanged. */
+@media (min-width: 640px) {
+  .holdings-compact-table th, .holdings-compact-table td { padding-left: 8px; padding-right: 8px; }
+  .holdings-compact-table td { font-size: 11px; }
+  .holdings-compact-table th:first-child { padding-left: 44px; }
+  .holdings-compact-table th:not(:first-child) button { white-space: normal; text-align: right; }
+}

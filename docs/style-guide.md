@@ -321,7 +321,7 @@ the adjacent purple Stock slice. Approved asset and other category colors stay.
 
 ### Compact holding identity (30 December 2026)
 
-All four desktop holdings views reserve a 360px Asset column, including its
+All four desktop holdings views reserve a 292px Asset column, including its
 controls and padding. Ticker and maturity date keep their own slots; only the
 name truncates. A portaled full-name tooltip opens only when the rendered name
 is clipped. Short names retain the normal link hover. Mobile cards retain their
@@ -332,3 +332,14 @@ an image is unavailable. Icon slots remain 20px everywhere.
 Overview ends with Daily Gainers/Losers, Upcoming Payments (next 30 days), and
 Holdings Performance. Analysis retains the return and risk charts. Moving the
 holdings section does not alter its total-gain or dividend calculations.
+
+Follow-up (30 December 2026): fixed Price, Performance and Risk views use compact
+metric cells and wrapping headers to fit the normal desktop viewport. Transaction
+identities use a 210px column with the same measured full-name tooltip and reserved
+maturity slot. Hovering the ticker or icon also reveals a clipped name; font loading
+and resize recheck clipping. Notes are permanently visible in All, Cash, Conversions
+and Splits, but only eligible cash movements and split rows expose their user note.
+Trades, dividends and pension rows do not expose unsupported notes. Stored notes
+and internal accounting/import markers are preserved.
+
+The notes control expands note text; it never hides the Notes column.

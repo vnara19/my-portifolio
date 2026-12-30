@@ -484,3 +484,10 @@ actual PAYE deductions, personal rate-band allocation or a confirmed refund.
 Sources rechecked:
 - [Revenue: types of employee pension contributions](https://www.revenue.ie/en/employing-people/what-constitutes-pay/employees-pension-payments/types-of-pension-contributions.aspx).
 - [Revenue: pension tax relief limits](https://www.revenue.ie/en/jobs-and-pensions/pension/relief/tax-relief-limits.aspx).
+
+The tax-saving card uses eligible personal contributions already recorded for the
+profile's tax year; it never replaces contributions with the unused annual cap or
+projects future monthly payments. This remains an estimate, not proof that PAYE
+relief has already been paid. Treasury daily movers use verified market-value
+observations (clean value plus accrued interest, including TIPS index adjustments),
+not cost-only contractual accrual. They are not a pure clean-price return series.

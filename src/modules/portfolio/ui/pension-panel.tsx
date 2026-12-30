@@ -27,7 +27,7 @@ export function PensionPanel({state,assetId}:{state:Awaited<ReturnType<typeof re
  {name:'Employer',value:s.employer,help:tr('Company contributions this year; excluded from your personal tax-relief limit.')},
  {name:'Regular Contributions',value:s.employee,help:tr('Your normal payroll contributions this tax year.')},
  {name:'AVC',value:s.avc,help:tr('Your extra voluntary contributions, in addition to normal payroll contributions.')},
- {name:'Estimated Tax Saving',value:estimate?.amount??null,help:reference},
+ {name:'Estimated Tax Saving',value:estimate?.amount??null,help:`${tr('Based on eligible personal contributions already recorded this tax year, not a projection to the annual limit.')} ${reference}`},
  ])}</div></>:<Link href="/configuracao#financial-profile" className="text-xs text-primary underline">{tr('Complete your annual financial profile in EUR in Account Settings.')}</Link>}
  <div className="mt-4"><h3 className="mb-2 text-xs font-medium">{label('Recorded plan totals')}</h3>{cards([
  {name:'Contributions',value:summary.contributions,help:tr('Personal and company money added since the opening balance; excludes investment gains.')},
