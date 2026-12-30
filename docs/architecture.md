@@ -2213,3 +2213,17 @@ supplied by the spreadsheet. Existing JSON backups remain compatible.
 Every added product must undergo the cross-surface review in
 [asset product coverage](asset-product-coverage.md), including all distribution
 views, charts, class colors, records and transaction-file compatibility.
+
+
+## Phone presentation refinement (30 December 2026)
+
+Below 640px, primary navigation keeps its accessible labels while displaying icons.
+Transaction categories use two rows of three buttons. Transaction dates remain on
+one line, and asset history expands immediately below the holding identity before
+its metrics. Desktop keeps the existing table expansion and navigation labels.
+
+The shared small-screen subscription narrows chart axes, tick labels and panel
+padding only on phones. Currency remains available in chart details; mobile axes
+omit repeated currency prefixes. No observations, formulas, palettes or allocation
+ring geometry change. Sector refresh retains the rendered allocation while loading;
+one help control contains coverage information and required source attribution.

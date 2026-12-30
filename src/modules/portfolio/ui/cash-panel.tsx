@@ -30,7 +30,7 @@ export function CashBalances({ data }: { data: CashPanelData }) {
  const tr = useT();
 
   if (!data.available) return null;
-  return <section aria-label={tr("Cash balances")} className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-border px-4 py-3"><h2 className="text-sm font-semibold">{tr("Cash")}</h2>
+  return <section aria-label={tr("Cash balances")} className="cash-mobile-summary mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-border px-4 py-3"><h2 className="text-sm font-semibold">{tr("Cash")}</h2>
     {CASH_CURRENCIES.filter(code=>enabled.includes(code)).map(currency=>data.balances.find(balance=>balance.currency===currency)??{currency,amount:"0"}).map(balance => <div key={balance.currency} className="flex items-baseline gap-2"><span className="font-mono text-sm">{formatCurrency(Number(balance.amount), balance.currency)}</span></div>)}
   </section>;
 }

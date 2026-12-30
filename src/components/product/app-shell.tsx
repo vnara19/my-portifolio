@@ -58,7 +58,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
         <header className="sticky top-0 z-30 border-b border-border/70 bg-background/88 backdrop-blur-xl">
 
 
-          <div className="app-header-row grid h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-2 sm:h-16 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3 sm:px-6">
+          <div className="app-header-row grid h-14 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1 px-2 sm:h-16 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3 sm:px-6">
             {menu ?? (
               <div className="flex min-w-0 items-center gap-1 justify-self-start"><Link prefetch={false} href="/" aria-label={tr("My Portfolio")} className="brand-mark grid size-7 shrink-0 place-items-center rounded-xl text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9"><ChartDonutIcon aria-hidden size={18} weight="bold"/></Link><PortfolioSwitcher current={{id:portfolio.id,name:portfolio.name}} portfolios={portfolios} settings={{reportingCurrency,enabledCurrencies:currencySettings.enabled,locked:currencySettings.locked,benchmark:portfolio.benchmark,riskFreeRate:Number(portfolio.riskFreeRate)}}/></div>
             )}

@@ -42,8 +42,8 @@ export function MainTabs({ active }: { active: TabKey | "none" }) {
     <nav aria-label={tr("Main navigation")} className="flex items-center gap-0.5 [&_a]:max-sm:px-1.5 [&_a]:max-sm:text-[11px] [&_a]:max-[379px]:px-1 [&_a]:max-[379px]:text-[10px] rounded-xl border border-border bg-card/70 p-1">
       {MAIN_TABS.map((tab) => (
         <TabLink key={tab.key} href={withMonth(tab.href)} active={tab.key === active}>
-          <tab.icon aria-hidden="true" size={14} weight="duotone" className="shrink-0 max-[419px]:hidden" />
-          {tr(englishLabel(tab.label))}
+          <tab.icon aria-hidden="true" size={14} weight="duotone" className="size-4 shrink-0 sm:size-3.5" />
+          <span className="max-sm:sr-only">{tr(englishLabel(tab.label))}</span>
         </TabLink>
       ))}
 

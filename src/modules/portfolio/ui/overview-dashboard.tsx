@@ -50,7 +50,7 @@ export async function OverviewDashboard({ overview, performance, benchmark, ledg
 
       <section
         id="evolucao"
-        className="premium-panel mt-6 rounded-[24px] p-5 sm:p-7"
+        className="premium-panel mt-6 rounded-[24px] p-3 sm:p-7"
         aria-labelledby="evolution-title"
       >
         <div className="mb-1 flex flex-wrap items-center justify-between gap-3">

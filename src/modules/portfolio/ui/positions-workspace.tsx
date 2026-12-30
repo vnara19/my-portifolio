@@ -1,4 +1,5 @@
 "use client";
+import {useSmallScreen} from "./use-small-screen";
 import {columnHelp} from "../presentation/column-help";
 import { WorkspaceRecordsTabs } from "./workspace-records-tabs";
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
@@ -346,7 +347,7 @@ export function PositionsWorkspace({
             {liquidatedCount > 0 ? ` · ${liquidatedCount} ${liquidatedCount === 1 ? tr("Liquidated") : tr("Liquidated positions")}` : ""}
           </p>
         </div>
-          <dl aria-label={tr("Portfolio summary")} className="flex flex-wrap gap-x-6 gap-y-3 text-xs">
+          <dl aria-label={tr("Portfolio summary")} className="positions-mobile-summary flex flex-wrap gap-x-6 gap-y-3 text-xs">
             {([
               ["Portfolio Value", summary?.value, null],
               ["Daily Gain", summary?.daily, summary?.dailyPercent],
@@ -538,6 +539,7 @@ function PositionRow({
 
  const tr = useT();
  const [expanded,setExpanded]=useState(false);
+ const mobile=useSmallScreen();
 
 
 
@@ -601,9 +603,10 @@ function PositionRow({
           ) : null}
 
         </Cell>
+        {expanded&&history&&mobile?<td data-mobile-record-details colSpan={shownColumns.length+1}><section aria-label={tr("Asset transactions")} className="overflow-hidden rounded-xl border border-border bg-card"><h3 className="border-b border-border px-3 py-2 text-xs font-semibold">{tr("Transactions")}</h3>{history}</section></td>:null}
         {shownColumns.map(column=>{const value=holdingDisplayValue(column,position,analytics);const signed=['priceGain','fxGain','unrealized','unrealizedPercent','daily','dailyPercent','totalGain','totalPercent','change','changePercent','annualized'].includes(column.id)||column.id.startsWith('perf-');return <td key={column.id} data-label={tr(column.label)} aria-label={value===null&&column.format!=="text"?tr(position.assetType==="pension"||column.id==="marketCap"?"Data unavailable.":"Data unavailable; displayed as zero."):undefined} className={cn("px-4 py-3 text-right align-top font-mono text-xs whitespace-nowrap",(value===0||value===null&&column.format!=="text")?'text-muted-foreground':signed&&typeof value==='number'?(value<0?'text-destructive':value>0?'text-primary':'text-muted-foreground'):'text-foreground/85')}>{column.id==="exchange"&&typeof value==="string"?<ExchangeBadge exchange={tr(value)}/>:currency ? column.format==="text"?tr(positionCellText(column,position,analytics,currency,intl)):positionCellText(column,position,analytics,currency,intl) : tr(holdingCellText(column,position,analytics,intl))}</td>;})}
       </tr>
-      {expanded && history ? <tr data-record-details><td colSpan={shownColumns.length+1} className="p-2 sm:p-3"><section aria-label={tr("Asset transactions")} className="overflow-hidden rounded-xl border border-border bg-card"><h3 className="border-b border-border px-3 py-2 text-xs font-semibold">{tr("Transactions")}</h3>{history}</section></td></tr> : null}
+      {expanded && history && !mobile ? <tr data-record-details><td colSpan={shownColumns.length+1} className="p-2 sm:p-3"><section aria-label={tr("Asset transactions")} className="overflow-hidden rounded-xl border border-border bg-card"><h3 className="border-b border-border px-3 py-2 text-xs font-semibold">{tr("Transactions")}</h3>{history}</section></td></tr> : null}
     </>
   );
 }

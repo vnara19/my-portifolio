@@ -621,3 +621,35 @@ table.sr-only {
   .holdings-compact-table th:first-child { padding-left: 44px; }
   .holdings-compact-table th:not(:first-child) button { white-space: normal; text-align: right; }
 }
+
+/* Phone navigation and transaction cards never borrow desktop column widths. */
+@media (max-width: 639px) {
+  .app-header-row nav a { min-width: 32px; min-height: 36px; display: grid; place-items: center; padding: 6px !important; }
+  .app-header-row nav { flex-shrink: 0; }
+  .positions-mobile-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; width: 100%; }
+  .positions-mobile-summary > div { min-width: 0; }
+  .positions-mobile-summary dt { font-size: clamp(8px,2.4vw,10px); }
+  .positions-mobile-summary dd { font-size: clamp(9px,2.5vw,12px); letter-spacing: -0.035em; overflow-wrap: normal; }
+  .positions-mobile-summary dd > span { display: block; margin-left: 0; font-size: 9px; }
+  .cash-mobile-summary { display: grid; grid-template-columns: auto repeat(3,minmax(0,1fr)); gap: 6px; padding: 10px; }
+  .cash-mobile-summary h2 { font-size: 11px; }
+  .cash-mobile-summary > div { min-width: 0; }
+  .cash-mobile-summary > div > span { font-size: clamp(8px,2.3vw,11px); letter-spacing: -0.04em; overflow-wrap: normal; }
+  .transaction-category-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; width: 100%; overflow: visible; }
+  .transaction-category-tabs > button { justify-content: center; min-width: 0; min-height: 36px; padding: 5px 2px; font-size: clamp(9px,2.6vw,11px); }
+  .transaction-category-tabs > button > span { font-size: 9px; }
+  .transaction-record-table { min-width: 0; }
+  .transaction-record-table > tbody > tr { gap: 10px 12px; padding: 12px; }
+  .transaction-record-table > tbody > tr > :first-child { width: auto; max-width: none; min-width: 0; min-height: 32px; padding-right: 44px; white-space: nowrap; overflow-wrap: normal; }
+  .transaction-record-table > tbody > tr > :first-child [data-inline-cell] { width: auto; }
+  .transaction-record-table > tbody > tr > :first-child [data-inline-cell] > span,
+  .transaction-record-table > tbody > tr > :first-child [data-inline-cell] > span > span { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+  .transaction-record-table [data-record-heading] { width: auto; max-width: none; }
+  .transaction-record-table [data-inline-cell] > span { max-width: 100%; font-size: 11px; }
+  .transaction-record-table [data-inline-cell] > span > span { overflow-wrap: normal; }
+  .transaction-record-table [data-label] { font-size: 11px; }
+  .transaction-record-table [data-record-actions] { right: 6px; top: 8px; }
+  .transaction-record-table [data-record-actions] button { min-width: 32px; min-height: 32px; }
+  .holdings-record-table > tbody > tr > td[data-mobile-record-details] { grid-column: 1 / -1; width: 100%; max-width: 100%; margin: 4px 0 8px; padding: 0; }
+  .holdings-record-table > tbody > tr > td[data-mobile-record-details]::before { content: none; }
+}

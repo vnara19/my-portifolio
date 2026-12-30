@@ -1,4 +1,5 @@
 "use client";
+import {useSmallScreen} from "./use-small-screen";
 import {formatChartMonth} from '../presentation/chart-date';
 import { useBenchmarkLabel } from "./benchmark-context";
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
@@ -39,6 +40,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
  const { formatMonthCompact, formatCurrency, formatChartDay } = useFormatters();
 
  const intl = useIntlLocale();
+ const mobile=useSmallScreen();
 
  const tr = useT();
  const benchmarkLabel=useBenchmarkLabel();
@@ -105,8 +107,8 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
           <defs><linearGradient id="portfolio-performance-sign" x1="0" y1="0" x2="0" y2="1"><stop offset={zeroOffset} stopColor={TEAL}/><stop offset={zeroOffset} stopColor="var(--destructive)"/></linearGradient><linearGradient id="portfolio-value-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={isPerformance?TEAL:PURPLE} stopOpacity={0.25}/><stop offset="100%" stopColor={isPerformance?TEAL:PURPLE} stopOpacity={0.01}/></linearGradient></defs>
           <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4"/>
           {isPerformance ? <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.85} strokeWidth={1.5}/> : null}
-          <XAxis dataKey="day" tickFormatter={day=>formatChartMonth(new Date(day).toISOString(),intl)} axisLine={false} tickLine={false} minTickGap={28} tick={{fill:"var(--muted-foreground)",fontSize:10}}/>
-          <YAxis tickCount={mode==="value"?13:10} interval={mode==="value"?0:undefined} minTickGap={16} orientation="right" width={70} axisLine={false} tickLine={false} tick={{fill:"var(--muted-foreground)",fontSize:10}} tickFormatter={v=>isPerformance?`${v}%`:new Intl.NumberFormat(intl,{style:"currency",currency,notation:"compact",maximumFractionDigits:mode==="value"?1:0}).format(v)}/>
+          <XAxis dataKey="day" tickFormatter={day=>formatChartMonth(new Date(day).toISOString(),intl)} axisLine={false} tickLine={false} minTickGap={28} tick={{fill:"var(--muted-foreground)",fontSize:mobile?9:10}}/>
+          <YAxis tickCount={mobile?7:mode==="value"?13:10} interval={mode==="value"?0:undefined} minTickGap={16} orientation="right" width={mobile?38:70} axisLine={false} tickLine={false} tick={{fill:"var(--muted-foreground)",fontSize:mobile?9:10}} tickFormatter={v=>isPerformance?`${v}%`:new Intl.NumberFormat(intl,{...(mobile?{}:{style:"currency",currency}),notation:"compact",maximumFractionDigits:mode==="value"?1:0}).format(v)}/>
           <Tooltip cursor={{stroke:"var(--muted-foreground)",strokeDasharray:"3 3"}} content={({active,payload})=>{
             if(!active||!payload?.length)return null;
             const point=payload[0]?.payload as typeof data[number];

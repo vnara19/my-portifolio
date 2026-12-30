@@ -1,4 +1,5 @@
 "use client";
+import {useSmallScreen} from "./use-small-screen";
 import {formatChartMonth} from '../presentation/chart-date';
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
@@ -21,6 +22,7 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
  const { formatChartDay } = useFormatters();
 
  const intl = useIntlLocale();
+ const mobile=useSmallScreen();
 
  const tr = useT();
  const ANALYSIS_BASE_SERIES=useAnalysisBaseSeries();
@@ -66,13 +68,13 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
   const history=dailyRollingVolatility(returns,asOf,period);
   return {...entry,current:history.at(-1)?.[key]??null,periodValue:dailyVolatilityForPeriod(returns,asOf,period)[key]};
  },[ANALYSIS_BASE_SERIES,view,detailId,assets,visible,assetDaily,daily,asOf,period]);
- return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label={tr("Volatility")}>
+ return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-3 sm:p-7" aria-label={tr("Volatility")}>
   <AnalysisChartControls title={tr("Volatility")} help="Shows how much returns fluctuate, expressed on an annual scale. Higher values mean larger swings, not necessarily losses." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Volatility period"/>
   {view==='Chart' ? <>
    <div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{hasData?<ResponsiveContainer width="100%" height="100%"><LineChart data={points} margin={{left:0,right:8,top:10,bottom:0}}>
     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/>
-    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={day=>formatChartMonth(new Date(day).toISOString(),intl)}/>
-    <YAxis domain={[0,'auto']} tickCount={10} interval={0} minTickGap={20} width={48} tick={{fontSize:10}} tickFormatter={value=>`${value}%`}/>
+    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:mobile?9:10}} tickFormatter={day=>formatChartMonth(new Date(day).toISOString(),intl)}/>
+    <YAxis domain={[0,'auto']} tickCount={10} interval={0} minTickGap={20} width={mobile?30:48} tick={{fontSize:mobile?9:10}} tickFormatter={value=>`${value}%`}/>
     <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="max-w-[min(320px,80vw)] rounded-xl border border-border bg-popover p-3 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p>{payload.map(item=><p key={String(item.dataKey)} style={{color:item.color}}>{item.name}: {pct(typeof item.value==='number'?item.value:null)}</p>)}</div>}/>
     {active.map(entry=><Line key={entry.id} dataKey={entry.id} name={entry.id === "portfolio" || entry.id === "benchmark" ? tr(entry.name) : entry.name} stroke={entry.color} dot={false} strokeWidth={entry.id==='benchmark'?1.5:2} isAnimationActive={false} connectNulls={false}/>)}
    </LineChart></ResponsiveContainer>:<div role="status" className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">{active.length?tr("Not enough data for this period."):tr("Choose an item in the legend to show its volatility.")}</div>}</div>

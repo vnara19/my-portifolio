@@ -1,4 +1,5 @@
 "use client";
+import {useSmallScreen} from "./use-small-screen";
 import {formatChartMonth} from '../presentation/chart-date';
 import { useBenchmarkLabel } from "./benchmark-context";
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
@@ -19,6 +20,7 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
  const { formatChartDay } = useFormatters();
 
  const intl = useIntlLocale();
+ const mobile=useSmallScreen();
 
  const tr = useT();
  const baseSeries=useAnalysisBaseSeries();
@@ -66,13 +68,13 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
   return {...entry,current:values.at(-1)??null,maximum:maximumSeriesDrawdown(values)};
  },[baseSeries,view,detailId,visible,assets,asOf,period,observations,benchmark.points]);
  const percentage=(value:number|null)=>value===null?'—':`${(Math.abs(value)<1e-8?0:value).toFixed(2)}%`;
- return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label={tr("Drawdown")}>
+ return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-3 sm:p-7" aria-label={tr("Drawdown")}>
   <AnalysisChartControls title={tr("Drawdown")} help="Shows the fall from the highest value in the selected period. Zero means the investment is at its peak; more negative values mean a larger fall. Uses TWR returns." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Drawdown period"/>
   {view==='Chart' ? <>
    <div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{hasData?<ResponsiveContainer width="100%" height="100%"><ComposedChart data={points} margin={{left:0,right:4,top:10,bottom:0}}>
     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/><ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1.5}/>
-    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:10}} tickFormatter={value=>formatChartMonth(new Date(value).toISOString(),intl)}/>
-    <YAxis domain={['auto',0]} tickCount={8} width={48} tick={{fontSize:10}} tickFormatter={value=>`${value}%`}/>
+    <XAxis dataKey="day" minTickGap={55} tick={{fontSize:mobile?9:10}} tickFormatter={value=>formatChartMonth(new Date(value).toISOString(),intl)}/>
+    <YAxis domain={['auto',0]} tickCount={8} width={mobile?30:48} tick={{fontSize:mobile?9:10}} tickFormatter={value=>`${value}%`}/>
     <Tooltip content={({active,payload,label})=>!active||!payload?.length?null:<div className="max-w-[min(320px,80vw)] rounded-xl border border-border bg-popover p-3 text-xs leading-5 shadow-xl"><p className="text-muted-foreground">{formatChartDay(String(label))}</p>{payload.map(item=><p key={String(item.dataKey)} style={{color:item.color}}>{item.name}: {typeof item.value==='number'?`${item.value.toFixed(2)}%`:'—'}</p>)}</div>}/>
     {active.map(entry=>entry.id==='portfolio'?<Area key={entry.id} dataKey={entry.id} name={entry.id === "portfolio" || entry.id === "benchmark" ? tr(entry.name) : entry.name} type="linear" stroke={entry.color} fill={entry.color} fillOpacity={0.12} strokeWidth={2} isAnimationActive={false} connectNulls={false}/>:<Line key={entry.id} dataKey={entry.id} name={entry.id === "portfolio" || entry.id === "benchmark" ? tr(entry.name) : entry.name} type="linear" stroke={entry.color} strokeWidth={entry.id==='benchmark'?1.5:2} dot={false} isAnimationActive={false} connectNulls={false}/>)}
    </ComposedChart></ResponsiveContainer>:<div role="status" className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">{active.length?tr("Not enough data for this period."):tr("Choose an item in the legend to show its drawdown.")}</div>}</div>
