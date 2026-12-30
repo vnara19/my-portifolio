@@ -1,6 +1,6 @@
 'use client';
 import {Picker} from '@/components/ui/picker';
-import {useState,useTransition} from 'react';
+import {useCallback,useEffect,useState,useTransition} from 'react';
 import {Menu} from '@base-ui/react/menu';
 import {Dialog} from '@base-ui/react/dialog';
 import {CaretDownIcon,CopyIcon,TrashIcon,PlusIcon,CheckIcon,XIcon,PencilSimpleIcon} from '@phosphor-icons/react/dist/ssr';
@@ -18,14 +18,19 @@ export function PortfolioSwitcher({current,portfolios,settings}:{current:Choice;
  const [locked,setLocked]=useState(settings.locked);
  const item='flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-xs outline-none data-highlighted:bg-primary/10 data-highlighted:text-primary data-disabled:opacity-40';
  const navigate=()=>{const p=window.location.pathname;window.location.assign(['/','/analysis','/posicoes','/configuracao','/posicoes/cotacoes'].includes(p)?p:'/posicoes');};
- const open=(next:typeof mode)=>{
+ const open=useCallback((next:typeof mode)=>{
   if(!confirmDiscardChanges())return;
   if(next==='edit'){
    start(async()=>{try{const result=await readPortfolioEditAction(current.id);if(!result.ok){showAppToast({tone:'error',title:result.message});return;}setLocked(result.settings.locked);setEnabled(result.settings.enabled);setCurrency(settings.reportingCurrency);setBenchmark(settings.benchmark);setRate(String(settings.riskFreeRate));setName(current.name);setError('');setMode('edit');}catch{showAppToast({tone:'error',title:'Could not update the portfolio. Please try again.'});}});return;
   }
   setMode(next);setName(next==='copy'?`${current.name} ${tr('Copy')}`:'');setError('');
   if(next==='new'){setCurrency('USD');setEnabled(['USD']);setBenchmark('SP500');setRate('2');}
- };
+ },[current.id,current.name,settings,start,tr]);
+ useEffect(()=>{
+  const edit=()=>{if(!busy)open('edit');};
+  window.addEventListener('portfolio-edit-request',edit);
+  return()=>window.removeEventListener('portfolio-edit-request',edit);
+ },[open,busy]);
  const change=(id:string)=>{if(id===current.id||!confirmDiscardChanges())return;start(async()=>{try{const result=await switchPortfolioAction(id);if(result.ok)navigate();else showAppToast({tone:'error',title:result.message});}catch{showAppToast({tone:'error',title:'Could not update the portfolio. Please try again.'});}});};
  const submit=()=>start(async()=>{setError('');try{
   const result=mode==='delete'?await deletePortfolioAction(current.id,name):mode==='copy'?await copyPortfolioAction(name):mode==='edit'?await updatePortfolioAction({name,reportingCurrency:currency,enabledCurrencies:enabled,benchmark,riskFreeRate:Number(rate.replace(',','.'))},current.id):await createPortfolioAction({name,reportingCurrency:currency,enabledCurrencies:enabled,benchmark,riskFreeRate:Number(rate.replace(',','.'))});

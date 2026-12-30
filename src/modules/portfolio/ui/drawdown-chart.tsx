@@ -67,7 +67,7 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
  },[baseSeries,view,detailId,visible,assets,asOf,period,observations,benchmark.points]);
  const percentage=(value:number|null)=>value===null?'—':`${(Math.abs(value)<1e-8?0:value).toFixed(2)}%`;
  return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label={tr("Drawdown")}>
-  <AnalysisChartControls title={tr("Drawdown")} help="Shows how far each investment has fallen from its highest value in the selected period. Zero means it is at its peak; more negative values mean a larger fall. Uses TWR in the portfolio currency. Hover over the legend for details." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Drawdown period"/>
+  <AnalysisChartControls title={tr("Drawdown")} help="Shows the fall from the highest value in the selected period. Zero means the investment is at its peak; more negative values mean a larger fall. Uses TWR returns." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Drawdown period"/>
   {view==='Chart' ? <>
    <div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{hasData?<ResponsiveContainer width="100%" height="100%"><ComposedChart data={points} margin={{left:0,right:4,top:10,bottom:0}}>
     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/><ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1.5}/>

@@ -362,3 +362,8 @@ control remains. Existing saved notes/import metadata are preserved. Coupons are
 grouped with received dividends in transaction navigation, retaining their Coupon
 movement label and original ledger entries. Truncated transaction identities use
 the same full-name tooltip as holdings, without an underline.
+
+The Risks > Edit Rate shortcut opens the same Edit Portfolio dialog as the header
+portfolio menu, including its existing ownership and unsaved-change checks; it does
+not navigate to account settings. Chart help describes meaning briefly. Detailed
+window and calculation conventions remain in the methodology documentation.

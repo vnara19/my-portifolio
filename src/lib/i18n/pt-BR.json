@@ -2647,5 +2647,9 @@
   "Income Received": "Rendimentos Recebidos",
   "Total Income": "Total de Rendimentos",
   "Dividends and Coupons": "Dividendos e Cupons",
-  "Dividend or coupon paid in cash, after recorded deductions.": "Dividendo ou cupom recebido em dinheiro, após as deduções registradas."
+  "Dividend or coupon paid in cash, after recorded deductions.": "Dividendo ou cupom recebido em dinheiro, após as deduções registradas.",
+  "Shows dividends received in the selected period, accumulated and converted at each payment’s exchange rate. Reinvestment is not assumed.": "Mostra os dividendos recebidos no período selecionado, acumulados e convertidos pelo câmbio de cada pagamento. Não presume reinvestimento.",
+  "Compares annualized return and risk: higher points mean higher returns; points farther right mean larger fluctuations. Uses TWR returns.": "Compara retorno anualizado e risco: pontos mais altos indicam maior retorno; mais à direita, maiores oscilações. Usa retornos TWR.",
+  "Shows the fall from the highest value in the selected period. Zero means the investment is at its peak; more negative values mean a larger fall. Uses TWR returns.": "Mostra a queda em relação ao maior valor no período selecionado. Zero indica que está no pico; valores mais negativos indicam quedas maiores. Usa retornos TWR.",
+  "Shows how much returns fluctuate, expressed on an annual scale. Higher values mean larger swings, not necessarily losses.": "Mostra quanto os retornos oscilam, em escala anual. Valores maiores indicam oscilações maiores, não necessariamente perdas."
 }

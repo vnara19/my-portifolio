@@ -67,7 +67,7 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
   return {...entry,current:history.at(-1)?.[key]??null,periodValue:dailyVolatilityForPeriod(returns,asOf,period)[key]};
  },[ANALYSIS_BASE_SERIES,view,detailId,assets,visible,assetDaily,daily,asOf,period]);
  return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label={tr("Volatility")}>
-  <AnalysisChartControls title={tr("Volatility")} help="Shows how much returns fluctuate: higher values mean larger swings, not necessarily losses. The line uses the latest 21 market sessions; the table uses each full period. Values are annualized from TWR returns in the portfolio currency." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Volatility period"/>
+  <AnalysisChartControls title={tr("Volatility")} help="Shows how much returns fluctuate, expressed on an annual scale. Higher values mean larger swings, not necessarily losses." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Volatility period"/>
   {view==='Chart' ? <>
    <div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{hasData?<ResponsiveContainer width="100%" height="100%"><LineChart data={points} margin={{left:0,right:8,top:10,bottom:0}}>
     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/>
