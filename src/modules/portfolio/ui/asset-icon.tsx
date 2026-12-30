@@ -16,7 +16,7 @@ export function AssetIcon({symbol,name="",assetType=null,quoteSymbol=null,produc
  const category=assetFallback(symbol,name,assetType,productType);
  const Fallback=({crypto:CurrencyBtcIcon,government:BankIcon,bank:BankIcon,property:BuildingsIcon,bond:CertificateIcon,pension:ArmchairIcon,tesouro:BankIcon,security:ChartLineIcon})[category];
  const [failed,setFailed]=useState<string|null>(null);
- return <span className={`flex ${compact ? "size-5 text-[8px]" : "size-5 text-[9px]"} shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold ${source&&failed!==source?"bg-white":"bg-muted"}`} aria-hidden="true">
+ return <span data-asset-icon className={`flex ${compact ? "size-5 text-[8px]" : "size-5 text-[9px]"} shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold ${source&&failed!==source?"bg-white":"bg-muted"}`} aria-hidden="true">
   {source&&failed!==source?/* eslint-disable-next-line @next/next/no-img-element -- Small local issuer icons and explicitly selected public image endpoints. */
    <img src={source} alt="" width={20} height={20} loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(source)} className={compact ? "size-5 rounded-full object-contain" : "size-5 rounded-full object-contain"}/>:<Fallback size={16} className="text-muted-foreground"/>}
  </span>;

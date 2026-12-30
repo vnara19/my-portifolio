@@ -97,12 +97,12 @@ function TransactionTableRow({category,trade:t,cash:c,original,native,balance,ca
       case "Amount":
         if(pension)return cell(label,pension.amount,money(pension.amount,"EUR"),saveTrade("amount")); if(split)return "—";case "Income Received":case "Net Dividend": {
         if(t)return cell(label,nativeTotal,money(nativeTotal),editable?saveTrade("amount"):undefined);
-        if(c?.kind==="EXCHANGE"&&c.edit)return <span className="inline-grid gap-0">{cell("Sold",c.edit.amount,money(c.edit.amount),saveMoney?.("amount"))}{cell("Bought",c.edit.toAmount??null,money(c.edit.toAmount??null,c.edit.toCurrency),saveMoney?.("toAmount"))}</span>;
+        if(c?.kind==="EXCHANGE"&&c.edit)return <span className="transaction-paired-values inline-grid gap-0">{cell("Sold",c.edit.amount,money(c.edit.amount),saveMoney?.("amount"))}{cell("Bought",c.edit.toAmount??null,money(c.edit.toAmount??null,c.edit.toCurrency),saveMoney?.("toAmount"))}</span>;
         return cell(label,c?.edit?.amount??c?.dividend?.amount??c?.amount??null,formatCurrency(Number(c!.amount),currency,true),saveMoney?.("amount"));
       }
       case "Cash Balance": {
         if(t)return balance?formatCurrency(Number(balance.balance),balance.currency):"—";
-        if(c?.kind==="EXCHANGE"&&c.edit)return <span className="inline-grid gap-0">{cashRows.filter(leg=>leg.id.startsWith(`cash:${c.edit!.id}:`)&&!leg.id.endsWith(":fee")).map(leg=><span key={leg.id}>{formatCurrency(Number(cashRows.find(fee=>fee.id===`cash:${c.edit!.id}:fee`&&fee.currency===leg.currency)?.balance??leg.balance),leg.currency)}</span>)}</span>;
+        if(c?.kind==="EXCHANGE"&&c.edit)return <span className="transaction-paired-values inline-grid gap-0">{cashRows.filter(leg=>leg.id.startsWith(`cash:${c.edit!.id}:`)&&!leg.id.endsWith(":fee")).map(leg=><span key={leg.id}>{formatCurrency(Number(cashRows.find(fee=>fee.id===`cash:${c.edit!.id}:fee`&&fee.currency===leg.currency)?.balance??leg.balance),leg.currency)}</span>)}</span>;
         return money(c!.balance);
       }
       case "Notes": if(!allowsNote)return null;return cell(label,note,<span title={note||undefined} className="block max-w-64 truncate">{note||"—"}</span>,split?undefined:saveMoney?.("note"),"text");

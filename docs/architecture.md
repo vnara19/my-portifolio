@@ -2275,3 +2275,8 @@ line, measuring both horizontal clipping and vertical line clamping for tooltips
 Transaction cash-income identities derive a display ticker only from a listed
 asset and render that ticker before hiding the phone name. Chart header changes
 affect presentation only; period filtering and underlying series are unchanged.
+
+Holdings totals render below the scroll container rather than in a spanning table
+footer. This decouples financial-summary intrinsic width from data-column sizing;
+selected phone columns can size to their labels and values without redistributing
+summary width across the table. Financial totals and calculations are unchanged.

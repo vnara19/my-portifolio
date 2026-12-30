@@ -786,3 +786,19 @@ table.sr-only {
 .pinned-data-table.transaction-record-table > tbody > tr > td:first-child {
   display: table-cell; vertical-align: middle; padding-right: 8px;
 }
+
+/* Content-sized phone columns must not inherit the totals row's intrinsic width. */
+@media (max-width: 639px) {
+  .pinned-data-table { width: max-content; min-width: 0; table-layout: auto; }
+  .pinned-data-table > :is(thead,tbody) > tr > :is(td,th) { padding: 6px; }
+  .pinned-data-table > thead > tr > th:not(:first-child) { max-width: 112px; white-space: normal; }
+  .pinned-data-table > thead > tr > th:not(:first-child) button { white-space: normal; }
+  .holdings-record-table > tbody > tr > [data-record-heading] > div { width: 148px; }
+  .holdings-totals { max-width: 100%; }
+  .transaction-filter-bar, .transaction-summary { padding-left: 6px; padding-right: 6px; }
+  .holdings-panel > .holdings-toolbar, .holdings-panel > .holdings-sort-controls { padding-left: 6px; padding-right: 6px; }
+  .pinned-data-table [data-asset-icon] img { width: 20px; height: 20px; }
+  .transaction-paired-values [data-inline-cell] { min-height: 22px; line-height: 1.2; }
+  .transaction-paired-values [data-inline-cell] button { width: 22px; height: 22px; min-height: 22px; }
+  .transaction-paired-values { line-height: 22px; }
+}

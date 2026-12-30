@@ -471,20 +471,15 @@ export function PositionsWorkspace({
               )}
               {cash?.available&&sort?.id!=='totalBrl' ? <CashHoldingRows data={cash} columns={shownColumns} native={view!=="position"||positionCurrency==="native"} showZero={displaySold} reportingCurrency={reportingCurrency} usdRate={month.usdRate} eurRate={month.eurRate??null} totalBrl={month.totalBrl} filters={filters}/> : null}
             </tbody>
-            <tfoot>
-              <tr className="border-t border-border/70 text-xs">
-                <td colSpan={columnCount} className="px-5 py-4 sm:px-6">
-                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+
+          </table>
+        </div>
+        <div className="holdings-totals border-t border-border/70 px-3 py-3 text-xs sm:px-6">                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                     <span className="text-muted-foreground">
                       {sortedPositions.length + visibleCash.length} {" " + tr("of") + " "}{positions.length + (cash?.balances.length??0)} {" " + tr("Positions")}</span>
                     {enabledCurrencies.map(code => <FooterValue key={code} label={tr("Total {0}", {"0": String(code)})} value={portfolioEquivalent(filteredTotal, code, month.usdRate, month.eurRate ?? null)} />)}
                     <FooterValue label={tr("Weight")} value={formatSharePercent(month.totalBrl === 0 ? 0 : (filteredTotal / month.totalBrl) * 100)} />
-                  </div>
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+                  </div></div>
       </section>
 
       {ledger ? <PortfolioLedgerPanel section="months" ledger={ledger} selectedMonth={toMonthParam(month.referenceDate)} /> : null}

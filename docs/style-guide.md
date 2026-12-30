@@ -421,3 +421,21 @@ periods sit beside its title when space allows. Headers wrap cleanly at 320px.
 Browser checks confirmed Treasury names/maturity on separate lines, equal cell
 heights and row coordinates, no identifier shadow/divider, and no page overflow
 at 390px/320px.
+
+### Content-sized phone columns and consistent icons
+
+Holdings totals are outside the table so their combined intrinsic width cannot
+stretch the selected data columns. Phone pinned tables use content-sized widths
+with 6px cell padding and compact wrapping column headers. Desktop tables keep
+their full-width presentation. The approved identifier width/name handling and
+pinning remain unchanged. Transaction filters and summary cards use matching
+6px outer padding on phones. Paired conversion amounts use 22px inline-control
+rows; no amount, edit action or currency leg is hidden. Asset-icon images occupy
+the same 20px square as their wrapper in every table, preventing white backing
+from appearing as a rim around a smaller transaction image.
+
+Browser verification at 390px: the five selected holdings columns totalled 504px
+(identifier 160px, weight 50px, value 80px); page width remained 390px. Conversion
+pairs occupied 44px inside 57px rows. Transaction icon images and wrappers both
+measured 20px. Filter and summary bounds used the same padding. The original
+value-descending order was restored after the sorting check.
