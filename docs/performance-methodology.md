@@ -491,3 +491,14 @@ projects future monthly payments. This remains an estimate, not proof that PAYE
 relief has already been paid. Treasury daily movers use verified market-value
 observations (clean value plus accrued interest, including TIPS index adjustments),
 not cost-only contractual accrual. They are not a pure clean-price return series.
+
+### Cash-paid income transaction grouping (30 December 2026)
+
+The Dividends transaction tab includes both confirmed dividend and coupon cash
+receipts. Its total uses each receipt's captured payment-date FX, excludes future
+payments and unrelated deposits/redemptions, and remains unavailable if required
+FX is missing. Dividend-only analytics retain their existing dividend-only totals.
+This changes navigation and display totals only; coupon ledger kinds, cash credits,
+security quantities, valuation, and contractual payment schedules are unchanged.
+The portfolio performance line still uses linear segments between actual available
+observations; it adds no synthetic peaks, interpolation or smoothing.

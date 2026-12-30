@@ -16,7 +16,7 @@ export function RiskHelp({name,children,compact=false}:{name:string;children:Rea
   return()=>document.removeEventListener('pointerdown',outside);
  },[open]);
  return <Tooltip.Provider delay={120}><Tooltip.Root open={open} onOpenChange={setOpen}>
-  <Tooltip.Trigger ref={trigger} type="button" aria-label={tr("About {0}", {"0": tr(name)})} aria-expanded={open} onClick={()=>setOpen(true)} className={`flex ${compact?"size-4 text-[10px]":"size-7 text-xs"} shrink-0 items-center justify-center rounded-full border border-border font-bold text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-primary`}>{compact?"i":"!"}</Tooltip.Trigger>
+  <Tooltip.Trigger ref={trigger} type="button" aria-label={tr("About {0}", {"0": tr(name)})} aria-expanded={open} onClick={()=>setOpen(true)} className={`flex ${compact?"size-3.5 text-[9px]":"size-4 text-[10px]"} shrink-0 items-center justify-center rounded-full border border-border font-medium text-muted-foreground/75 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary`}>i</Tooltip.Trigger>
   <Tooltip.Portal><Tooltip.Positioner sideOffset={8} className="z-50"><Tooltip.Popup ref={popup} className="max-w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-border bg-popover p-3 text-xs leading-5 text-popover-foreground shadow-xl">{typeof children === "string" ? tr(children) : children}</Tooltip.Popup></Tooltip.Positioner></Tooltip.Portal>
  </Tooltip.Root></Tooltip.Provider>;
 }

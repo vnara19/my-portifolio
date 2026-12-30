@@ -47,13 +47,13 @@ test('trades have no notes column and preserve stored notes',()=>{
  assert.doesNotMatch(html,/Show Notes|>Notes<|>Notas</);assert.doesNotMatch(html,/Preserved private note|aria-label="Edit Notes"/);assert.equal(entry.note,'Preserved private note');
 });
 
-test('notes stay visible for cash, conversions and splits but never dividends',()=>{
+test('notes stay visible only for cash and conversions, never all, splits or dividends',()=>{
  const actions={onEdit:()=>{},onRemove:()=>{}};
  const render=(category:TransactionCategory,kind:string)=>renderToStaticMarkup(<TransactionTable category={category} trades={[]} originals={[]} nativeEntries={[]} cashRows={[{id:'cash:out',day:'2026-01-02',currency:'EUR',amount:'10',balance:'20',kind,label:'Deposit',note:'User cash memo',edit:kind==='EXCHANGE'?{id:'movement',date:'2026-01-02',kind,currency:'EUR',amount:'10',toCurrency:'USD',toAmount:'11',fee:'0',fxBrl:'6'}:null,sourceTransactionId:null,dividend:null,payment:{kind,day:'2026-01-02',currency:'EUR',amount:'10',fxBrl:'6'}} as never]} cashActions={actions} dividendActions={actions} removing={false} onRemoveTrade={()=>{}} onSaved={()=>{}}/>);
- for(const [category,kind] of [['cash','DEPOSIT'],['cash','WITHDRAWAL'],['cash','TAX_FEE'],['conversions','EXCHANGE']] as const){const html=render(category,kind);assert.match(html,/>Notes</);assert.match(html,/User cash memo/);assert.match(html,/Full Notes/);assert.doesNotMatch(html,/Show Notes/);}
+ for(const [category,kind] of [['cash','DEPOSIT'],['cash','WITHDRAWAL'],['cash','TAX_FEE'],['conversions','EXCHANGE']] as const){const html=render(category,kind);assert.match(html,/>Notes</);assert.match(html,/User cash memo/);assert.doesNotMatch(html,/Full Notes/);assert.doesNotMatch(html,/Show Notes/);}
  assert.doesNotMatch(render('dividends','DIVIDEND'),/User cash memo|>Notes</);
- assert.doesNotMatch(render('all','DIVIDEND'),/User cash memo/);
+ assert.doesNotMatch(render('all','DEPOSIT'),/User cash memo|>Notes</);
  const entry={id:'split',accountId:'a',accountLabel:'',positionId:'p',monthId:'m',month:'2026-01',kind:'INCOME' as const,occurredOn:'2026-01-02',quantity:1,unitPriceBrl:0,amountBrl:0,transferId:null,baseCurrency:'USD',assetName:'Apple',note:'Stock split: 2:1. User note (encoded): Keep%20this%20memo'};
  const html=renderToStaticMarkup(<TransactionTable category="splits" trades={[entry]} originals={[entry]} nativeEntries={[entry]} cashRows={[]} cashActions={actions} dividendActions={actions} removing={false} onRemoveTrade={()=>{}} onSaved={()=>{}}/>);
- assert.match(html,/Keep this memo/);assert.match(html,/>Notes</);
+ assert.doesNotMatch(html,/Keep this memo|>Notes</);
 });

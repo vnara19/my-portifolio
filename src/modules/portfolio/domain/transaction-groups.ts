@@ -9,3 +9,6 @@ export function assetTradeTransactions<T extends {id:string;assetId?:string;acco
     !entry.automatic&&!receiptIds.has(entry.id)&&!entry.note?.startsWith("Cash redemption: ")&&
     (entry.kind==="CONTRIBUTION"||entry.kind==="WITHDRAWAL"||entry.note?.startsWith("Stock split: ")));
 }
+
+/** Cash-paid income shares the income tab; deposits and redemptions do not. */
+export function isCashIncome(kind:string){return kind==="DIVIDEND"||kind==="COUPON";}

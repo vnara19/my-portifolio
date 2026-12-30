@@ -13,7 +13,6 @@ import {drawdownHistory,wealthDrawdownHistory,maximumDrawdown,maximumSeriesDrawd
 import type {AssetDrawdownSeries} from '../domain/asset-drawdown';
 import type {TwrObservation} from '../domain/time-weighted-return';
 import type {Sp500Benchmark} from '@/modules/quotes/application/sp500-benchmark';
-import {useReportingCurrency} from './reporting-currency-context';
 import {useTouchTooltip} from './use-touch-tooltip';
 import {AnalysisSeriesLegend,useAnalysisSeriesSelection,useAnalysisBaseSeries} from './analysis-series-legend';
 export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observations:TwrObservation[];benchmark:Sp500Benchmark;asOf:string;assets?:AssetDrawdownSeries[]}){
@@ -25,7 +24,7 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
  const baseSeries=useAnalysisBaseSeries();
  const benchmarkLabel=useBenchmarkLabel();
 
- const currency=useReportingCurrency(),touch=useTouchTooltip();
+ const touch=useTouchTooltip();
  const [period,setPeriod]=useState<DrawdownPeriod>('All');
  const [view,setView]=useState<AnalysisView>('Chart');
  const selection=useAnalysisSeriesSelection();
@@ -68,8 +67,7 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
  },[baseSeries,view,detailId,visible,assets,asOf,period,observations,benchmark.points]);
  const percentage=(value:number|null)=>value===null?'—':`${(Math.abs(value)<1e-8?0:value).toFixed(2)}%`;
  return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label={tr("Drawdown")}>
-  <AnalysisChartControls title={tr("Drawdown")} help="Compares falls from previous highs using TWR in your reporting currency. Click a legend item to show or hide its line. Each period resets the peak at its starting point." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Drawdown period"/>
-  <p className="mt-2 text-xs text-muted-foreground">{tr("TWR ·") + " "}{currency}</p>
+  <AnalysisChartControls title={tr("Drawdown")} help="Shows how far each investment has fallen from its highest value in the selected period. Zero means it is at its peak; more negative values mean a larger fall. Uses TWR in the portfolio currency. Hover over the legend for details." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Drawdown period"/>
   {view==='Chart' ? <>
    <div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{hasData?<ResponsiveContainer width="100%" height="100%"><ComposedChart data={points} margin={{left:0,right:4,top:10,bottom:0}}>
     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/><ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1.5}/>
@@ -85,6 +83,6 @@ export function DrawdownChart({observations,benchmark,asOf,assets=[]}:{observati
     <p className="font-medium" style={{color:inspected.color}}>{inspected.id === "portfolio" || inspected.id === "benchmark" ? tr(inspected.name) : inspected.name}</p>
     {inspected.maximum===null?<p className="text-muted-foreground">{tr("Not enough data for this period.")}</p>:<div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-muted-foreground"><p>{tr("Drawdown at Period End:") + " "}<span className="font-mono">{percentage(inspected.current)}</span></p><p>{tr("Maximum Drawdown:") + " "}<span className="font-mono">{percentage(inspected.maximum)}</span></p></div>}
    </div>:null}
-  </> : <AnalysisSummaryTable caption={`Maximum drawdown in ${currency} for each full chart period. Includes Portfolio, the selected benchmark and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
+  </> : <AnalysisSummaryTable caption={tr("Maximum drawdown by period, in the portfolio currency. Includes the portfolio, benchmark and all current holdings. A dash means insufficient history.")} rows={summaries}/>}
  </section>;
 }

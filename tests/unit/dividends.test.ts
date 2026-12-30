@@ -34,3 +34,17 @@ test("a dividend credited to cash is internal income, counted once in TWR", () =
   assert.equal(result[1].value, 100); assert.equal(result[1].flow, 0);
   assert.equal(timeWeightedReturns(result).at(-1)?.percent, 0, "An ex-dividend price drop offset by cash does not invent a loss or gain.");
 });
+
+test('income tab includes coupons at payment FX without changing dividend-only totals',async()=>{
+ const {incomeReceivedTotal}=await import('@/modules/portfolio/domain/dividends');
+ const {isCashIncome}=await import('@/modules/portfolio/domain/transaction-groups');
+ const coupon={...payment,kind:'COUPON',amount:'5'};
+ const receipts=[payment,coupon,{...payment,kind:'DEPOSIT',amount:'1000'},{...coupon,day:'2026-02-01'}];
+ assert.equal(incomeReceivedTotal(receipts,'2026-01-03','USD'),30);
+ assert.equal(incomeReceivedTotal(receipts,'2026-01-03','EUR'),15);
+ assert.equal(incomeReceivedTotal(receipts,'2026-01-03','BRL'),120);
+ assert.equal(dividendIncomeTotal(receipts,'2026-01-03','USD'),20);
+ assert.equal(incomeReceivedTotal([{...coupon,usdRateBrl:null}],'2026-01-03','USD'),null);
+ assert.deepEqual(['DIVIDEND','COUPON','DEPOSIT','WITHDRAWAL','EXCHANGE','TAX_FEE','REDEMPTION'].map(isCashIncome),[true,true,false,false,false,false,false]);
+ assert.equal(coupon.kind,'COUPON','Presentation grouping never rewrites the ledger kind.');
+});

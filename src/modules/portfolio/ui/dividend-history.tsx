@@ -1,4 +1,5 @@
 "use client";
+import {incomeReceivedTotal} from "../domain/dividends";
 import { useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
@@ -25,13 +26,13 @@ export function DividendActionButtons({ record, actions }: { record: EditableDiv
 
   return <span className="flex justify-end"><button aria-label={tr("Edit dividend")} className={iconClass} onClick={() => actions.onEdit(record)}><PencilSimpleIcon size={14} weight="bold" aria-hidden="true" className="text-foreground"/></button><button aria-label={tr("Delete dividend")} className={`${iconClass} text-destructive hover:text-destructive`} onClick={() => actions.onRemove(record)}><TrashIcon size={14} aria-hidden="true" className="text-destructive"/></button></span>;
 }
-export function DividendTotal({ rows, stretch=false,labelCurrency=true }: { rows: CashRow[]; stretch?:boolean;labelCurrency?:boolean }) {
+export function DividendTotal({ rows, stretch=false,labelCurrency=true,includeCoupons=false }: { rows: CashRow[]; stretch?:boolean;labelCurrency?:boolean;includeCoupons?:boolean }) {
  const { formatCurrency } = useFormatters();
 
  const tr = useT();
 
-  const currency = useReportingCurrency(), total = dividendIncomeTotal(rows.map(row => row.payment), new Date().toISOString().slice(0, 10), currency);
-  return <dl className={`${stretch?"w-full min-w-0":"w-fit max-w-full"} rounded-xl border border-border/70 px-3 py-2`}><dt className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground"><SummaryMovementLabel kind="dividend">{labelCurrency?`${tr("Total dividends ·")} ${currency}`:tr("Total Dividends")}</SummaryMovementLabel></dt><dd className="mt-0.5 font-mono text-xs">{total === null ? "—" : formatCurrency(total, currency)}</dd></dl>;
+  const currency = useReportingCurrency(), total = (includeCoupons?incomeReceivedTotal:dividendIncomeTotal)(rows.map(row => row.payment), new Date().toISOString().slice(0, 10), currency);
+  return <dl className={`${stretch?"w-full min-w-0":"w-fit max-w-full"} rounded-xl border border-border/70 px-3 py-2`}><dt className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground"><SummaryMovementLabel kind="dividend">{includeCoupons?tr("Total Income"):labelCurrency?`${tr("Total dividends ·")} ${currency}`:tr("Total Dividends")}</SummaryMovementLabel></dt><dd className="mt-0.5 font-mono text-xs">{total === null ? "—" : formatCurrency(total, currency)}</dd></dl>;
 }
 export function DividendHistory({ rows, assets, renderContent }: { rows: CashRow[]; assets: DividendAsset[]; renderContent?: (actions: DividendRowActions) => ReactNode }) {
  const { formatCurrency } = useFormatters();

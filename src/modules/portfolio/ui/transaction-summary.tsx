@@ -1,4 +1,5 @@
 "use client";
+import {isCashIncome} from "../domain/transaction-groups";
 import {usePositionMoney} from "./position-money-context";
 import {useReportingCurrency} from "./reporting-currency-context";
 import { useT, useIntlLocale } from '@/lib/i18n/provider';
@@ -19,7 +20,7 @@ export function TransactionSummary({category,trades,rows,currency}:{category:Tra
  const tr=useT(),locale=useIntlLocale(),{currency:tradeCurrency}=usePositionMoney(),reportingCurrency=useReportingCurrency();
  const numberFormat=new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2});
  const number=(amount:string)=>numberFormat.format(Number(amount));
- const all=category==='all',dividends=rows.filter(row=>row.kind==='DIVIDEND');
+ const all=category==='all',dividends=rows.filter(row=>isCashIncome(row.kind));
  const conversions=conversionSummary(rows);
  const {enabled}=useCurrencySettings();
  const conversionTotals=CASH_CURRENCIES.filter(code=>enabled.includes(code)&&(currency==='all'||currency===code)).map(code=>conversions.totals.find(total=>total.currency===code)??{currency:code,sold:'0',bought:'0',fees:'0'});
@@ -30,7 +31,7 @@ export function TransactionSummary({category,trades,rows,currency}:{category:Tra
    {codes.map(code=>{const total=cashHistoryTotals(rows,code);return <dl key={code} className={"min-w-0 rounded-xl border border-border/70 px-3 py-2"}><dt className={"mb-1.5 flex items-center gap-2 font-mono text-[11px] font-medium"}><CurrencyIcon compact flag currency={code}/>{code}</dt><div className="grid min-w-0 flex-1 grid-cols-2 gap-3">{[['Deposits',total.deposits.toFixed()],['Withdrawals',total.withdrawals.toFixed()]].map(([label,amount])=><div key={label} className="min-w-0"><dt className="text-[10px] text-muted-foreground"><SummaryMovementLabel kind={label==="Deposits"?"in":"out"}>{tr(label)}</SummaryMovementLabel></dt><dd className="mt-0.5 break-words font-mono text-xs">{number(amount)}</dd></div>)}</div></dl>;})}
   </div></section>:null}
   {all||category==='trades'?<section className={cn("min-w-0",all&&"sm:col-span-2")}><h3 className={title}>{tr('Trades')} · {tradeCurrency}</h3><RecordedTotals compact transactions={trades}/></section>:null}
-  {all||category==='dividends'?<section className="min-w-0"><h3 className={title}>{tr('Dividends')} · {reportingCurrency}</h3><div className={cn('grid gap-2',!all&&'sm:grid-cols-3')}><DividendTotal rows={dividends} stretch labelCurrency={false}/>{!all?<><SummaryCount label={tr('Payments')} value={dividends.length}/><SummaryCount label={tr('Assets')} value={new Set(dividends.map(row=>row.asset?.id).filter(Boolean)).size}/></>:null}</div></section>:null}
+  {all||category==='dividends'?<section className="min-w-0"><h3 className={title}>{tr(dividends.some(row=>row.kind==='COUPON')?'Dividends and Coupons':'Dividends')} · {reportingCurrency}</h3><div className={cn('grid gap-2',!all&&'sm:grid-cols-3')}><DividendTotal rows={dividends} includeCoupons stretch labelCurrency={false}/>{!all?<><SummaryCount label={tr('Payments')} value={dividends.length}/><SummaryCount label={tr('Assets')} value={new Set(dividends.map(row=>row.asset?.id).filter(Boolean)).size}/></>:null}</div></section>:null}
   {enabled.length>1&&(all||category==='conversions')?<section className={cn("min-w-0",all&&"sm:col-span-3")}><h3 className={title}>{tr('Conversions')}</h3><div className={cn('grid gap-2',currencyGrid(conversionTotals.length))}>
    {conversionTotals.map(total=><dl key={total.currency} className={"min-w-0 rounded-xl border border-border/70 px-3 py-2"}><dt className={"mb-1.5 flex items-center gap-2 font-mono text-[11px] font-medium"}><CurrencyIcon compact flag currency={total.currency}/>{total.currency}</dt><div className="grid min-w-0 flex-1 grid-cols-3 gap-2">{[['Sold',total.sold],['Bought',total.bought],['Fees',total.fees]].map(([label,amount])=><div key={label} className="min-w-0"><dt className="text-[10px] text-muted-foreground">{tr(label)}</dt><dd className="mt-0.5 break-words font-mono text-xs">{number(amount)}</dd></div>)}</div></dl>)}
   </div></section>:null}

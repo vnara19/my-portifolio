@@ -2631,5 +2631,21 @@
   "Cash and cryptocurrencies are separate from issuer-country exposure. Fund and pension country exposure requires an underlying holdings breakdown.": "Caixa e criptomoedas ficam separados da exposição por país emissor. Fundos e previdência dependem da composição dos investimentos.",
   "Technology": "Tecnologia",
   "Based on eligible personal contributions already recorded this tax year, not a projection to the annual limit.": "Baseada nas contribuições pessoais elegíveis já registradas neste ano fiscal, sem projetar aportes até o limite anual.",
-  "Full Notes": "Notas Completas"
+  "Full Notes": "Notas Completas",
+  "Contributions This Year": "Aporte no Ano",
+  "Monthly Average": "Média Mensal",
+  "12-Month Average": "Média dos Últimos 12 Meses",
+  "Each point compares annualized return with risk: higher means more return; farther right means larger fluctuations. Uses completed monthly TWR returns in the portfolio currency. All uses each investment’s available history.": "Cada ponto compara retorno anualizado e risco: mais alto indica maior retorno; mais à direita, maiores oscilações. Usa retornos TWR de meses completos na moeda da carteira. Todos considera o histórico disponível de cada investimento.",
+  "Shows how far each investment has fallen from its highest value in the selected period. Zero means it is at its peak; more negative values mean a larger fall. Uses TWR in the portfolio currency. Hover over the legend for details.": "Mostra a queda em relação ao maior valor no período selecionado. Zero indica que está no pico; valores mais negativos indicam quedas maiores. Usa TWR na moeda da carteira. Passe a seta sobre a legenda para ver os detalhes.",
+  "Shows how much returns fluctuate: higher values mean larger swings, not necessarily losses. The line uses the latest 21 market sessions; the table uses each full period. Values are annualized from TWR returns in the portfolio currency.": "Mostra quanto os retornos oscilam: valores maiores indicam oscilações maiores, não necessariamente perdas. A linha considera os últimos 21 pregões; a tabela, cada período completo. Os valores são anualizados a partir dos retornos TWR na moeda da carteira.",
+  "Compares TWR returns over recent periods in the portfolio currency.": "Compara os retornos TWR em períodos recentes, na moeda da carteira.",
+  "Shows TWR returns for each month and year in the portfolio currency.": "Mostra os retornos TWR de cada mês e ano, na moeda da carteira.",
+  "Shows the cash balance over time, including deposits, withdrawals and payments, converted to the portfolio currency.": "Mostra a evolução do saldo em caixa, incluindo depósitos, saques e pagamentos, convertido para a moeda da carteira.",
+  "Shows accumulated dividends actually received in the selected period, valued at the exchange rate on each payment date. Reinvestment is not assumed.": "Mostra os dividendos efetivamente recebidos no período selecionado, acumulados e convertidos pelo câmbio de cada pagamento. Não presume reinvestimento.",
+  "Maximum drawdown by period, in the portfolio currency. Includes the portfolio, benchmark and all current holdings. A dash means insufficient history.": "Queda máxima por período, na moeda da carteira. Inclui carteira, referência e todas as posições atuais. Um traço indica histórico insuficiente.",
+  "Annualized volatility by full period, in the portfolio currency. Includes the portfolio, benchmark and all current holdings. A dash means insufficient history.": "Volatilidade anualizada por período completo, na moeda da carteira. Inclui carteira, referência e todas as posições atuais. Um traço indica histórico insuficiente.",
+  "Income Received": "Rendimentos Recebidos",
+  "Total Income": "Total de Rendimentos",
+  "Dividends and Coupons": "Dividendos e Cupons",
+  "Dividend or coupon paid in cash, after recorded deductions.": "Dividendo ou cupom recebido em dinheiro, após as deduções registradas."
 }

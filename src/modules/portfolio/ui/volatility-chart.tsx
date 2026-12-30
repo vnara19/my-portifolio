@@ -13,7 +13,6 @@ import type {AssetDrawdownSeries} from '../domain/asset-drawdown';
 import type {TwrObservation} from '../domain/time-weighted-return';
 import type {Sp500Benchmark} from '@/modules/quotes/application/sp500-benchmark';
 
-import {useReportingCurrency} from './reporting-currency-context';
 import {useTouchTooltip} from './use-touch-tooltip';
 import {AnalysisChartControls,AnalysisSummaryTable,type AnalysisView} from './analysis-chart-controls';
 import {AnalysisSeriesLegend,useAnalysisSeriesSelection,useAnalysisBaseSeries} from './analysis-series-legend';
@@ -26,7 +25,7 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
  const tr = useT();
  const ANALYSIS_BASE_SERIES=useAnalysisBaseSeries();
 
- const currency=useReportingCurrency(),touch=useTouchTooltip(),selection=useAnalysisSeriesSelection();
+ const touch=useTouchTooltip(),selection=useAnalysisSeriesSelection();
  const {visible,detailId}=selection;
  const [period,setPeriod]=useState<DrawdownPeriod>('All');
  const [view,setView]=useState<AnalysisView>('Chart');
@@ -68,8 +67,7 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
   return {...entry,current:history.at(-1)?.[key]??null,periodValue:dailyVolatilityForPeriod(returns,asOf,period)[key]};
  },[ANALYSIS_BASE_SERIES,view,detailId,assets,visible,assetDaily,daily,asOf,period]);
  return <section className="premium-panel mt-6 min-w-0 overflow-hidden rounded-[24px] p-5 sm:p-7" aria-label={tr("Volatility")}>
-  <AnalysisChartControls title={tr("Volatility")} help="Annualized volatility in your reporting currency. Lines use 21 market-session TWR returns; the table uses all sessions in each full period. Click a legend item to show or hide its line." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Volatility period"/>
-  <p className="mt-2 text-xs text-muted-foreground">{tr("TWR ·") + " "}{currency}</p>
+  <AnalysisChartControls title={tr("Volatility")} help="Shows how much returns fluctuate: higher values mean larger swings, not necessarily losses. The line uses the latest 21 market sessions; the table uses each full period. Values are annualized from TWR returns in the portfolio currency." view={view} onViewChange={setView} period={period} onPeriodChange={setPeriod} periodLabel="Volatility period"/>
   {view==='Chart' ? <>
    <div className="mt-4 h-[280px] w-full min-w-0 sm:h-[340px]" {...touch.containerProps}>{hasData?<ResponsiveContainer width="100%" height="100%"><LineChart data={points} margin={{left:0,right:8,top:10,bottom:0}}>
     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5"/>
@@ -84,6 +82,6 @@ export function VolatilityChart({observations,benchmark,asOf,assets=[]}:{observa
     <p className="font-medium" style={{color:inspected.color}}>{inspected.id === "portfolio" || inspected.id === "benchmark" ? tr(inspected.name) : inspected.name}</p>
     {inspected.current===null&&inspected.periodValue===null?<p className="text-muted-foreground">{tr("Not enough data for this period.")}</p>:<div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-muted-foreground"><p>{tr("Volatility at Period End:") + " "}<span className="font-mono">{pct(inspected.current)}</span></p><p>{tr("Period Volatility:") + " "}<span className="font-mono">{pct(inspected.periodValue)}</span></p></div>}
    </div>:null}
-  </> : <AnalysisSummaryTable caption={`Annualized daily volatility in ${currency} for each full calendar period. Includes Portfolio, the selected benchmark and every current holding, regardless of chart selection. A dash means insufficient history.`} rows={summaries}/>}
+  </> : <AnalysisSummaryTable caption={tr("Annualized volatility by full period, in the portfolio currency. Includes the portfolio, benchmark and all current holdings. A dash means insufficient history.")} rows={summaries}/>}
  </section>;
 }

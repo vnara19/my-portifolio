@@ -343,3 +343,22 @@ Trades, dividends and pension rows do not expose unsupported notes. Stored notes
 and internal accounting/import markers are preserved.
 
 The notes control expands note text; it never hides the Notes column.
+
+### Chart help and transaction entry (30 December 2026)
+
+Portfolio Value uses denser horizontal grid lines; Performance retains its existing
+linear segments and actual available observations. Class stacks now assign Cash,
+Pension and Commodities distinct colors rather than sharing a fallback. Currency
+colors and allocation-ring colors are unchanged. Funding summaries use title case,
+with no repeated currency subtitle. Analysis help is a discreet 16px information
+button; Cash and Dividends include it. TWR/currency methodology belongs in the
+localized help, not a standalone subtitle below every chart title.
+
+Add > Pension has Contribute, New plan, Update balance, Withdrawal and Plan fee.
+Choosing an action opens that form directly. Notes are offered only for cash
+Deposit, Withdrawal, Taxes and Fees, and Conversion. Only Cash and Conversions
+show the Notes column; All, Trades, Splits and Dividends do not. No expand-notes
+control remains. Existing saved notes/import metadata are preserved. Coupons are
+grouped with received dividends in transaction navigation, retaining their Coupon
+movement label and original ledger entries. Truncated transaction identities use
+the same full-name tooltip as holdings, without an underline.

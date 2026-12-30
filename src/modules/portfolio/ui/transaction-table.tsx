@@ -27,11 +27,11 @@ import {displayMaturityDate} from "../presentation/position-display";
 import { cn } from "@/lib/utils";
 export type TransactionCategory = "all" | "splits" | "trades" | "cash" | "dividends" | "conversions";
 const columns = {
-  all: ["Date","Asset / Currency","Exchange","Movement","Quantity","Fill Price","Commission","Amount","Cash Balance","Notes"],
-  splits: ["Date","Asset","Exchange","Movement","Ratio","Notes"],
+  all: ["Date","Asset / Currency","Exchange","Movement","Quantity","Fill Price","Commission","Amount","Cash Balance"],
+  splits: ["Date","Asset","Exchange","Movement","Ratio"],
   trades: ["Date","Asset","Exchange","Movement","Quantity","Fill Price","Commission","Amount"],
   cash: ["Date","Asset / Currency","Exchange","Movement","Amount","Cash Balance","Notes"],
-  dividends: ["Date","Asset","Exchange","Net Dividend","Cash Balance"],
+  dividends: ["Date","Asset","Exchange","Movement","Income Received","Cash Balance"],
   conversions: ["Date","Sold","Bought","Exchange Rate","Fee","Notes"],
 } satisfies Record<TransactionCategory,string[]>;
 export function TransactionTable({category,trades,cashRows,originals,nativeEntries,tradeBalances,cashActions,dividendActions,removing,onRemoveTrade,onSaved,compact=false}: {
@@ -39,19 +39,19 @@ export function TransactionTable({category,trades,cashRows,originals,nativeEntri
   tradeBalances?:CashPanelData["tradeBalances"]; cashActions:CashRowActions; dividendActions:DividendRowActions; removing:boolean;
   onRemoveTrade:(entry:PositionTransactionView)=>void; onSaved:(result:EditActionResult)=>void; compact?:boolean;
 }) {
-  const tr=useT(),[fullNotes,setFullNotes]=useState(false);
+  const tr=useT();
   const shownColumns=columns[category];
   const rows=[...trades.map(trade=>({id:`trade:${trade.id}`,day:trade.occurredOn,trade,cash:null as CashRow|null})),...transactionCashRows(cashRows).map(cash=>({id:cash.id,day:cash.day,cash,trade:null as PositionTransactionView|null}))].sort((a,b)=>b.day.localeCompare(a.day)||b.id.localeCompare(a.id));
   const originalMap=new Map(originals.map(entry=>[entry.id,entry])),nativeMap=new Map(nativeEntries.map(entry=>[entry.id,entry]));
-  return <>{shownColumns.includes("Notes")?<label className="mb-2 flex items-center justify-end gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={fullNotes} onChange={event=>setFullNotes(event.target.checked)}/>{tr("Full Notes")}</label>:null}<div className={cn("overflow-x-auto overscroll-auto",compact&&"max-h-[420px] overflow-y-auto")} tabIndex={compact?0:undefined} aria-label={compact?tr("Transactions"):undefined}>
+  return <><div className={cn("overflow-x-auto overscroll-auto",compact&&"max-h-[420px] overflow-y-auto")} tabIndex={compact?0:undefined} aria-label={compact?tr("Transactions"):undefined}>
     <table className={cn("mobile-record-table transaction-record-table w-full min-w-[600px] border-collapse text-left text-xs","sm:text-[11px]")} data-testid="workspace-transactions"><thead className="sticky top-0 z-10 bg-card text-muted-foreground"><tr>{shownColumns.map(label=><th key={label} title={tr(TRANSACTION_COLUMN_HELP[label])} className={cn("px-2 py-3 font-medium",label==="Date"&&"w-28 min-w-28 text-left",label!=="Date"?"sm:px-2 sm:whitespace-nowrap":"whitespace-nowrap",!["Date","Asset","Asset / Currency","Movement","Notes"].includes(label)&&"text-right")}>{tr(label)}</th>)}<th className="w-9 px-2"><span className="sr-only">{tr("Actions")}</span></th></tr></thead><tbody>
-      {rows.map(row=><TransactionTableRow key={row.id} category={category} fullNotes={fullNotes} trade={row.trade} cash={row.cash} original={row.trade?originalMap.get(row.trade.id):undefined} native={row.trade?nativeMap.get(row.trade.id):undefined} balance={row.trade?tradeBalances?.[row.trade.id]:undefined} cashRows={cashRows} cashActions={cashActions} dividendActions={dividendActions} removing={removing} onRemoveTrade={onRemoveTrade} onSaved={onSaved}/>)}
+      {rows.map(row=><TransactionTableRow key={row.id} category={category} trade={row.trade} cash={row.cash} original={row.trade?originalMap.get(row.trade.id):undefined} native={row.trade?nativeMap.get(row.trade.id):undefined} balance={row.trade?tradeBalances?.[row.trade.id]:undefined} cashRows={cashRows} cashActions={cashActions} dividendActions={dividendActions} removing={removing} onRemoveTrade={onRemoveTrade} onSaved={onSaved}/>)}
       {!rows.length?<tr><td colSpan={shownColumns.length+1} className="px-5 py-8 text-center text-muted-foreground">{tr("No transactions recorded.")}</td></tr>:null}
     </tbody></table>
   </div></>;
 }
-function TransactionTableRow({category,fullNotes,trade:t,cash:c,original,native,balance,cashRows,cashActions,dividendActions,removing,onRemoveTrade,onSaved}: {
-  category:TransactionCategory;fullNotes:boolean; trade:PositionTransactionView|null; cash:CashRow|null; original?:PositionTransactionView; native?:PositionTransactionView;
+function TransactionTableRow({category,trade:t,cash:c,original,native,balance,cashRows,cashActions,dividendActions,removing,onRemoveTrade,onSaved}: {
+  category:TransactionCategory; trade:PositionTransactionView|null; cash:CashRow|null; original?:PositionTransactionView; native?:PositionTransactionView;
   balance?:{currency:"USD"|"EUR"|"BRL";balance:string};cashRows:CashRow[];cashActions:CashRowActions;dividendActions:DividendRowActions;removing:boolean;onRemoveTrade:(entry:PositionTransactionView)=>void;onSaved:(result:EditActionResult)=>void;
 }) {
   const tr=useT(), {formatCurrency,formatUnitPrice}=useFormatters(),intl=useIntlLocale(),[busy,setBusy]=useState(false),[pensionDelete,setPensionDelete]=useState(false);
@@ -64,7 +64,7 @@ function TransactionTableRow({category,fullNotes,trade:t,cash:c,original,native,
   const quantity=exact?.quantity??(t?.bondPurchase?String(Number(t.bondPurchase.faceAmount)/Number(t.bondPurchase.faceValuePerBond??1000)):t?.fixedIncomePurchase?.quantity??(t?.quoteSymbol?String(t.quantity):null));
   const nativeTotal=exact?.amount??t?.bondPurchase?.totalPaid??(native&&!native.moneyUnavailable?String(Math.abs(native.amountBrl)):null);
   const price=exact?.price??((t?.bondPurchase||t?.fixedIncomePurchase)&&quantity&&nativeTotal?cashDecimal(nativeTotal).div(quantity).toFixed():native&&!native.moneyUnavailable&&native.unitPriceBrl!==null?String(native.unitPriceBrl):null);
-  const allowsNote=Boolean(split)||Boolean(c&&["DEPOSIT","WITHDRAWAL","TAX_FEE","EXCHANGE"].includes(c.kind));
+  const allowsNote=Boolean(c&&["DEPOSIT","WITHDRAWAL","TAX_FEE","EXCHANGE"].includes(c.kind));
   const note=allowsNote?(t?tradeUserNote(t.note):c?.note??""):"";
   const perform=async(action:()=>Promise<EditActionResult>)=>{setBusy(true);try{return await action();}finally{setBusy(false);}};
   const saveTrade=(field:TradeCell)=>(value:string)=>perform(async()=>{
@@ -94,7 +94,7 @@ function TransactionTableRow({category,fullNotes,trade:t,cash:c,original,native,
         return cell(label,fee,money(fee,code),exact&&editable?saveTrade("commission"):c?.kind==="EXCHANGE"?saveMoney?.("fee"):undefined);
       }
       case "Amount":
-        if(pension)return cell(label,pension.amount,money(pension.amount,"EUR"),saveTrade("amount")); if(split)return "—";case "Net Dividend": {
+        if(pension)return cell(label,pension.amount,money(pension.amount,"EUR"),saveTrade("amount")); if(split)return "—";case "Income Received":case "Net Dividend": {
         if(t)return cell(label,nativeTotal,money(nativeTotal),editable?saveTrade("amount"):undefined);
         if(c?.kind==="EXCHANGE"&&c.edit)return <span className="inline-grid gap-0">{cell("Sold",c.edit.amount,money(c.edit.amount),saveMoney?.("amount"))}{cell("Bought",c.edit.toAmount??null,money(c.edit.toAmount??null,c.edit.toCurrency),saveMoney?.("toAmount"))}</span>;
         return cell(label,c?.edit?.amount??c?.dividend?.amount??c?.amount??null,formatCurrency(Number(c!.amount),currency,true),saveMoney?.("amount"));
@@ -104,7 +104,7 @@ function TransactionTableRow({category,fullNotes,trade:t,cash:c,original,native,
         if(c?.kind==="EXCHANGE"&&c.edit)return <span className="inline-grid gap-0">{cashRows.filter(leg=>leg.id.startsWith(`cash:${c.edit!.id}:`)&&!leg.id.endsWith(":fee")).map(leg=><span key={leg.id}>{formatCurrency(Number(cashRows.find(fee=>fee.id===`cash:${c.edit!.id}:fee`&&fee.currency===leg.currency)?.balance??leg.balance),leg.currency)}</span>)}</span>;
         return money(c!.balance);
       }
-      case "Notes": if(!allowsNote)return null;return cell(label,note,<span title={note||undefined} className={cn("block max-w-64",fullNotes?"whitespace-normal break-words":"truncate")}>{note||"—"}</span>,split?undefined:saveMoney?.("note"),"text");
+      case "Notes": if(!allowsNote)return null;return cell(label,note,<span title={note||undefined} className="block max-w-64 truncate">{note||"—"}</span>,split?undefined:saveMoney?.("note"),"text");
       case "Sold": return <span className="inline-flex items-center gap-2"><CurrencyIcon compact flag currency={currency}/>{cell(label,c!.edit!.amount,money(c!.edit!.amount),saveMoney?.("amount"))}</span>;
       case "Bought": return <span className="inline-flex items-center gap-2"><CurrencyIcon compact flag currency={c!.edit!.toCurrency!}/>{cell(label,c!.edit!.toAmount!,money(c!.edit!.toAmount!,c!.edit!.toCurrency),saveMoney?.("toAmount"))}</span>;
       case "Exchange Rate": return c?.edit?.toAmount&&cashDecimal(c.edit.amount).gt(0)?`1 ${currency} = ${cashDecimal(c.edit.toAmount).div(c.edit.amount).toDecimalPlaces(6).toFixed()} ${c.edit.toCurrency}`:"—";

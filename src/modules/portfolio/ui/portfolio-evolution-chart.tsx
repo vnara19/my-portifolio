@@ -29,7 +29,7 @@ const MODES: {key:Mode;label:string}[] = [
 const PURPLE="#a66bd4";
 const TEAL="#12b5a5";
 // These stacked views use the workspace palette without changing category colors elsewhere.
-const STACK_COLORS:Record<string,string>={"Fixed Income":"#12b5a5",Equities:"#5596d6",Cryptocurrency:"#a58bd4",Commodities:"#91aaa5","Cash Account":"#65c5cc",BRL:"#12b5a5",USD:"#5596d6",EUR:"#a58bd4",BTC:"#91aaa5"};
+const STACK_COLORS:Record<string,string>={"Fixed Income":"#12b5a5",Equities:"#5596d6",Cryptocurrency:"#a58bd4",Commodities:"#ed84ad",Cash:"#56b4e9",Pension:"#ffc62f","Cash Account":"#65c5cc",BRL:"#12b5a5",USD:"#5596d6",EUR:"#a58bd4",BTC:"#91aaa5"};
 const stackColor=(key:string)=>STACK_COLORS[englishLabel(key)]??"#91aaa5";
 
 export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,classLabels,currencyLabels,observations=[],returnObservations=observations,benchmark={points:[],source:"S&P 500",available:false}}:{
@@ -106,7 +106,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
           <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4"/>
           {isPerformance ? <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.85} strokeWidth={1.5}/> : null}
           <XAxis dataKey="day" tickFormatter={day=>formatChartMonth(new Date(day).toISOString(),intl)} axisLine={false} tickLine={false} minTickGap={28} tick={{fill:"var(--muted-foreground)",fontSize:10}}/>
-          <YAxis tickCount={10} minTickGap={16} orientation="right" width={70} axisLine={false} tickLine={false} tick={{fill:"var(--muted-foreground)",fontSize:10}} tickFormatter={v=>isPerformance?`${v}%`:new Intl.NumberFormat(intl,{style:"currency",currency,notation:"compact",maximumFractionDigits:0}).format(v)}/>
+          <YAxis tickCount={mode==="value"?13:10} interval={mode==="value"?0:undefined} minTickGap={16} orientation="right" width={70} axisLine={false} tickLine={false} tick={{fill:"var(--muted-foreground)",fontSize:10}} tickFormatter={v=>isPerformance?`${v}%`:new Intl.NumberFormat(intl,{style:"currency",currency,notation:"compact",maximumFractionDigits:mode==="value"?1:0}).format(v)}/>
           <Tooltip cursor={{stroke:"var(--muted-foreground)",strokeDasharray:"3 3"}} content={({active,payload})=>{
             if(!active||!payload?.length)return null;
             const point=payload[0]?.payload as typeof data[number];

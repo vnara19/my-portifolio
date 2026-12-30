@@ -1,3 +1,4 @@
+import {isCashIncome} from "./transaction-groups";
 import { z } from "zod";
 import { cashDecimal, CASH_CURRENCIES, type CashCurrency } from "./cash-ledger";
 export const dividendInput = z.object({ assetId: z.string().uuid(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(day => Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day && day <= new Date().toISOString().slice(0, 10), "Enter a valid payment date no later than today."), currency: z.enum(CASH_CURRENCIES), amount: z.string().max(48).refine(value => { try { return cashDecimal(value).gt(0); } catch { return false; } }, "Enter the positive net amount received."), note: z.string().trim().max(128).default(""), requestId: z.string().uuid() });
@@ -16,7 +17,11 @@ export function dividendUserNote(note: string | null) {
 export type DividendPayment = { kind: string; day: string; currency: CashCurrency; amount: string; fxBrl: string; usdRateBrl: string | null; eurRateBrl: string | null };
 /** Income is valued once at receipt FX. Later cash FX belongs to cash P&L. */
 export function dividendReceivedAmount(payment: DividendPayment, target: CashCurrency) {
-  if (payment.kind !== "DIVIDEND") return cashDecimal("0");
+  return payment.kind === "DIVIDEND" ? incomeReceivedAmount(payment,target) : cashDecimal("0");
+}
+/** Received dividends and coupons share the same dated payment-FX convention. */
+export function incomeReceivedAmount(payment: DividendPayment, target: CashCurrency) {
+  if (!isCashIncome(payment.kind)) return cashDecimal("0");
   if (payment.currency === target) return cashDecimal(payment.amount);
   const divisor = target === "BRL" ? "1" : target === "USD" ? payment.usdRateBrl : payment.eurRateBrl;
   if (!divisor || !cashDecimal(divisor).gt(0) || !cashDecimal(payment.fxBrl).gt(0)) return null;
@@ -30,4 +35,10 @@ export function dividendIncomeTotal(payments: DividendPayment[], on: string, tar
     sum = sum.plus(amount);
   }
   return sum.toNumber();
+}
+
+export function incomeReceivedTotal(payments:DividendPayment[],on:string,target:CashCurrency):number|null{
+ let sum=cashDecimal("0");
+ for(const payment of payments)if(isCashIncome(payment.kind)&&payment.day<=on){const amount=incomeReceivedAmount(payment,target);if(amount===null)return null;sum=sum.plus(amount);}
+ return sum.toNumber();
 }
