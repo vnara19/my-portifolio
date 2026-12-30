@@ -1,5 +1,5 @@
-/** Quotes also needed by the Overview reference strip, independent of holdings. */
-export const REQUIRED_REFERENCE_QUOTES = ["USD", "EUR", "BTC"] as const;
+/** FX references required by multi-currency valuation, independent of holdings. */
+export const REQUIRED_REFERENCE_QUOTES = ["USD", "EUR"] as const;
 
 /** A sold-out holding retains its history but no longer requires live repricing. */
 export const activeQuotePositionWhere = { quantity: { gt: 0 } } as const;

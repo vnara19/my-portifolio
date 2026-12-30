@@ -161,7 +161,7 @@ test("navigation refresh only fetches due owned symbols and skips maintenance", 
   const result = await syncQuotes({
     prisma: fixture.prisma, now: new Date("2026-10-04T15:00:00Z"), symbols: [identity.symbol], currentOnly: true,
     fetchQuotes: async requests => { requested.push(...requests.map(r => r.symbol)); return [{ symbol: identity.symbol, provider: "tesouro", status: "SUCCESS", valueBrl: 1479.25, quoteDate: "2026-10-02" }]; },
-    loadHistory: forbidden, fetchSelicRate: forbidden, fetchCdiRates: forbidden,
+    loadHistory: forbidden, fetchCdiRates: forbidden,
   });
   assert.equal(result.state, "done");
   assert.deepEqual(requested, [identity.symbol]);
@@ -249,7 +249,7 @@ test("navigation can backfill a new Treasury's history without global maintenanc
  const result=await syncQuotes({prisma:fixture.prisma,now:new Date("2026-10-04T15:00:00Z"),symbols:[identity.symbol],currentOnly:true,treasuryHistory:true,
  fetchQuotes:async()=>[{symbol:identity.symbol,provider:"tesouro",status:"SUCCESS",valueBrl:1479.25,quoteDate:"2026-10-02"}],
  loadHistory:async(_db,target)=>{assert.equal(target.instrumentType,"TESOURO");loaded=true;return {provider:"tesouro",inserted:200};},
- fetchSelicRate:async()=>{throw new Error("Unexpected maintenance");},fetchCdiRates:async()=>{throw new Error("Unexpected maintenance");}});
+ fetchCdiRates:async()=>{throw new Error("Unexpected maintenance");}});
  assert.equal(loaded,true);
  assert.equal(result.state,"done");
  if(result.state==="done")assert.equal(result.histories[0].status,"SUCCESS");

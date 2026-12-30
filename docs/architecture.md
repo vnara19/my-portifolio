@@ -2227,3 +2227,15 @@ padding only on phones. Currency remains available in chart details; mobile axes
 omit repeated currency prefixes. No observations, formulas, palettes or allocation
 ring geometry change. Sector refresh retains the rendered allocation while loading;
 one help control contains coverage information and required source attribution.
+
+
+## Registration and mobile density review (30 December 2026)
+
+Registration guides Account, Preferences and Portfolio before submitting one atomic
+account/initial-portfolio creation. Benchmark is validated with enabled currencies.
+The optional financial profile remains account-wide. Mobile records use tighter
+label/value spacing; navigation stays centered and portfolio reference fields align.
+Allocation has no coverage help icon; required source attribution remains a text link.
+The retired market strip no longer forces BTC or Selic target polling. Financial
+valuation references remain unchanged. See [security review](security-review-2026-12-30.md)
+for verified boundaries, dependency fixes and remaining release decisions.

@@ -1,5 +1,4 @@
 "use client";
-import {RiskHelp} from "./risk-help";
 import { useFormatters } from "@/lib/i18n/formatters";
 
 import { useT } from "@/lib/i18n/provider";
@@ -114,7 +113,7 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
   const tooltipAnchor=activeSlice?point(activeSlice.middle,165):null;
   const activate=(row:DistributionRow)=>setHover(row.key);
   return <section id="alocacao" aria-labelledby="distribution-title" className="premium-panel mt-6 scroll-mt-32 rounded-[24px] p-5 sm:p-7">
-    <div className="flex items-center gap-2"><h2 id="distribution-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Portfolio Distribution")}</h2>{view==="countries"||view==="sectors"||((publicView)&&(incomeView?publicDistribution.incomeSources:publicDistribution.countrySources).some(source=>source.url?.startsWith("https://tickerinside.com/")))?<RiskHelp compact name={tr("Portfolio Distribution")}><p>{tr(view==="countries"?"Cash and cryptocurrencies are separate from issuer-country exposure. Fund and pension country exposure requires an underlying holdings breakdown.":view==="sectors"?"Prices do not identify sectors. Fund and pension sectors require a published holdings breakdown; missing data remains unavailable.":"Allocation data: TickerInside · CC BY 4.0")}</p>{(view==="sectors"||incomeView?publicDistribution.incomeSources:publicDistribution.countrySources).some(source=>source.url?.startsWith("https://tickerinside.com/"))?<a href="https://tickerinside.com/api/" target="_blank" rel="noreferrer" className="mt-2 inline-block text-primary underline">{tr("Allocation data: TickerInside · CC BY 4.0")}</a>:null}</RiskHelp>:null}
+    <div className="flex items-center gap-2"><h2 id="distribution-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Portfolio Distribution")}</h2>
     </div>
     {view==="sectors"&&sectorLoading?<span role="status" className="sr-only">{tr("Updating sector data…")}</span>:null}
     <div role="group" aria-label={tr("Distribution view")} className="mt-5 flex flex-wrap gap-1">
@@ -152,7 +151,7 @@ export function PortfolioDistributionPanel({data,asOf}:{data:PortfolioDistributi
       </div>
     </div>}
 
-  </section>;
+  {(publicView||view==="sectors")&&(view==="sectors"||incomeView?publicDistribution.incomeSources:publicDistribution.countrySources).some(source=>source.url?.startsWith("https://tickerinside.com/"))?<p className="mt-3 text-[10px] text-muted-foreground"><a href="https://tickerinside.com/api/" target="_blank" rel="noreferrer" className="hover:underline">{tr("Allocation data: TickerInside · CC BY 4.0")}</a></p>:null}</section>;
 }
 
 function DistributionLabel({ row, angle, displayName }: { row: DistributionRow; angle: number; displayName: string }) {

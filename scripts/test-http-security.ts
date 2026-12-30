@@ -17,7 +17,7 @@ async function main(){
   const oversize=await fetch(`${origin}/api/auth/sign-in/email`,{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify({email:"test@portfolio.invalid",password:"x".repeat(20000)})});assert.equal(oversize.status,413);
   const email=`security-${randomUUID()}@portfolio.invalid`,password=`Secure!9${randomUUID()}`;
   const foreign=await fetch(`${origin}/api/auth/sign-in/email`,{method:"POST",headers:{origin:"https://attacker.invalid","content-type":"application/json"},body:JSON.stringify({email,password})});assert.equal(foreign.status,403);
-  const signup=await fetch(`${origin}/api/auth/sign-up/email`,{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify({name:"Isolated HTTP security",email,password})});assert.equal(signup.status,200);
+  const signup=await fetch(`${origin}/api/auth/sign-up/email`,{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify({name:"Isolated HTTP security",portfolioName:"HTTP fixture",reportingCurrency:"EUR",enabledCurrencies:["EUR","USD"],benchmark:"SP500",riskFreeRate:2,email,password})});assert.equal(signup.status,200);
   const login=await fetch(`${origin}/api/auth/sign-in/email`,{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify({email,password})});assert.equal(login.status,200);
   const cookies=login.headers.getSetCookie();assert.ok(cookies.some(c=>/HttpOnly/i.test(c)&&/Secure/i.test(c)&&/SameSite=Lax/i.test(c)));
   const cookie=cookies.map(c=>c.split(';')[0]).join('; ');

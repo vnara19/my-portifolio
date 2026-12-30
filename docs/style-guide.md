@@ -367,3 +367,13 @@ The Risks > Edit Rate shortcut opens the same Edit Portfolio dialog as the heade
 portfolio menu, including its existing ownership and unsaved-change checks; it does
 not navigate to account settings. Chart help describes meaning briefly. Detailed
 window and calculation conventions remain in the methodology documentation.
+
+
+### Current phone record behavior (30 December 2026)
+
+Holding expansion is supported and appears immediately below its identity on phones;
+this supersedes the earlier no-expansion description. Keep selected metrics visible
+in a compact grid with natural label height. Transaction records use compact gaps,
+a single-line date, and adjacent editable values. Primary icon navigation is centered
+on the viewport; year capsules have reduced vertical padding. Portfolio benchmark
+and annual risk-free-rate controls align and use small explanatory help buttons.

@@ -63,7 +63,7 @@ export async function AppShell({ active, months, selectedMonth, context, perform
               <div className="flex min-w-0 items-center gap-1 justify-self-start"><Link prefetch={false} href="/" aria-label={tr("My Portfolio")} className="brand-mark grid size-7 shrink-0 place-items-center rounded-xl text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9"><ChartDonutIcon aria-hidden size={18} weight="bold"/></Link><PortfolioSwitcher current={{id:portfolio.id,name:portfolio.name}} portfolios={portfolios} settings={{reportingCurrency,enabledCurrencies:currencySettings.enabled,locked:currencySettings.locked,benchmark:portfolio.benchmark,riskFreeRate:Number(portfolio.riskFreeRate)}}/></div>
             )}
 
-            <div className="min-w-0 overflow-x-auto [scrollbar-width:none] col-start-2 row-start-1 justify-self-center [&::-webkit-scrollbar]:hidden">
+            <div className="app-header-navigation min-w-0 overflow-x-auto [scrollbar-width:none] col-start-2 row-start-1 justify-self-center [&::-webkit-scrollbar]:hidden">
               <MainTabs active={active} />
             </div>
 

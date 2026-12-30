@@ -69,7 +69,7 @@ function createAuth() {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === "/update-user" && ctx.body && ["financialAge","financialEarnings","financialCurrency","financialYear","financialRevision","portfolioName", "locale", "reportingCurrency", "enabledCurrencies", "riskFreeRate"].some(field => field in ctx.body)) throw new APIError("FORBIDDEN", { message: "Change portfolio preferences in Settings." });
+        if (ctx.path === "/update-user" && ctx.body && ["financialAge","financialEarnings","financialCurrency","financialYear","financialRevision","portfolioName", "benchmark", "locale", "reportingCurrency", "enabledCurrencies", "riskFreeRate"].some(field => field in ctx.body)) throw new APIError("FORBIDDEN", { message: "Change portfolio preferences in Settings." });
         if (["/account-email", "/change-email"].includes(ctx.path) || ctx.path === "/update-user" && ctx.body && "email" in ctx.body) {
           throw new APIError("FORBIDDEN", { message: "The account email cannot be changed." });
         }
@@ -120,6 +120,7 @@ function createAuth() {
       financialCurrency:{type:"string",required:false,input:true},
       financialYear:{type:"number",required:false,input:false},
       financialRevision:{type:"string",required:false,input:false},
+      benchmark: {type:"string",required:false,input:true},
       portfolioName: {type:"string",required:false,input:true},
       locale: { type: "string", required: false, input: true },
       reportingCurrency: { type: "string", required: false, input: true },

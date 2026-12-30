@@ -34,8 +34,7 @@ import {
 import { describeProviderError } from "@/modules/quotes/infrastructure/http";
 import { isTreasuryDay } from "@/modules/quotes/domain/treasury";
 import { syncCdi, type CdiRatesFetcher, type CdiReport } from "@/modules/portfolio/application/cdi-positions";
-import { syncSelicReference, type SelicSyncReport } from "@/modules/quotes/application/selic-reference";
-import type { SelicFetcher } from "@/modules/quotes/infrastructure/bcb-selic";
+import { type SelicSyncReport } from "@/modules/quotes/application/selic-reference";
 import { refreshRecentDailyCloses } from "./recent-daily-closes";
 
 
@@ -92,7 +91,6 @@ export async function syncQuotes({
   loadHistory = loadSymbolHistory,
   configuration = getQuoteProviderConfiguration(),
   prisma = getPrismaClient(),
-  fetchSelicRate,
   fetchCdiRates,
   symbols,
   currentOnly = false,
@@ -103,7 +101,6 @@ export async function syncQuotes({
   loadHistory?: HistoryLoader;
   configuration?: QuoteProviderConfiguration;
   prisma?: PrismaClient | null;
-  fetchSelicRate?: SelicFetcher;
   fetchCdiRates?: CdiRatesFetcher;
   /** Trusted server-side scope. Browser requests cannot supply arbitrary provider symbols. */
   symbols?: string[];
@@ -121,12 +118,6 @@ export async function syncQuotes({
   const claim = await claimRun(prisma, now, today, currentMonth, symbols, currentOnly, treasuryHistory);
 
 
-  const runSelic = () =>
-    syncSelicReference(prisma, { now, ...(fetchSelicRate ? { fetchRate: fetchSelicRate } : {}) }).catch(
-      (error: unknown): SelicSyncReport => ({ state: "failed", observedOn: null, message: describeProviderError(error).message }),
-    );
-
-
   const runCdi = () =>
     syncCdi(prisma, { now, ...(fetchCdiRates ? { fetchRates: fetchCdiRates } : {}) }).catch(
       (error: unknown): CdiReport => ({
@@ -137,7 +128,7 @@ export async function syncQuotes({
     );
 
   if (claim.state === "idle") {
-    return currentOnly ? { state: "idle" } : { state: "idle", selic: await runSelic(), cdi: await runCdi() };
+    return currentOnly ? { state: "idle" } : { state: "idle", cdi: await runCdi() };
   }
 
   if (claim.state !== "claimed") {
@@ -236,7 +227,6 @@ export async function syncQuotes({
   outcome.closes = await refreshRecentDailyCloses(prisma, claim.quoteSymbols, clock()).catch(() => ({ updated: 0, failed: claim.quoteSymbols.map(s => s.symbol) }));
 
   if (!currentOnly) {
-    outcome.selic = await runSelic();
     outcome.cdi = await runCdi();
   }
 

@@ -2654,5 +2654,12 @@
   "Shows how much returns fluctuate, expressed on an annual scale. Higher values mean larger swings, not necessarily losses.": "Mostra quanto os retornos oscilam, em escala anual. Valores maiores indicam oscilações maiores, não necessariamente perdas.",
   "Updating sector data…": "Atualizando setores…",
   "Risk (%)": "Risco (%)",
-  "Return (%)": "Retorno (%)"
+  "Return (%)": "Retorno (%)",
+  "Registration steps": "Etapas do Cadastro",
+  "Account": "Conta",
+  "Preferences": "Preferências",
+  "Risk-Free Rate (%/yr)": "Taxa Livre de Risco (% a.a.)",
+  "A reference used to compare your portfolio’s performance.": "Uma referência para comparar o desempenho da sua carteira.",
+  "Annual return used as the low-risk reference for risk comparisons.": "Retorno anual usado como referência de baixo risco nas comparações de risco.",
+  "You can change your account preferences in Settings and portfolio preferences in Edit Portfolio.": "Você pode alterar suas preferências em Configurações e as da carteira em Editar Portfólio."
 }

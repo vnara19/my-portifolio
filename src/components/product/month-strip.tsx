@@ -75,8 +75,8 @@ const strip = tv({
 
 const yearCapsule = tv({
   slots: {
-    root: "flex items-center rounded-xl border bg-card/70 p-[3px] transition-colors duration-150",
-    year: "flex h-10 shrink-0 touch-manipulation flex-col items-center justify-center rounded-lg px-2 font-mono text-[11px] tracking-[0.06em] outline-none transition-colors duration-150 select-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:h-8 pointer-coarse:h-11",
+    root: "flex items-center rounded-xl border bg-card/70 p-px transition-colors duration-150",
+    year: "flex h-8 shrink-0 touch-manipulation flex-col items-center justify-center rounded-lg px-2 font-mono text-[11px] tracking-[0.06em] outline-none transition-colors duration-150 select-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:h-8 pointer-coarse:h-9",
     months: "flex w-max shrink-0 items-center gap-0.5 py-[3px] pr-0.5 pl-1 pointer-coarse:gap-1",
   },
   variants: {

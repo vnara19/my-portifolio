@@ -26,3 +26,13 @@ test('optional annual profile accepts only a complete profile in an enabled curr
 });
 
 test('account income fields are excluded from authentication claims',()=>{assert.deepEqual(tokenUserProfile({id:'owner',name:'Name',email:'owner@example.invalid',financialAge:35,financialEarnings:'60000',financialCurrency:'EUR',financialYear:2026,financialRevision:'revision'}),{id:'owner',name:'Name',email:'owner@example.invalid'});});
+
+
+test('registration validates benchmark selection against enabled currencies',()=>{
+ const base={reportingCurrency:'EUR',enabledCurrencies:['EUR','USD'],riskFreeRate:2};
+ assert.equal(registrationPreferences.parse(base).benchmark,'SP500');
+ assert.equal(registrationPreferences.parse({...base,benchmark:'USD'}).benchmark,'USD');
+ assert.equal(registrationPreferences.safeParse({...base,benchmark:'CDI'}).success,false);
+ assert.equal(registrationPreferences.safeParse({...base,benchmark:'unknown'}).success,false);
+ assert.equal(registrationPreferences.parse({...base,enabledCurrencies:['EUR','USD','BRL'],benchmark:'CDI'}).benchmark,'CDI');
+});

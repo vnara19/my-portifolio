@@ -68,3 +68,6 @@ next-env.d.ts
 
 # Local code knowledge graph; never include private graph output in releases.
 /graphify-out/
+
+# Original personal workbook remains local, never part of future commits.
+/raw_file/*.xlsm
