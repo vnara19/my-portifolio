@@ -2269,3 +2269,9 @@ separate table borders. Holdings expansion renders a separate row at every width
 with a bounded nested scroll region independent of the selected holdings columns.
 CompactAssetName supports ticker-only phone identities while retaining full names
 in tooltips. No financial field, persistence contract or provider behavior changes.
+
+CompactAssetName reserves a phone block for the name and a separate maturity
+line, measuring both horizontal clipping and vertical line clamping for tooltips.
+Transaction cash-income identities derive a display ticker only from a listed
+asset and render that ticker before hiding the phone name. Chart header changes
+affect presentation only; period filtering and underlying series are unchanged.

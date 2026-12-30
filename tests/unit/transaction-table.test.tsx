@@ -57,3 +57,8 @@ test('notes stay visible only for cash and conversions, never all, splits or div
  const html=renderToStaticMarkup(<TransactionTable category="splits" trades={[entry]} originals={[entry]} nativeEntries={[entry]} cashRows={[]} cashActions={actions} dividendActions={actions} removing={false} onRemoveTrade={()=>{}} onSaved={()=>{}}/>);
  assert.doesNotMatch(html,/Keep this memo|>Notes</);
 });
+
+test('income rows show the same ticker that replaces their full name on phones',()=>{
+ const html=renderToStaticMarkup(<TransactionTable category="dividends" trades={[]} originals={[]} nativeEntries={[]} cashRows={[{id:'cash:dividend',day:'2026-01-02',currency:'EUR',amount:'10',balance:'20',kind:'DIVIDEND',label:'Dividend',note:null,asset:{symbol:'SAP',name:'SAP SE',assetType:'eu-market',quoteSymbol:'SAP.DE'},sourceTransactionId:null,dividend:null} as never]} cashActions={{onEdit:()=>{},onRemove:()=>{}}} dividendActions={{onEdit:()=>{},onRemove:()=>{}}} removing={false} onRemoveTrade={()=>{}} onSaved={()=>{}}/>);
+ assert.match(html,/>SAP<\/span>/);assert.match(html,/>SAP SE<\/span>/);
+});

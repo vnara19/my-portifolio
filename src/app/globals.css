@@ -697,14 +697,14 @@ table.sr-only {
 .pinned-data-table { border-collapse: separate; border-spacing: 0; }
 .pinned-data-table > :is(thead,tbody) > tr:not([data-record-details]) > :first-child:not([colspan]) {
   position: sticky; left: 0; z-index: 2; background: var(--card);
-  box-shadow: 1px 0 0 var(--border);
+  box-shadow: none;
 }
 .pinned-data-table > thead > tr > :first-child { z-index: 12; }
 .pinned-data-table th, .pinned-data-table td { white-space: nowrap; }
 .holdings-record-table > tbody > tr[data-record-details] > td { border-top: 1px solid var(--border); }
 .transaction-record-table { table-layout: auto; }
 .transaction-record-table > :is(thead,tbody) > tr > :first-child { width: 210px; min-width: 210px; max-width: 210px; }
-.transaction-record-table td { border-bottom: 1px solid var(--border); }
+.transaction-record-table > tbody > tr > td { border-bottom: 1px solid var(--border); vertical-align: middle; }
 @media (max-width: 639px) {
   .pinned-data-table { display: table; width: max-content; min-width: 100%; font-size: 11px; }
   .pinned-data-table > thead { display: table-header-group; }
@@ -758,4 +758,31 @@ table.sr-only {
 @media (max-width: 639px) {
   .analysis-control-heading { justify-content: flex-start; }
   .pinned-data-table > :is(thead,tbody) > tr > :is(td,th).text-right { text-align: right; }
+}
+
+/* Sticky identifiers share row baselines; only horizontal row separators remain. */
+.pinned-data-table > :is(thead,tbody) > tr > :is(td,th) { vertical-align: middle; }
+.pinned-data-table > tbody > tr > :first-child { top: auto; bottom: auto; }
+@media (max-width: 639px) {
+  .pinned-data-table .asset-identity-trigger { align-items: flex-start; }
+  .pinned-data-table .asset-name-block { min-width: 0; }
+  .pinned-data-table .asset-name-text { width: 100%; }
+  .analysis-periods { gap: 3px; }
+  .analysis-periods > button { padding: 6px 6px; min-height: 30px; font-size: 10px; }
+  .analysis-view > button { min-height: 30px; font-size: 11px; }
+  .compact-chart-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .compact-chart-header > :first-child { min-width: 0; flex: 1 1 100px; }
+  .compact-chart-header h2 { font-size: 13px; line-height: 1.35; }
+  .compact-chart-header > [role="group"], .compact-chart-header > [aria-label] { flex: 0 0 auto; margin-left: auto; }
+  .compact-periods { display: flex; flex-wrap: nowrap; gap: 3px; }
+  .compact-periods > button { padding: 6px 5px; font-size: 10px; line-height: 16px; white-space: nowrap; }
+}
+@media (max-width: 359px) {
+  .analysis-periods > button { padding-left: 4px; padding-right: 4px; font-size: 10px; }
+  .analysis-periods { gap: 2px; }
+}
+
+/* Supersede the retired mobile date-card rule, which changed the first td to flex. */
+.pinned-data-table.transaction-record-table > tbody > tr > td:first-child {
+  display: table-cell; vertical-align: middle; padding-right: 8px;
 }

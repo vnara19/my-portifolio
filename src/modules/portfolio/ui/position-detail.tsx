@@ -410,9 +410,8 @@ function PositionDetailContent({
 
       <div className="mt-6 grid grid-cols-1 gap-6 [&>*]:min-w-0">
         <section className="premium-panel rounded-[24px] p-3 sm:p-7" aria-labelledby="balance-change-title">
-          <h2 id="balance-change-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Monthly Balance Change")}</h2>
-          <div className="mt-5">
-            <BalanceChangeChart recordedOnly={Boolean(pensionPanel)} slots={slots} selectedMonth={history.selectedMonth} scope={scope} />
+          <div>
+            <BalanceChangeChart title={tr("Monthly Balance Change")} recordedOnly={Boolean(pensionPanel)} slots={slots} selectedMonth={history.selectedMonth} scope={scope} />
           </div>
         </section>
       </div>

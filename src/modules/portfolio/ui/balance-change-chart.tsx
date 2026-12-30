@@ -38,11 +38,11 @@ const PERIODS = CHART_PERIODS;
 export function BalanceChangeChart({
   slots,
   selectedMonth,
-  scope,recordedOnly=false,
+  scope,recordedOnly=false,title,
 }: {
   slots: HistorySlot[];
   selectedMonth: string;
-  scope: "account" | "all";recordedOnly?:boolean;
+  scope: "account" | "all";recordedOnly?:boolean;title?:string;
 }) {
  const locale=useIntlLocale(),monthLabel=(key:string)=>formatChartMonth(key,locale);
  const { formatPercent } = useFormatters();
@@ -81,26 +81,13 @@ export function BalanceChangeChart({
 
   if (!allRows.some((row) => row.change !== null)) {
     return (
-      <div className="grid h-[220px] place-items-center rounded-xl border border-dashed border-border/70 px-6 text-center text-[11px] leading-5 text-muted-foreground">{tr("No consecutive reporting months to compare.")}</div>
+      <div>{title?<h2 id="balance-change-title" className="text-base font-semibold">{title}</h2>:null}<div className="grid h-[220px] place-items-center rounded-xl border border-dashed border-border/70 px-6 text-center text-[11px] leading-5 text-muted-foreground">{tr("No consecutive reporting months to compare.")}</div></div>
     );
   }
 
   return (
     <div data-testid="balance-change-chart">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <ul aria-label={tr("Legend")} className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span className="size-2.5 rounded-[3px] bg-chart-up" />{tr(recordedOnly?"Recorded Result":"Return")}</li>
-        <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span className="size-2.5 rounded-[3px] bg-chart-down" />{tr(recordedOnly?"Negative Recorded Result":"Negative return")}</li>
-        <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span className="size-2.5 rounded-[3px] bg-foreground/30" />{tr("Contributions and withdrawals")}</li>
-        {hasMixed ? (
-          <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <span className="size-2.5 rounded-[3px] bg-foreground/60" />{tr("Change without recorded transactions")}</li>
-        ) : null}
-      </ul>
-      <div role="group" aria-label={tr("Monthly change period")} className="flex items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
+      <header className="compact-chart-header mb-3 flex flex-wrap items-center justify-between gap-3">{title?<h2 id="balance-change-title" className="text-base font-semibold">{title}</h2>:null}      <div role="group" aria-label={tr("Monthly change period")} className="compact-periods flex items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
         {PERIODS.map((option) => (
           <button
             key={option.key}
@@ -116,6 +103,21 @@ export function BalanceChangeChart({
           </button>
         ))}
       </div>
+      </header>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <ul aria-label={tr("Legend")} className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <span className="size-2.5 rounded-[3px] bg-chart-up" />{tr(recordedOnly?"Recorded Result":"Return")}</li>
+        <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <span className="size-2.5 rounded-[3px] bg-chart-down" />{tr(recordedOnly?"Negative Recorded Result":"Negative return")}</li>
+        <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <span className="size-2.5 rounded-[3px] bg-foreground/30" />{tr("Contributions and withdrawals")}</li>
+        {hasMixed ? (
+          <li className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className="size-2.5 rounded-[3px] bg-foreground/60" />{tr("Change without recorded transactions")}</li>
+        ) : null}
+      </ul>
+
       </div>
       <div className="h-[260px] w-full" {...touch.containerProps}>
       <ResponsiveContainer height="100%" width="100%">

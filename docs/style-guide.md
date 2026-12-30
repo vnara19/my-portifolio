@@ -403,3 +403,21 @@ cards, equal risk-record spacing and aligned compact analysis controls. Keyboard
 horizontal scrolling moved both holdings and transaction data while the identifier
 remained at x=33px. At 1280px the holdings identifier remained at x=49px while the
 other columns scrolled. Page width stayed within the viewport, including 320px.
+
+### Pinned identity readability follow-up
+
+Pinned identifiers have no vertical divider. All transaction cells remain table
+cells, including the first phone cell; retired date-card flex rules must not
+change its height independently. Phone names without a displayed ticker use up
+to two readable lines with maturity below. Full names remain in clipping tooltips.
+A phone ticker may replace a name only when the same ticker is actually rendered
+in the leading identity (including dividend/coupon cash rows).
+
+Chart periods use 10px phone labels with visible gaps and larger tap regions.
+Cash, dividends, profit and profitability headers share a compact responsive
+layout. Profitability offers All, 1 Year and the latest three recorded years.
+Internal pension balance is titled Recorded Balance; monthly balance-change
+periods sit beside its title when space allows. Headers wrap cleanly at 320px.
+Browser checks confirmed Treasury names/maturity on separate lines, equal cell
+heights and row coordinates, no identifier shadow/divider, and no page overflow
+at 390px/320px.
