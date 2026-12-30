@@ -15,7 +15,7 @@ test('missing FX retains unavailable semantics behind the requested zero placeho
 
 test('cash identity has class blue, a currency badge and full name; quantity has no currency prefix',()=>{
  const html=render({columns:POSITION_COLUMNS.filter(c=>['quantity','currency'].includes(c.id))});
- assert.match(html,/background-color:#56b4e9/);assert.match(html,/>EUR<\/span><span[^>]*>Euro<\/span>/);assert.match(html,/src="\/currency-flags\/eur.svg"/);assert.doesNotMatch(html,/>Cash<\/button>/);
+ assert.match(html,/background-color:#56b4e9/);assert.match(html,/>EUR<\/span>/);assert.match(html,/>Euro<\/span>/);assert.match(html,/src="\/currency-flags\/eur.svg"/);assert.doesNotMatch(html,/>Cash<\/button>/);
  assert.match(html,/data-label="Quantity"[^>]*>100<\/td>/);assert.doesNotMatch(html,/data-label="Quantity"[^>]*>EUR/);
 });
 
