@@ -6,15 +6,22 @@ import { tv } from "tailwind-variants";
 
 const identity = tv({base:"flex min-w-0 items-start gap-2 text-left text-xs font-medium leading-6"});
 const expand = tv({base:"grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"});
+/** scrollWidth/clientWidth round to integers, but CSS ellipsis also clips fractional pixels. */
+function isNameClipped(node:HTMLSpanElement|null){
+ if(!node)return false;
+ if(node.scrollWidth>node.clientWidth)return true;
+ const content=node.ownerDocument.createRange();content.selectNodeContents(node);
+ return content.getBoundingClientRect().width>node.getBoundingClientRect().width;
+}
 /** Measure the text itself, but let the complete identity open its full-name tooltip. */
 export function CompactAssetName({name,maturity,leading}:{name:string;maturity?:string|null;leading?:ReactNode}){
  const nameRef=useRef<HTMLSpanElement>(null);
  const [truncated,setTruncated]=useState(false),[open,setOpen]=useState(false);
- const measure=()=>{const node=nameRef.current;const clipped=Boolean(node&&node.scrollWidth>node.clientWidth);setTruncated(clipped);return clipped;};
+ const measure=()=>{const node=nameRef.current;const clipped=isNameClipped(node);setTruncated(clipped);return clipped;};
  useLayoutEffect(()=>{
   const node=nameRef.current;if(!node)return;
   let active=true;
-  const update=()=>{if(active){const clipped=node.scrollWidth>node.clientWidth;setTruncated(clipped);}};
+  const update=()=>{if(active){const clipped=isNameClipped(node);setTruncated(clipped);}};
   update();const observer=new ResizeObserver(update);observer.observe(node);
   void document.fonts.ready.then(update);
   return()=>{active=false;observer.disconnect();};
