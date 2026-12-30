@@ -466,3 +466,21 @@ is retained, and unavailable dated FX remains unknown. Category totals aggregate
 these exact values. Pension balance-only tracking deliberately has no inferred
 underlying fund sector. Brazilian fund composition normalizes .SAO to Yahoo .SA
 just like prices; failure to retrieve a valid breakdown stays unavailable.
+
+### Pension estimate audit (30 December 2026)
+
+The existing progressive calculation was checked against Revenue's employee
+contribution and relief-limit guidance. Regular personal contributions and AVCs
+share the age/eligible-income cap; employer funding is excluded. No formula
+change was necessary. The requested 2027 reference-band convention remains.
+With that reference band, EUR 52,000 earnings and EUR 4,599.96 eligible personal
+contributions produce EUR 1,839.98 estimated annual Income Tax relief. Employer
+funding of EUR 3,000 does not change it. EUR 450/month entirely relieved at 20%
+means EUR 90/month; EUR 500/month means EUR 100 at 20% or EUR 200 at 40%.
+Cross-band contributions are split, not all relieved at the higher rate.
+These are annual reference estimates before credits, not a reconstruction of
+actual PAYE deductions, personal rate-band allocation or a confirmed refund.
+
+Sources rechecked:
+- [Revenue: types of employee pension contributions](https://www.revenue.ie/en/employing-people/what-constitutes-pay/employees-pension-payments/types-of-pension-contributions.aspx).
+- [Revenue: pension tax relief limits](https://www.revenue.ie/en/jobs-and-pensions/pension/relief/tax-relief-limits.aspx).

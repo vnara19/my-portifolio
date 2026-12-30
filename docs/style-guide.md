@@ -318,3 +318,17 @@ may abbreviate Information Technology to Technology; full labels remain in the
 table, accessible slice label and tooltip. Only Pension Plan in Product Types
 uses its ranked palette color instead of the semantic pension override, avoiding
 the adjacent purple Stock slice. Approved asset and other category colors stay.
+
+### Compact holding identity (30 December 2026)
+
+All four desktop holdings views reserve a 360px Asset column, including its
+controls and padding. Ticker and maturity date keep their own slots; only the
+name truncates. A portaled full-name tooltip opens only when the rendered name
+is clipped. Short names retain the normal link hover. Mobile cards retain their
+existing responsive layout. Brazilian listed symbols use the shared B3 logo
+source, including stocks, ETFs and FIIs, with the existing generic fallback when
+an image is unavailable. Icon slots remain 20px everywhere.
+
+Overview ends with Daily Gainers/Losers, Upcoming Payments (next 30 days), and
+Holdings Performance. Analysis retains the return and risk charts. Moving the
+holdings section does not alter its total-gain or dividend calculations.

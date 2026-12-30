@@ -1,6 +1,5 @@
 "use client";
 import {formatChartMonth} from '../presentation/chart-date';
-import {dividendReceivedAmount} from '../domain/dividends';
 import { useBenchmarkLabel } from "./benchmark-context";
 import { useIntlLocale, useFormatters } from "@/lib/i18n/formatters";
 
@@ -28,8 +27,6 @@ import type { OverviewData } from "../application/get-overview-data";
 
 import { RiskGauge } from "./risk-gauge";
 import { RiskHelp } from "./risk-help";
-import { hasDisplayedHoldingGain, holdingPerformanceScale } from "../presentation/holding-performance-scale";
-import { HoldingPerformanceRow, PerformanceScale } from "./performance-bars";
 import { useTouchTooltip } from "./use-touch-tooltip";
 
 const percent=(n:number)=>`${n>=0?"+":""}${n.toFixed(2)}%`;
@@ -37,7 +34,7 @@ const button="rounded-full px-3 py-2 text-xs font-medium text-muted-foreground h
 const selected=" bg-primary/15 text-primary";
 const panel="premium-panel mt-6 min-w-0 rounded-[24px] p-5 sm:p-7";
 
-export function OverviewAnalytics({upcomingPayments,overview,observations,usd,benchmark,rate,labels,asOf,cashHistory=[],dividendPayments=[],assetRisks=[],drawdownAssets=[]}:{upcomingPayments?:React.ReactNode;dividendPayments?:(DividendPayment & {assetId?:string|null})[];cashHistory?:CashHistoryPoint[];drawdownAssets?:AssetDrawdownSeries[];assetRisks?:AssetRiskSummary[];overview:OverviewData;observations:TwrObservation[];usd:TwrObservation[];benchmark:Sp500Benchmark;rate:number|null;labels:Record<string,string>;asOf:string}){
+export function OverviewAnalytics({overview,observations,usd,benchmark,rate,asOf,cashHistory=[],dividendPayments=[],assetRisks=[],drawdownAssets=[]}:{dividendPayments?:(DividendPayment & {assetId?:string|null})[];cashHistory?:CashHistoryPoint[];drawdownAssets?:AssetDrawdownSeries[];assetRisks?:AssetRiskSummary[];overview:OverviewData;observations:TwrObservation[];usd:TwrObservation[];benchmark:Sp500Benchmark;rate:number|null;asOf:string}){
  const { formatChartDay, formatCurrency } = useFormatters();
 
  const intl = useIntlLocale();
@@ -49,9 +46,6 @@ export function OverviewAnalytics({upcomingPayments,overview,observations,usd,be
  const [profitSeries,setProfitSeries]=useState<"both"|"profit"|"realized">("both");
  const [year,setYear]=useState("all");
  const [period,setPeriod]=useState<ChartPeriod>("all");
- const [filter,setFilter]=useState("all");
- const [sold,setSold]=useState(false);
- const [absolute,setAbsolute]=useState(false);
  const touch=useTouchTooltip();
  const rows=useMemo(()=>monthlyProfitability(observations,benchmark.points,asOf),[observations,benchmark.points,asOf]);
  const risks=useMemo(()=>riskMetrics(rows,rate),[rows,rate]);
@@ -65,10 +59,6 @@ export function OverviewAnalytics({upcomingPayments,overview,observations,usd,be
  const profitValues=profits.flatMap(point=>point.profit===null?[]:[point.profit]);
  const profitMax=Math.max(0,...profitValues),profitMin=Math.min(0,...profitValues);
  const profitZero=profitMax===profitMin?1:profitMax/(profitMax-profitMin);
- const monetary=absolute||filter==="dividends";
- const dividendFor=(id:string)=>{const payments=dividendPayments.filter(p=>p.assetId===id&&p.day<=asOf);const amounts=payments.map(p=>dividendReceivedAmount(p,currency));return amounts.some(v=>v===null)?null:amounts.reduce((sum,v)=>sum+Number(v),0);};
- const holdings=overview.holdingResults.filter(r=>sold||!r.sold).map(r=>({...r,label:overview.distribution.assets.find(a=>a.key===r.assetId)?.label??labels[r.assetId]??"Asset",result:filter==="dividends"?dividendFor(r.assetId):r.totalUsd,percentage:r.totalUsd===null||r.principal<=0?null:r.totalUsd/r.principal*100})) .filter(r=>filter==="all"||hasDisplayedHoldingGain(monetary?r.result:r.percentage)).filter(r=>filter==="all"||filter==="dividends"&&dividendPayments.some(p=>p.assetId===r.assetId)||filter==="gainers"&&r.totalUsd!==null&&r.totalUsd>0||filter==="losers"&&r.totalUsd!==null&&r.totalUsd<0).sort((a,b)=>(monetary?b.result??-Infinity:b.percentage??-Infinity)-(monetary?a.result??-Infinity:a.percentage??-Infinity));
- const scale=holdingPerformanceScale(holdings.map(r=>(monetary?r.result:r.percentage)??0));
  return <>
   <section className={panel} aria-label={tr("Portfolio Profitability")}>
    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><h2 className="text-base font-semibold">{tr("Portfolio Profitability")}</h2><RiskHelp name={tr("Portfolio Profitability")}>{tr("Compares monthly portfolio returns with the market.")}</RiskHelp></div><div className="flex max-w-full flex-wrap gap-1" aria-label={tr("Profitability year")}>{["all","ttm",...years].map(y=><button key={y} type="button" aria-pressed={year===y} title={y==="ttm" ? tr("Trailing 12 Months") : undefined} className={button+(year===y?selected:"")} onClick={()=>setYear(y)}>{y==="all" ? tr("All") : y==="ttm" ? tr("TTM") : y}</button>)}</div></div>
@@ -97,8 +87,7 @@ export function OverviewAnalytics({upcomingPayments,overview,observations,usd,be
   <RiskReturnVolatility includeVolatility={false} dailyAssets={drawdownAssets} assets={assetRisks} rows={rows} observations={observations} benchmark={benchmark} asOf={asOf}/>
   <DrawdownChart assets={drawdownAssets} observations={observations} benchmark={benchmark} asOf={asOf}/>
   <VolatilityChart observations={observations} benchmark={benchmark} asOf={asOf} assets={drawdownAssets}/>
-  {upcomingPayments}
-  <section className={panel} aria-label={tr("Holdings Performance")}><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><h2 className="text-base font-semibold">{tr("Holdings Performance")}</h2><RiskHelp name={tr("Holdings Performance")}>{tr("Compares each holding’s total gain, including currency changes.")}</RiskHelp></div><details className="relative"><summary aria-label={tr("Holdings Performance settings")} className="flex size-9 cursor-pointer list-none items-center justify-center rounded-xl border border-border focus-visible:outline-2 focus-visible:outline-primary">⚙</summary><fieldset className="absolute right-0 top-11 z-20 w-64 space-y-3 rounded-xl border border-border bg-card p-4 text-sm shadow-xl"><legend className="sr-only">{tr("Holdings Display")}</legend><label className="flex items-center justify-between gap-3 whitespace-nowrap">{tr("Display Sold")}<button type="button" role="switch" aria-label={tr("Display Sold")} aria-checked={sold} onClick={()=>setSold(v=>!v)} className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 focus-visible:outline-2 focus-visible:outline-ring ${sold?"bg-primary":"bg-muted-foreground/30"}`}><span className={`size-4 rounded-full bg-foreground transition-transform motion-reduce:transition-none ${sold?"translate-x-4":""}`}/></button></label><hr className="border-border"/>{[{label:"Absolute",value:true},{label:"Percentage",value:false}].map(m=><label key={m.label} className="flex items-center gap-2"><input type="radio" name="holdings-value" checked={absolute===m.value} onChange={()=>setAbsolute(m.value)}/>{tr(m.label)}</label>)}</fieldset></details></div><div className="mt-4 flex gap-1">{["all","gainers","losers","dividends"].map(f=><button key={f} type="button" className={button+(filter===f?selected:"")} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{tr(f[0].toUpperCase()+f.slice(1))}</button>)}</div><div className="mt-3 space-y-1">{holdings.map(r=><HoldingPerformanceRow key={r.assetId} holding={r} absolute={monetary} periodLabel={filter==="dividends"?"Dividends":"Total"} scale={scale} totalValue={overview.distribution.assets.find(asset=>asset.key===r.assetId)?.valueUsd??(r.sold?0:null)}/>)}{holdings.length ? <PerformanceScale scale={scale} absolute={monetary}/> : <p className="text-sm text-muted-foreground">{tr("No matching holdings.")}</p>}</div></section>
+
  </>;
 }
 

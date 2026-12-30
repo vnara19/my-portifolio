@@ -457,7 +457,7 @@ export function PositionsWorkspace({
         <div className="overflow-x-auto">
           <table className="mobile-record-table holdings-record-table w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-border/60 text-[10px] font-semibold text-muted-foreground">{[{id:'assetName',label:'Asset'},...shownColumns].map(column=><th key={column.id} className={cn("px-4 py-3 whitespace-nowrap",column.id==='assetName'?"min-w-[320px] pl-12 text-left":"text-right")} aria-sort={sort?.id===column.id?(sort.desc?'descending':'ascending'):'none'}><button type="button" title={tr(columnHelp(column.id))} onClick={()=>void setQuery({ordem:`${column.id}.${sort?.id===column.id&&!sort.desc?'desc':'asc'}`})} className="inline-flex items-center gap-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">{tr(column.label)}{sort?.id===column.id ? (sort.desc ? <ArrowDownIcon size={10}/> : <ArrowUpIcon size={10}/>) : <ArrowsDownUpIcon size={10} className="opacity-50"/>}</button></th>)}</tr>
+              <tr className="border-b border-border/60 text-[10px] font-semibold text-muted-foreground">{[{id:'assetName',label:'Asset'},...shownColumns].map(column=><th key={column.id} className={cn("px-4 py-3 whitespace-nowrap",column.id==='assetName'?"sm:w-[360px] sm:min-w-[360px] sm:max-w-[360px] pl-12 text-left":"text-right")} aria-sort={sort?.id===column.id?(sort.desc?'descending':'ascending'):'none'}><button type="button" title={tr(columnHelp(column.id))} onClick={()=>void setQuery({ordem:`${column.id}.${sort?.id===column.id&&!sort.desc?'desc':'asc'}`})} className="inline-flex items-center gap-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">{tr(column.label)}{sort?.id===column.id ? (sort.desc ? <ArrowDownIcon size={10}/> : <ArrowUpIcon size={10}/>) : <ArrowsDownUpIcon size={10} className="opacity-50"/>}</button></th>)}</tr>
             </thead>
             <tbody className="divide-y divide-border/55">
               {sortedPositions.length === 0 && visibleCash.length === 0 ? (
@@ -575,7 +575,7 @@ function PositionRow({
         )}
       >
         <Cell id="assetName">
-          <div className="flex min-w-0 items-start gap-2">
+          <div className="flex min-w-0 items-start gap-2 sm:w-[328px]">
           {history ? <HoldingExpandButton label={tr("Show asset transactions")} expanded={expanded} onClick={()=>setExpanded(old=>!old)}/> : <span aria-hidden="true" className="size-6 shrink-0"/>}
           <Link prefetch={false}
             href={href}
@@ -587,7 +587,6 @@ function PositionRow({
               event.preventDefault();
               onOpen(position, href);
             }}
-            title={position.assetName}
             className="min-w-0 flex-1 rounded-sm text-xs font-medium text-foreground/90 underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <HoldingIdentity maturity={position.maturityDate?formatDay(parseDay(position.maturityDate)):null} color={categoryColor(primaryClassOf(position))} classLabel={tr(englishLabel(primaryClassOf(position)))} icon={<AssetIcon compact symbol={position.ticker??position.assetName} name={position.assetName} assetType={position.assetType} quoteSymbol={position.quoteSymbol} productType={position.productType}/>} ticker={position.ticker&&!position.ticker.startsWith("TD:")&&position.assetType!=="international-bond"?position.ticker.replace(/\.(SAO|SA)$/i, ""):null} name={positionTitle(position.assetName,position.ticker,position.bondIssuer,position.bondSecurityType)}/>
@@ -618,6 +617,7 @@ function Cell({ id, children }: { id: string; children: ReactNode }) {
       data-record-heading={id === "assetName" ? "" : undefined}
       className={cn(
         "px-4 py-3 align-top",
+        id === "assetName" && "sm:w-[360px] sm:min-w-[360px] sm:max-w-[360px]",
         meta.align === "right" && "text-right",
         meta.calculated && "bg-white/[0.012]",
         meta.hide,

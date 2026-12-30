@@ -92,3 +92,25 @@ test('both localized seven-column examples cover every pension movement with val
   for(const row of rows){assert.equal(row.currency,'EUR');assert.equal(row.price,'1');assert.equal(fileRowIssue(row),null,`${locale}: ${row.side}`);}
  }
 });
+
+test('tax estimate uses eligible personal contributions, never employer funding',async()=>{
+ const {estimatePensionTaxRelief}=await import('../../src/modules/portfolio/domain/pension-tax-estimate');
+ const contribution=event({employee:'2499.96',avc:'2100',employer:'3000'});
+ const summary=pensionStatistics([plan([contribution])],{...profile,earnings:'52000'});
+ assert.equal(summary.personal,'4599.96');
+ assert.equal(summary.eligible,'4599.96');
+ assert.equal(summary.cap,'10400.00');
+ assert.equal(estimatePensionTaxRelief('52000',summary.eligible,2027)?.amount,'1839.98');
+ const employerOnly=pensionStatistics([plan([event({employee:'0',avc:'0',employer:'6000'})])],profile);
+ assert.equal(estimatePensionTaxRelief(profile.earnings,employerOnly.eligible,2027)?.amount,'0.00');
+ const capped=pensionStatistics([plan([event({employee:'12000',avc:'3000',employer:'5000'})])],profile);
+ assert.equal(capped.eligible,'10000.00');
+ assert.equal(estimatePensionTaxRelief(profile.earnings,capped.eligible,2027)?.amount,'2700.00');
+});
+test('monthly-sized contributions distinguish the standard, higher and crossing tax bands',async()=>{
+ const {estimatePensionTaxRelief}=await import('../../src/modules/portfolio/domain/pension-tax-estimate');
+ assert.equal(estimatePensionTaxRelief('40000','5400',2027)?.amount,'1080.00','450 per month at 20% saves 90 per month.');
+ assert.equal(estimatePensionTaxRelief('40000','6000',2027)?.amount,'1200.00','500 per month at 20% saves 100 per month.');
+ assert.equal(estimatePensionTaxRelief('60000','6000',2027)?.amount,'2400.00','500 per month at 40% saves 200 per month.');
+ assert.equal(estimatePensionTaxRelief('50000','6000',2027)?.amount,'1900.00','3500 at 40% plus 2500 at 20%.');
+});
