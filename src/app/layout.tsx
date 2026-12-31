@@ -4,6 +4,7 @@ import { LanguageProvider } from "@/lib/i18n/provider";
 import { intlLocale } from "@/lib/i18n/locale";
 
 /** Account-localized, dark-only root layout. Browser zoom remains available for accessibility. */
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
@@ -57,6 +58,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="min-h-full">
         <LanguageProvider locale={locale}><NuqsAdapter>{children}</NuqsAdapter>
         <AppToaster /></LanguageProvider>
+        {process.env.NEXT_PUBLIC_ENABLE_WEB_ANALYTICS === "true" ? <Analytics /> : null}
       </body>
     </html>
   );
