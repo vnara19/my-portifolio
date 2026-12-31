@@ -10,8 +10,8 @@ name: Atualização de cotações
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "17 * * * *"
+  # Scheduled cloud runs stay disabled during the local-only migration.
+  # Re-enable one production scheduler only after the real portfolio is verified.
 
 concurrency:
   group: quote-sync
