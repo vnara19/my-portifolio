@@ -1,79 +1,75 @@
 # Git and release workflow
 
-Develop and verify locally. As requested on 2 December 2026, do not automatically
-publish Preview deployments. The repository disables automatic Git deployments;
-the Vercel project additionally skips non-production Git builds. Keep changes in
-the working branch until reviewed. A manual Production release still requires
-explicit user approval and validation; no release should bypass an account pause.
+## Current workflow: one production branch
 
-Workflow clarified on 17 December 2026: local application testing uses Neon
-`development`, while the published application uses Neon `production`. Retain
-both database branches. No separate local PostgreSQL or deployed Vercel Preview
-is needed. The desired Vercel setup is one production website. Review any legacy
-test project before removal and preserve its real data and production resources.
-After local approval, release code and reviewed additive production migrations;
-never copy test holdings, transactions or cash deposits over production data.
+Victor requested on 31 December 2026 that GitHub keep only `main`. Work and tests
+run locally on Docker PostgreSQL. Do not create cloud test projects, Preview
+sites or another Neon development environment. Local disposable test schemas are
+still required for write tests; they are not cloud environments.
 
-On 17 December, an authorized Vercel CLI audit found one project and removed its
-55 legacy `dev` Preview deployments. All three production deployments and the
-active production target were verified unchanged. Non-production builds remain
-blocked; the repository also disables automatic Git deployments. No project was
-resumed or published, and both Neon branches were retained.
+Every existing remote branch must be an ancestor of consolidated `main` before
+its reference is removed. Preserve merge history and authorship; do not squash,
+force-push, rewrite history or delete an unmerged change. Private Git bundles
+under ignored `backups/git-consolidation-2026-12-31/` preserve all pre-consolidation
+refs, including local worktrees. Never commit or upload those bundles.
 
-Data entered in the Vercel test environment is real user data. Preserve holdings,
-transactions, authentication records and backups. Never reset, reseed, replace or
-delete this data for testing. Any tests that write must use an isolated test schema.
-Keep checks proportional and avoid redundant builds or repeated broad test runs.
+## Temporary deployment freeze while Neon is inaccessible
 
-Local development from the repository folder, using the existing bundled runtime:
+Vercel has one project, `my-portifolio`, one configured production domain and
+production branch `main`. Preview branch tracking is disabled. Ignored Build
+Step is temporarily **Don't build anything** (`exit 0`); `vercel.json` additionally
+has `git.deploymentEnabled: false`. Existing production remains served. These
+settings allow the expressly requested GitHub consolidation without deploying
+code or executing production migrations while Neon is blocked.
 
-```sh
-./scripts/start-local.sh
-```
+Do not change this freeze or trigger a manual/CLI deployment until the current
+real portfolio has been copied and verified and Victor approves the release.
+The GitHub quote workflow is manual-only; do not accidentally restore the old
+hourly schedule. The separate Neon hourly job must be inventoried when access
+returns, before retiring development. Avoid duplicate production schedulers.
 
-Open http://localhost:3000 and stop the server with Ctrl+C. Local execution uses
-the configured environment/database; it does not automatically create an isolated
-local database. Use the development connection and never production for testing.
+## Real portfolio transfer and preservation
 
-Review `git diff`, stage only intended source changes, and commit locally. Publishing `main` remains a separate release requiring
-user approval.
-Never stage environment files or personal backups.
+The active local database contains the fictional portfolio. A verified PostgreSQL
+archive of that local database was preserved on 31 December. Older real-portfolio
+JSON exports exist (latest 20 December); these are not evidence of the current
+Neon development state and do not include a full authentication/database copy.
+Do not silently replace the demo with a stale export or mix the two portfolios.
 
-Legacy Preview deployments use the Neon `development` connection. Do not test
-writes against production. New database migrations must be applied to development
-before a schema-changing Preview is tested.
+When Neon becomes readable, export the intended development database once into
+an ignored restricted-permission custom-format PostgreSQL archive. Restore into
+a fresh separate local target, compare authentication/portfolio/transaction/cash/
+quote/migration records, reconcile financial totals, then apply reviewed pending
+migrations locally. Keep Neon development and its source credentials unchanged
+until the copy is independently verified. Do not drop or reset a source database.
 
-Publish reviewed changes to `main` only when the user explicitly approves release.
-Approval to implement or Preview a feature does not imply approval to publish it.
-Before release, compare both branches, preserve the quote schedule and enabled dev
-Preview, verify migrations and ensure no secret or backup is staged.
+A Git push publishes code, not holdings. Establish the authoritative real data
+copy and a separately verified production migration before production release.
+Never replace production data with the fictional local portfolio.
 
-`main` deploys production and applies committed migrations via the direct database
-connection. Confirm the deployment reaches Ready and check health/runtime behavior.
-Never rewrite old commit authorship or messages just to change their language.
+## Release after verification
 
-Each commit should express a coherent change. Use `feat`, `fix`, `docs`, `refactor`,
-`test`, `build` or `ci` as appropriate; mark breaking changes explicitly.
+Run relevant tests, type checking, lint and one production build. Ensure no `.env`,
+personal export, dump, credentials or original financial workbook is staged.
+For the approved release, configure only `main` for automatic deployment, restore
+Ignored Build Step to Only build production, and retain Preview branch tracking
+Off. Production's existing migration/build command must use the intended direct
+production connection. Recheck the target before any migration.
 
-VS Code local workflow (10 December 2026): open `Portfolio.code-workspace`,
-then choose Terminal → Run Task → Portfolio: Start Local. The task runs the
-normal local development server in an integrated terminal using the pinned
-runtime already present next to the checkout. It needs no active Codex chat.
-Keep the terminal open while testing and use Control+C to stop the server.
-No preview or production deployment is performed by this task.
+The site remains at http://localhost:3000 for local work, launched with
+`./scripts/docker-local.sh start` or the installed Docker-only login service.
+It never falls back to Neon. Stopping Docker or the site preserves the volume.
+Do not remove the volume or reset the database.
 
-## Low-usage local verification
+## Historical notes
 
-Prefer local unit tests, mocked provider/database tests and server-rendered component
-checks that do not access Neon or Vercel. Use the development database only when
-an integration check genuinely requires PostgreSQL, with disposable isolated data
-for writes. Run builds with a non-routable placeholder database URL when database
-access is unnecessary. Opening the live localhost application still reads Neon;
-local execution alone does not make those reads offline. Keep production and its
-quotas out of routine local verification.
-
-On 24 December 2026 the user authorized Docker PostgreSQL for local development.
-This supersedes the earlier requirement to use Neon development for all local
-execution. See `docs/local-docker.md`. Retain both Neon branches until a verified
-copy is restored and a separate removal is approved. Docker setup does not itself
-copy data, change production, or authorize deleting any source database.
+On 17 December, an authorized Vercel audit removed 55 legacy dev Preview
+deployments and preserved all three production deployments. Those old deployment
+URLs are historical versions/rollback targets, not independent portfolio databases.
+On 31 December the dashboard showed only one project and one configured domain;
+Fluid Compute was already enabled, CPU Standard (1 vCPU / 2 GB), Basic builds,
+one queued build at a time, Node 24, and no deploy hooks. Preserve these settings
+unless measured evidence warrants a change. The visible last-30-day report showed
+3 function invocations and 1 second active CPU; it cannot establish the cause of
+an older quota exhaustion. Default Preview/Development categories are supplied by
+Vercel; leaving them unused does not itself execute functions.

@@ -1,5 +1,17 @@
 # Project instructions
 
+## Current user override (31 December 2026)
+
+Use one GitHub production branch, `main`, and local Docker development only.
+Do not create a Vercel Preview/test site or another Neon environment. Preserve
+existing Neon development until the real portfolio has been exported, restored
+to a separate local target and verified; it still contains authoritative data.
+The requested GitHub branch consolidation is authorized, but it is not permission
+to deploy or run production migrations while Neon is blocked. Vercel Preview
+tracking is Off and builds are temporarily frozen (`exit 0` plus repository
+`deploymentEnabled: false`). See current docs/git-workflow.md. This overrides
+older branch/environment guidance below.
+
 My portfolio is Victor's personal investment application. Work in English for
 source comments, interface copy, current documentation and new commit messages.
 Preserve proper names such as Tesouro Direto, Selic, CDI, IPCA and exchange tickers.
@@ -84,7 +96,7 @@ code. This repository uses Next.js 16; do not assume older APIs or conventions.
 
 ## Continuity across new chats
 
-- This checkout is the active Portfolio codebase on `feat/reporting-currency`.
+- This checkout is the active Portfolio codebase on `main` after consolidation.
   A fresh chat should continue here; do not switch to the older sibling checkout
   `../my-portifolio` or treat that copy's graph as current.
 - Preserve real local/development and production holdings, purchases, sales,

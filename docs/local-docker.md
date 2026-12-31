@@ -150,3 +150,17 @@ Use `../bin/node scripts/docker-site-service.mjs status` to inspect it or `stop`
 to stop the background site. Run `install` to enable it again. Stop this service
 before starting a second foreground server on port 3000. No database or volume is
 removed when stopping the site.
+
+## Single-production transition (31 December 2026)
+
+The user now wants local development and one production cloud environment only.
+This supersedes keeping Neon development indefinitely, but does not authorize
+removing it before the real portfolio has been exported and reconciled. The current
+Docker database is preserved in ignored before-single-production-2026-12-31.dump
+with a SHA-256 manifest and validated PostgreSQL archive directory. It remains
+fictional data. Real JSON exports stop at 20 December and are incomplete as a full
+authentication/database migration. A fresh export from Neon is still required.
+
+The source and local copy are never reset by Git consolidation or a code release.
+Do not equate pushing main with syncing transactions. See docs/git-workflow.md
+for the temporary Vercel build freeze and the subsequent release gates.
