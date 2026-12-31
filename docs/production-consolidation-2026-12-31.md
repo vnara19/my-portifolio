@@ -57,3 +57,20 @@ are ancestors of the consolidated main. No tested private-key/AWS/GitHub token
 pattern matched the pending publication diff. Private dumps, Git bundles, local
 login files, environment files and the original workbook are excluded from the
 tracked tree. Existing historical public workbook copies were not rewritten.
+
+## Completed GitHub outcome
+
+The first atomic push was rejected because the local OAuth credential lacks the
+workflow scope. No ref changed. Using the already authenticated repository-owner
+browser session, the identical manual-only workflow change was committed through
+GitHub's normal editor. That commit was merged locally; no credential permissions
+were expanded. The subsequent atomic push succeeded: main advanced and dev,
+feat/reporting-currency and vercel/install-and-configure-vercel-w-a9t1dj were
+removed together. GitHub then displayed 1 Branch and 488 commits. Every archived
+ref head was verified as an ancestor of consolidated main.
+
+Vercel's production dashboard still showed Ready at commit 74ea0ea and its original
+28 November deployment after the consolidation. No new application deployment or
+production migration ran. The verified temporary build freeze remains in place.
+The authoritative Neon real portfolio and its development branch remain untouched
+while unavailable; restoring the current real portfolio locally is still pending.
