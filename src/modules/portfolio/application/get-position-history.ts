@@ -515,7 +515,10 @@ export function automaticIncome(
       return [];
     }
 
-    const day = position.incomeCalculatedThrough ?? position.portfolioMonth.referenceDate;
+    const fixing = position.incomeCalculatedThrough ?? position.portfolioMonth.referenceDate;
+    // A later month's balance adjustment must not be posted back into a closed
+    // month merely because the latest official fixing predates the new month.
+    const day = fixing < position.portfolioMonth.referenceDate ? position.portfolioMonth.referenceDate : fixing;
     return [
       {
         id: `auto-${position.id}`,
@@ -527,7 +530,7 @@ export function automaticIncome(
         quantity: income.abs().toNumber(),
         unitPriceBrl: null,
         amountBrl: income.toNumber(),
-        note: `Automatic accrual through ${toDateKey(day).split("-").reverse().join("/")}`,
+        note: `Automatic accrual through ${toDateKey(fixing).split("-").reverse().join("/")}`,
         monthId: position.portfolioMonthId,
         month: monthKey(position.portfolioMonth.referenceDate),
         automatic: true,

@@ -18,6 +18,7 @@ const eslintConfig = defineConfig([
     "jobs/neon/dist/**",
 
     "artifacts/**",
+    "backups/**",
   ]),
 ]);
 

@@ -502,3 +502,17 @@ This changes navigation and display totals only; coupon ledger kinds, cash credi
 security quantities, valuation, and contractual payment schedules are unchanged.
 The portfolio performance line still uses linear segments between actual available
 observations; it adds no synthetic peaks, interpolation or smoothing.
+
+## Rollover posting and current confirmed prices
+
+A generated capitalized-income adjustment belongs to its reporting month even
+when its latest official fixing predates the month start. Its effective posting
+day is at least the reporting-month start; its note retains the actual fixing day.
+This prevents a January adjustment from retroactively invalidating December's
+closed units. The adjustment amount and external-funding classification do not change.
+
+A current month opened on a market holiday can use the latest confirmed trading
+session within the existing seven-day coverage window, rather than a stale monthly
+carry. The shared valuation reader preserves explicit current manual prices and
+newer current quote dates, applies the existing dated FX convention and rejects
+future or uncovered observations. No acquisition FX or stored trade is rewritten.
