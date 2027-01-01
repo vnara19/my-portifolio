@@ -1,16 +1,16 @@
 # Project instructions
 
-## Current user override (31 December 2026)
+## Current user override (1 January 2027)
 
-Use one GitHub production branch, `main`, and local Docker development only.
-Do not create a Vercel Preview/test site or another Neon environment. Preserve
-existing Neon development until the real portfolio has been exported, restored
-to a separate local target and verified; it still contains authoritative data.
-The requested GitHub branch consolidation is authorized, but it is not permission
-to deploy or run production migrations while Neon is blocked. Vercel Preview
-tracking is Off and builds are temporarily frozen (`exit 0` plus repository
-`deploymentEnabled: false`). See current docs/git-workflow.md. This overrides
-older branch/environment guidance below.
+Use only GitHub `main`, local Docker development and one Vercel/Neon production.
+The user explicitly authorized publishing the current application, copying the
+real portfolio from Neon development to local and production, optimizing settings,
+and retiring fictional/local temporary databases and the redundant Neon branch
+only after verified backups and reconciliation. Preserve the separate account
+that already exists only in production. Never seed the demo into production.
+Cloud Preview tracking remains Off. No cloud test environment is needed.
+See docs/production-migration-2027-01-01.md for execution status and evidence.
+This supersedes the December deployment freeze and older environment rules below.
 
 My portfolio is Victor's personal investment application. Work in English for
 source comments, interface copy, current documentation and new commit messages.

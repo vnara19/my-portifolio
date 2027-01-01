@@ -29,13 +29,13 @@ export default defineConfig({
       },
     },
   },
-  triggers: {
-
-
+  // An unattended schedule is opt-in. The normal application already performs
+  // authenticated opening/visibility checks; do not deploy a duplicate poller.
+  triggers: process.env.PORTFOLIO_ENABLE_SCHEDULED_QUOTES === "true" ? {
     "quotes-hourly": {
       type: "schedule",
       function: "quotesync",
       cron: "0 * * * *",
     },
-  },
+  } : {},
 });

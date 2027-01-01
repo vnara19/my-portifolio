@@ -13,7 +13,7 @@ Email ownership is unverified, as the product intentionally has no email-deliver
 The interface is English and dark-only.
 
 Vercel hosts the application. GitHub stores source and triggers deployments:
-`dev` → Preview → Neon `development`; `main` → Production → Neon `production`.
+local Docker development; `main` → Vercel Production → Neon `production`.
 Production releases require user approval. Provider jobs have manual GitHub Actions
 and an optional Neon entry point; an active unattended schedule must be verified separately.
 No credential or service owned by the original collaborator is required.
