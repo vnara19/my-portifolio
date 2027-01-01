@@ -5,9 +5,11 @@
 Use only GitHub `main`, local Docker development and one Vercel/Neon production.
 The user explicitly authorized publishing the current application, copying the
 real portfolio from Neon development to local and production, optimizing settings,
-and retiring fictional/local temporary databases and the redundant Neon branch
-only after verified backups and reconciliation. Preserve the separate account
-that already exists only in production. Never seed the demo into production.
+and retiring fictional/local temporary databases after verified backups and
+reconciliation. The user subsequently requested removal of the other account;
+only the explicitly identified owner remains in local and production. Keep Neon
+development unchanged: the user declined its final deletion on 1 January.
+Never seed the demo into production.
 Cloud Preview tracking remains Off. No cloud test environment is needed.
 See docs/production-migration-2027-01-01.md for execution status and evidence.
 This supersedes the December deployment freeze and older environment rules below.

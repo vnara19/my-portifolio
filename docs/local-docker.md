@@ -164,3 +164,19 @@ authentication/database migration. A fresh export from Neon is still required.
 The source and local copy are never reset by Git consolidation or a code release.
 Do not equate pushing main with syncing transactions. See docs/git-workflow.md
 for the temporary Vercel build freeze and the subsequent release gates.
+
+## Active real portfolio — 1 January 2027
+
+The active Docker database now contains the verified real portfolio copied from
+Neon development and reconciled with production. The fictional database and all
+migration rehearsal databases were removed after complete private backups. Only
+one local application database remains; both .env and .env.docker target loopback.
+The background site was restarted. Sign in using the real account credentials.
+
+The user separately authorized removing the other production account, and the
+same cleanup was applied locally. Only the identified owner remains. Local and
+production financial records matched after cleanup. They are independent copies:
+new local transactions are not automatically uploaded to production. Authentication
+resource identifiers differ by origin, as required for localhost versus HTTPS.
+Neon development is retained unchanged at the user's final confirmation choice;
+no local launcher or production deployment uses its connection.

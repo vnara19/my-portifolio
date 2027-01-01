@@ -54,7 +54,7 @@ These controls reduce consumption; they cannot guarantee a free-plan allowance.
 ## Execution status
 
 Local data reconciliation is complete. Remote transfer, release verification and
-final removal of redundant databases/branch must be recorded below when completed.
+final cleanup are recorded below.
 Backups remain private files rather than active cloud environments.
 
 Production schema migrated successfully. A batched, transactional upsert applied
@@ -65,3 +65,39 @@ refresh inserts cannot collide with copied historical identifiers.
 Validation passed: 25 targeted unit tests, TypeScript, ESLint, production build,
 and the read-only cash/backup audit. The final bulk transfer was also rehearsed
 against a separate Docker restoration of the original production snapshot.
+
+
+## Completed release and cleanup
+
+Vercel deployed main commit 4fc8367 successfully in 2 minutes 24 seconds and
+promoted it to the existing production domain. The updated sign-in page is live.
+Both the fictional local database and the three temporary rehearsal databases
+were removed after validation. The verified real database is the sole active local
+application database, portfolio_local. Both local environment files now point to
+Docker; the macOS site service was restarted. No local launcher depends on Neon.
+
+The user subsequently explicitly requested deleting the second account and keeping
+only their identified owner. That account's dependent rows were removed in reverse
+foreign-key order in a transaction in each target. The owner retained all 102
+investment transactions, 96 cash movements, 20 assets and 32 monthly snapshots.
+A fresh comparison verified all 47 comparable application tables plus all 45
+migration names/checksums. Runtime OAuth resource metadata is origin-specific and
+is intentionally compared separately, not copied over another site's audience.
+
+The user declined the final irreversible deletion of Neon development. Its delete
+dialog was cancelled and the branch remains unchanged as an unused retained source.
+Production is the only published application environment; GitHub still has main only.
+Default Vercel Preview/Development category names are built-ins, with Preview
+tracking Off. Historical deployment aliases refer to the same production project.
+Private PostgreSQL archives remain available; they are not active environments.
+
+The ignored-build script was tested against documentation-only changes, missing
+history, manual same-commit redeploys, test-only pushes, deployment configuration,
+and an application change followed by a documentation commit. It uses the last
+successful deployment SHA, not merely HEAD's parent, so several pending commits
+cannot hide an unpublished app change. Missing history conservatively builds.
+
+The visible quote lifecycle remains exactly the approved 30-minute checks while
+the application is visible, plus opening/visibility checks. Closing all application
+tabs does not create an unattended 30-minute job. Local and production data are
+independent after this verified transfer; future edits do not auto-synchronize.

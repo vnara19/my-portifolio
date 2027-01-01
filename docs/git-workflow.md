@@ -20,11 +20,16 @@ portfolio from development to local Docker and production and publishing main.
 See docs/production-migration-2027-01-01.md for backups, reconciliation and status.
 The 31 December build freeze is historical and is lifted only for this verified
 release. vercel.json permits main only; Preview tracking stays Off and Ignored
-Build Step must be Only build production. GitHub quote workflow stays manual-only;
+Build Step uses bash scripts/vercel-ignore-build.sh. It permits production only
+and skips documentation/test-only pushes when the last successful deployment SHA
+is available. Unknown histories and same-commit manual redeploys always build. GitHub quote workflow stays manual-only;
 the optional Neon schedule is explicitly opt-in to avoid duplicate polling.
 
-Development data are authoritative for Victor. Preserve the other account that
-exists only in production. Never overwrite production with demo data. Every
+Development data were authoritative for the transfer. The user then explicitly
+requested removal of the other account; local and production retain only the
+identified owner. The final deletion of Neon development was declined, so preserve
+that branch unchanged. It is not used by the local or production site. Never
+overwrite production with demo data. Every
 migration/copy requires a verified private backup and explicit target checks.
 Retire redundant databases only after local/production comparison succeeds.
 
