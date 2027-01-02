@@ -14,6 +14,7 @@ import { useState, useTransition } from "react";
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { englishLabel } from "@/lib/english-labels";
 import { cn } from "@/lib/utils";
+import {assetClassColor} from "../domain/asset-class-colors";
 import type { OverviewHistoryPoint } from "../application/get-overview-data";
 import { CHART_PERIODS, type ChartPeriod } from "../domain/chart-period";
 import { returnBaselineDay, timeWeightedReturns, type TwrObservation } from "../domain/time-weighted-return";
@@ -86,8 +87,9 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
   const zeroOffset=maximum===minimum?1:maximum/(maximum-minimum);
   const unavailable=isPerformance&&data.some(p=>p.portfolio===null);
   const format=(value:number)=>isPerformance?`${value.toLocaleString("en-GB",{maximumFractionDigits:2})}%`:formatCurrency(value,currency);
+  const seriesColor=(key:string)=>mode==="class"?(assetClassColor(englishLabel(key))??stackColor(key)):stackColor(key);
   return <div data-testid="portfolio-change-chart">
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+    <div className="portfolio-change-header mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 id="evolution-title" className="text-base font-semibold tracking-[-0.025em]">{tr("Portfolio Change")}</h2>
       <div role="group" aria-label={tr("Portfolio chart view")} className="portfolio-chart-modes flex max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card/60 p-1">
         {MODES.map(m=><button key={m.key} type="button" aria-pressed={mode===m.key} onClick={()=>setMode(m.key)} className={cn("rounded-lg px-3 py-1.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",mode===m.key?"bg-primary text-primary-foreground":"text-muted-foreground hover:text-foreground")}>{tr(m.label)}</button>)}
       </div>
@@ -112,14 +114,14 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
           <Tooltip cursor={{stroke:"var(--muted-foreground)",strokeDasharray:"3 3"}} content={({active,payload})=>{
             if(!active||!payload?.length)return null;
             const point=payload[0]?.payload as typeof data[number];
-            return <div className="rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur"><p className="mb-2 text-xs text-muted-foreground">{formatChartDay(point.day)}</p>{payload.filter(p=>typeof p.value==="number").map(p=><p key={String(p.dataKey)} className="flex gap-4 text-xs"><span style={{color:isPerformance&&p.dataKey==="portfolio"?(Number(p.value)<0?"var(--destructive)":TEAL):isLine?p.color:stackColor(String(p.dataKey))}}>{tr(englishLabel(String(p.name)))}</span><span className="ml-auto font-mono">{format(Number(p.value))}</span></p>)}</div>;
+            return <div className="rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur"><p className="mb-2 text-xs text-muted-foreground">{formatChartDay(point.day)}</p>{payload.filter(p=>typeof p.value==="number").map(p=><p key={String(p.dataKey)} className="flex gap-4 text-xs"><span style={{color:isPerformance&&p.dataKey==="portfolio"?(Number(p.value)<0?"var(--destructive)":TEAL):isLine?p.color:seriesColor(String(p.dataKey))}}>{tr(englishLabel(String(p.name)))}</span><span className="ml-auto font-mono">{format(Number(p.value))}</span></p>)}</div>;
           }}/>
-          {isLine ? <Area type="linear" dataKey={isPerformance?"portfolio":"total"} name={tr("Portfolio")} stroke={isPerformance?"url(#portfolio-performance-sign)":PURPLE} fill={isPerformance?"url(#portfolio-performance-sign)":"url(#portfolio-value-fill)"} fillOpacity={isPerformance?0.12:1} strokeWidth={2.2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/> : series.map(key=><Bar key={key} dataKey={key} name={key==="total"?"Portfolio":englishLabel(key)} stackId="portfolio" fill={stackColor(key)} maxBarSize={65} isAnimationActive={false}>{data.map(row=><Cell key={row.month} fill={key==="total"?"var(--primary)":stackColor(key)} fillOpacity={row.month===selectedMonth?1:0.72}/>)}</Bar>)}
+          {isLine ? <Area type="linear" dataKey={isPerformance?"portfolio":"total"} name={tr("Portfolio")} stroke={isPerformance?"url(#portfolio-performance-sign)":PURPLE} fill={isPerformance?"url(#portfolio-performance-sign)":"url(#portfolio-value-fill)"} fillOpacity={isPerformance?0.12:1} strokeWidth={2.2} dot={false} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/> : series.map(key=><Bar key={key} dataKey={key} name={key==="total"?"Portfolio":englishLabel(key)} stackId="portfolio" fill={seriesColor(key)} maxBarSize={65} isAnimationActive={false}>{data.map(row=><Cell key={row.month} fill={key==="total"?"var(--primary)":seriesColor(key)} fillOpacity={row.month===selectedMonth?1:0.72}/>)}</Bar>)}
           {isPerformance ? <Line type="linear" dataKey="spx" name={tr(benchmarkLabel)} stroke="#9ca3af" strokeDasharray="3 3" strokeWidth={1.5} dot={false} connectNulls={false} isAnimationActive={false}/> : null}
         </ComposedChart>
       </ResponsiveContainer>
     </div>
-    <div role="group" aria-label={tr("Chart period")} className="chart-period-control portfolio-chart-periods mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
+    <div role="group" aria-label={tr("Chart period")} className="portfolio-chart-periods mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
       {CHART_PERIODS.map(p=>{
         const through=new Date(end).toISOString().slice(0,10);
         const change=chartPeriodChange(returnObservations,through,p.key,eurUsd);

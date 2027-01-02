@@ -470,3 +470,19 @@ slightly more width to the chart, uses tighter desktop cells and shows the share
 20px asset icons in Assets and currency flags in Assets cash rows and Currency.
 Other distribution tabs retain their category markers. Empty Upcoming Payments
 uses a smaller, shorter message.
+
+### Phone spacing follow-up — 2 January 2027
+
+Portfolio Change places its title and view selector in one responsive header.
+Period presets that include monetary or percentage results retain separate cards;
+only simple period filters use the enclosing segmented pill. Class stacks use the
+shared class palette, with Cash distinct from Equities. Currency stacks keep their
+existing colors. Main phone navigation has reduced vertical padding.
+
+Conversion Sold headers and editors align left like other pinned identifiers.
+Empty transaction messages sit outside the horizontal scroll region with their
+own padding, so short/empty categories do not clip the status text. Price,
+Performance and Risk use the full phone row for the closed/zero-balance switch.
+Positions ends with a small inset below the month disclosure. Contributions use
+one compact label line (Média 12 Meses in Portuguese), and analysis legends use a
+slightly smaller phone gap below the chart.

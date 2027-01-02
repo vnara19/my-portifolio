@@ -2634,7 +2634,7 @@
   "Full Notes": "Notas Completas",
   "Contributions This Year": "Aporte no Ano",
   "Monthly Average": "Média Mensal",
-  "12-Month Average": "Média dos Últimos 12 Meses",
+  "12-Month Average": "Média 12 Meses",
   "Each point compares annualized return with risk: higher means more return; farther right means larger fluctuations. Uses completed monthly TWR returns in the portfolio currency. All uses each investment’s available history.": "Cada ponto compara retorno anualizado e risco: mais alto indica maior retorno; mais à direita, maiores oscilações. Usa retornos TWR de meses completos na moeda da carteira. Todos considera o histórico disponível de cada investimento.",
   "Shows how far each investment has fallen from its highest value in the selected period. Zero means it is at its peak; more negative values mean a larger fall. Uses TWR in the portfolio currency. Hover over the legend for details.": "Mostra a queda em relação ao maior valor no período selecionado. Zero indica que está no pico; valores mais negativos indicam quedas maiores. Usa TWR na moeda da carteira. Passe a seta sobre a legenda para ver os detalhes.",
   "Shows how much returns fluctuate: higher values mean larger swings, not necessarily losses. The line uses the latest 21 market sessions; the table uses each full period. Values are annualized from TWR returns in the portfolio currency.": "Mostra quanto os retornos oscilam: valores maiores indicam oscilações maiores, não necessariamente perdas. A linha considera os últimos 21 pregões; a tabela, cada período completo. Os valores são anualizados a partir dos retornos TWR na moeda da carteira.",

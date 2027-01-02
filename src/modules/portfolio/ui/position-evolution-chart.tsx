@@ -235,7 +235,7 @@ export function PositionEvolutionChart({
         </ResponsiveContainer>
       </div>}
         {!valuationOnly&&returns[selectedPeriod].percent===null ? <p role="status" className="mt-3 text-center text-xs text-muted-foreground">{tr("Not enough daily history to calculate this return.")}</p> : null}
-        <div role="group" aria-label={tr("Chart period")} className="chart-period-control mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
+        <div role="group" aria-label={tr("Chart period")} className="mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
           {PRESETS.map((preset) => (
             <button
               key={preset.key}

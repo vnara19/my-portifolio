@@ -850,3 +850,16 @@ table.sr-only {
   .distribution-record-table > :is(thead,tbody) > tr > :first-child { padding-left: 0; }
   .distribution-record-table > :is(thead,tbody) > tr > :last-child { padding-right: 0; }
 }
+
+
+/* Compact phone refinements keep full desktop controls and chart geometry. */
+@media (max-width: 639px) {
+  .app-header-row nav { padding: 2px; }
+  .app-header-row nav a { min-height: 32px; padding-top: 4px !important; padding-bottom: 4px !important; }
+  .portfolio-change-header h2 { font-size: 13px; }
+  .portfolio-change-header .portfolio-chart-modes { justify-self: end; flex-wrap: nowrap; gap: 0; padding: 2px; }
+  .portfolio-change-header .portfolio-chart-modes > button { min-height: 30px; padding: 5px; font-size: 10px; }
+  .analysis-series-legend { margin-top: 6px; padding-top: 8px; }
+  .holdings-secondary-controls:not([data-holdings-view="position"]) { grid-template-columns: minmax(0,1fr); }
+  .holdings-secondary-controls:not([data-holdings-view="position"]) > label { white-space: nowrap; }
+}

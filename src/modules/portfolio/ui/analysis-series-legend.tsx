@@ -24,7 +24,7 @@ export function AnalysisSeriesLegend({entries,available,selection,label,metric,c
  const tr = useT();
  const shown=compact?entries.filter(e=>ANALYSIS_BASE_SERIES.some(b=>b.id===e.id)||selection.visible.has(e.id)):entries;
 
- return <div role="group" aria-label={tr(label)} className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 border-t border-border/50 pt-3">
+ return <div role="group" aria-label={tr(label)} className="analysis-series-legend mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 border-t border-border/50 pt-3">
     {shown.map(entry=>{
      const base=ANALYSIS_BASE_SERIES.some(series=>series.id===entry.id);
      return <span key={entry.id} className="inline-flex min-w-0 max-w-full items-center">
