@@ -38,3 +38,18 @@ test('financial MCP calls require a chosen authorized portfolio and reject forei
  assert.deepEqual(chooseMcpPortfolio([a,b],b.id),{ok:true,portfolioId:b.id});
  for(const value of [b.id,'invalid',null,{},''])assert.equal(chooseMcpPortfolio([a],value).ok,false);
 });
+
+
+import { GET as resourceMetadata } from '@/app/.well-known/oauth-protected-resource/route';
+import { GET as pathResourceMetadata } from '@/app/.well-known/oauth-protected-resource/api/mcp/route';
+import { ALL_PORTFOLIOS_SCOPE, mcpResource, PORTFOLIO_READ_SCOPE, PORTFOLIO_WRITE_SCOPE } from '@/modules/mcp/config';
+test('both MCP discovery URLs advertise supported write access without granting it',async()=>{
+ for(const get of [resourceMetadata,pathResourceMetadata]){
+  const response=get(),metadata=await response.json();
+  assert.equal(metadata.resource,mcpResource());
+  assert.deepEqual(metadata.scopes_supported,[PORTFOLIO_READ_SCOPE,PORTFOLIO_WRITE_SCOPE,ALL_PORTFOLIOS_SCOPE]);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.deepEqual(metadata.bearer_methods_supported,['header']);
+ }
+ assert.equal(hasMcpWriteAccess(PORTFOLIO_READ_SCOPE,[PORTFOLIO_READ_SCOPE]),false);
+});

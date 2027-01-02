@@ -863,3 +863,14 @@ table.sr-only {
   .holdings-secondary-controls:not([data-holdings-view="position"]) { grid-template-columns: minmax(0,1fr); }
   .holdings-secondary-controls:not([data-holdings-view="position"]) > label { white-space: nowrap; }
 }
+
+
+@media (max-width: 639px) {
+  .holdings-toolbar [role="tab"],
+  .holdings-toolbar [data-position-currency] > button {
+    min-height: 32px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .holdings-toolbar [data-position-currency] { padding-top: 2px; padding-bottom: 2px; }
+}

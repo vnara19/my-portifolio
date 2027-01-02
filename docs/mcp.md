@@ -119,3 +119,15 @@ the selected grant’s user, client, resource and reference.
 uses only disposable schemas on loopback Docker PostgreSQL, never Neon. It checks
 PKCE, legacy scope isolation, account-wide consent, explicit selection, foreign
 ownership, read/write distinction, atomic funding, retries and revocation.
+
+
+### Discovery correction — 2 January 2027
+
+Both protected-resource metadata URLs advertise read, write and account-wide
+portfolio scopes, matching the authorization server and existing tool support.
+Previously only read was advertised here, so discovery-based clients could request
+only read access despite the implemented trade tool. Existing read-only consents
+and tokens remain read-only. Reconnect the client after release and approve the
+Read & Trade consent to enable recording purchases and sales. If a client still
+requests only read, configure its requested scopes to include portfolio:write;
+the server never silently adds permission to a signed authorization request.

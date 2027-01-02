@@ -486,3 +486,8 @@ Performance and Risk use the full phone row for the closed/zero-balance switch.
 Positions ends with a small inset below the month disclosure. Contributions use
 one compact label line (Média 12 Meses in Portuguese), and analysis legends use a
 slightly smaller phone gap below the chart.
+
+
+Phone Holdings view and currency buttons use 32px minimum heights and 4px vertical
+button padding, with 2px vertical currency-group padding. Keep their existing font
+sizes, labels, widths and horizontal spacing.
