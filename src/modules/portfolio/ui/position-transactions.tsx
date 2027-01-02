@@ -133,7 +133,7 @@ export function PositionTransactions({
         <p className="mt-4 rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-[11px] text-muted-foreground">{tr("No transactions recorded.")}</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
-          <table className="pinned-data-table transaction-record-table w-max min-w-[560px] border-collapse text-left text-xs" data-testid="position-transactions">
+          <table className="pinned-data-table transaction-record-table w-full min-w-[560px] border-collapse text-left text-xs" data-testid="position-transactions">
             <thead>
               <tr className="text-[9px] font-semibold tracking-[0.13em] text-muted-foreground uppercase">
                 <th className="py-2 pr-3">{tr("Asset")}</th>

@@ -14,6 +14,9 @@ for(const locale of ["en","pt-BR"] as const)test(`${locale} category columns rem
  assert.doesNotMatch(conversions,locale==="en"?/Cash Balance|Cash balance|Quantity/:/Saldo em Caixa|Quantidade/);
  assert.match(trades,locale==="en"?/Commission/:/Taxa da Operação/);
  assert.match(cash,locale==="en"?/Notes/:/Notas/);
+ const exchange=locale==="en"?/>Exchange</:/>Bolsa</;
+ for(const category of ["all","cash","dividends","splits"] as const)assert.doesNotMatch(render(category),exchange);
+ assert.match(trades,exchange);
  assert.match(all,/data-testid="workspace-transactions"/);
 });
 

@@ -87,7 +87,7 @@ export function BalanceChangeChart({
 
   return (
     <div data-testid="balance-change-chart">
-      <header className="compact-chart-header mb-3 flex flex-wrap items-center justify-between gap-3">{title?<h2 id="balance-change-title" className="text-base font-semibold">{title}</h2>:null}      <div role="group" aria-label={tr("Monthly change period")} className="compact-periods flex items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
+      <header className="compact-chart-header mb-3 flex flex-wrap items-center justify-between gap-3">{title?<h2 id="balance-change-title" className="text-base font-semibold">{title}</h2>:null}      <div role="group" aria-label={tr("Monthly change period")} className="chart-period-control compact-periods flex items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
         {PERIODS.map((option) => (
           <button
             key={option.key}

@@ -27,11 +27,11 @@ import {displayMaturityDate} from "../presentation/position-display";
 import { cn } from "@/lib/utils";
 export type TransactionCategory = "all" | "splits" | "trades" | "cash" | "dividends" | "conversions";
 const columns = {
-  all: ["Asset / Currency","Date","Exchange","Movement","Quantity","Fill Price","Commission","Amount","Cash Balance"],
-  splits: ["Asset","Date","Exchange","Movement","Ratio"],
+  all: ["Asset / Currency","Date","Movement","Quantity","Fill Price","Commission","Amount","Cash Balance"],
+  splits: ["Asset","Date","Movement","Ratio"],
   trades: ["Asset","Date","Exchange","Movement","Quantity","Fill Price","Commission","Amount"],
-  cash: ["Asset / Currency","Date","Exchange","Movement","Amount","Cash Balance","Notes"],
-  dividends: ["Asset","Date","Exchange","Movement","Income Received","Cash Balance"],
+  cash: ["Asset / Currency","Date","Movement","Amount","Cash Balance","Notes"],
+  dividends: ["Asset","Date","Movement","Income Received","Cash Balance"],
   conversions: ["Sold","Date","Bought","Exchange Rate","Fee","Notes"],
 } satisfies Record<TransactionCategory,string[]>;
 export function TransactionTable({category,trades,cashRows,originals,nativeEntries,tradeBalances,cashActions,dividendActions,removing,onRemoveTrade,onSaved,compact=false}: {
@@ -44,7 +44,7 @@ export function TransactionTable({category,trades,cashRows,originals,nativeEntri
   const rows=[...trades.map(trade=>({id:`trade:${trade.id}`,day:trade.occurredOn,trade,cash:null as CashRow|null})),...transactionCashRows(cashRows).map(cash=>({id:cash.id,day:cash.day,cash,trade:null as PositionTransactionView|null}))].sort((a,b)=>b.day.localeCompare(a.day)||b.id.localeCompare(a.id));
   const originalMap=new Map(originals.map(entry=>[entry.id,entry])),nativeMap=new Map(nativeEntries.map(entry=>[entry.id,entry]));
   return <><div className={cn("overflow-x-auto overscroll-auto",compact&&"max-h-[420px] overflow-y-auto")} tabIndex={0} role="region" aria-label={tr("Transactions")} data-table-scroll>
-    <table className={cn("pinned-data-table transaction-record-table w-max min-w-[600px] border-collapse text-left text-xs","sm:text-[11px]")} data-testid="workspace-transactions"><thead className="sticky top-0 z-10 bg-card text-muted-foreground"><tr>{shownColumns.map(label=><th key={label} title={tr(TRANSACTION_COLUMN_HELP[label])} className={cn("px-2 py-3 font-medium",label==="Date"&&"w-28 min-w-28 text-left",label!=="Date"?"sm:px-2 sm:whitespace-nowrap":"whitespace-nowrap",!["Asset","Date","Asset / Currency","Movement","Notes"].includes(label)&&"text-right")}>{tr(label)}</th>)}<th className="w-9 px-2"><span className="sr-only">{tr("Actions")}</span></th></tr></thead><tbody>
+    <table className={cn("pinned-data-table transaction-record-table w-full min-w-[600px] border-collapse text-left text-xs","sm:text-[11px]")} data-testid="workspace-transactions"><thead className="sticky top-0 z-10 bg-card text-muted-foreground"><tr>{shownColumns.map(label=><th key={label} title={tr(TRANSACTION_COLUMN_HELP[label])} className={cn("px-2 py-3 font-medium",label==="Date"&&"w-28 min-w-28 text-left",label!=="Date"?"sm:px-2 sm:whitespace-nowrap":"whitespace-nowrap",!["Asset","Date","Asset / Currency","Movement","Notes"].includes(label)&&"text-right")}>{tr(label)}</th>)}<th className="w-9 px-2"><span className="sr-only">{tr("Actions")}</span></th></tr></thead><tbody>
       {rows.map(row=><TransactionTableRow key={row.id} category={category} trade={row.trade} cash={row.cash} original={row.trade?originalMap.get(row.trade.id):undefined} native={row.trade?nativeMap.get(row.trade.id):undefined} balance={row.trade?tradeBalances?.[row.trade.id]:undefined} cashRows={cashRows} cashActions={cashActions} dividendActions={dividendActions} removing={removing} onRemoveTrade={onRemoveTrade} onSaved={onSaved}/>)}
       {!rows.length?<tr><td colSpan={shownColumns.length+1} className="px-5 py-8 text-center text-muted-foreground">{tr("No transactions recorded.")}</td></tr>:null}
     </tbody></table>

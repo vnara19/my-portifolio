@@ -454,3 +454,19 @@ filter/summary bounds to x=21px in a 390px viewport, instead of stacking a 12px
 card inset. Month-by-month presentation is unchanged. Browser checks confirmed
 all percentage signs share their final word's line, totals have no duplicate
 currency labels, and page width remains within the viewport.
+
+
+### Desktop chart and table refinements — 2 January 2027
+
+Period controls share an enclosing pill and subtle separators across Overview,
+Analysis and asset detail charts. Preserve each chart's periods, selection,
+colors and calculations. Analysis mode switches keep their grid position when
+switching to a table; changing views does not scroll the page automatically.
+
+Desktop tables fill their container, while phone tables retain intrinsic widths
+and horizontal scrolling with pinned identifiers. Transaction Exchange appears
+only in Operations; All, Cash, Dividends and Splits omit it. Distribution gives
+slightly more width to the chart, uses tighter desktop cells and shows the shared
+20px asset icons in Assets and currency flags in Assets cash rows and Currency.
+Other distribution tabs retain their category markers. Empty Upcoming Payments
+uses a smaller, shorter message.

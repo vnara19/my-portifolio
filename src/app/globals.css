@@ -813,3 +813,40 @@ table.sr-only {
   .holding-total-item > :last-child { font-size: 12px; white-space: nowrap; }
   .pinned-data-table > thead > tr > th:not(:first-child) { max-width: 104px; }
 }
+
+
+/* Shared period segments retain the chart's existing selection and labels. */
+.chart-period-control {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 0;
+  isolation: isolate;
+}
+.chart-period-control > button {
+  position: relative;
+  border-radius: 999px;
+}
+.chart-period-control > button + button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 25%;
+  bottom: 25%;
+  width: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+@media (min-width: 640px) {
+  .analysis-controls { display: grid; grid-template-columns: auto auto minmax(0,1fr); }
+  .analysis-control-heading { grid-column: 1; }
+  .analysis-view { grid-column: 2; justify-self: start; }
+  .analysis-periods { grid-column: 3; justify-self: end; }
+  .pinned-data-table, .trailing-returns-table { width: 100%; }
+  .transaction-record-table { font-size: 11px; }
+  .transaction-record-table > :is(thead,tbody) > tr > :is(th,td) { padding-left: 6px; padding-right: 6px; }
+  .distribution-record-table { font-size: 11px; }
+  .distribution-record-table > :is(thead,tbody) > tr > :is(th,td) { padding: 10px 6px; }
+  .distribution-record-table > :is(thead,tbody) > tr > :first-child { padding-left: 0; }
+  .distribution-record-table > :is(thead,tbody) > tr > :last-child { padding-right: 0; }
+}

@@ -293,7 +293,7 @@ function Segmented({
  const tr = useT();
 
   return (
-    <div role="group" aria-label={tr(englishLabel(label))} className="flex items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
+    <div role="group" aria-label={tr(englishLabel(label))} className="chart-period-control flex items-center gap-0.5 rounded-lg border border-border bg-card/60 p-0.5">
       {options.map((option) => (
         <button
           key={option.key}

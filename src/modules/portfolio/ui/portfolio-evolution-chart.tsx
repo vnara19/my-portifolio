@@ -119,7 +119,7 @@ export function PortfolioEvolutionChart({history,eurUsd=null,selectedMonth,class
         </ComposedChart>
       </ResponsiveContainer>
     </div>
-    <div role="group" aria-label={tr("Chart period")} className="portfolio-chart-periods mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
+    <div role="group" aria-label={tr("Chart period")} className="chart-period-control portfolio-chart-periods mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
       {CHART_PERIODS.map(p=>{
         const through=new Date(end).toISOString().slice(0,10);
         const change=chartPeriodChange(returnObservations,through,p.key,eurUsd);
